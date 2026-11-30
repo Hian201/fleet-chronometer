@@ -77,4 +77,16 @@ export const QUEST_REVIEWED_RELATIONS: Readonly<Record<number, QuestReviewedRela
             { from: '2026-04-07', until: null, prerequisites: [941] },
         ],
     },
+
+    // 2026 秋刀魚任務（11/24 實裝）：wikiwiki 任務表四項都寫「【検証中】(前一項) 及び ()」，其餘來源與留言實測一致。
+    // 秋刀魚祭結束後連同 quest-goal-local 的本機條件一併刪除。
+    // - 866 2611B1 秋刀魚漁：鎮守府秋刀魚祭り、二航戦出ます！：ぜかまし、舰娘百科都列為無前置。
+    // - 369 2611C3 秋刀魚塩焼き演習！ ← 866：ぜかまし；wiki 留言 2026-11-30「866 達成済み、デイリーとウィークリー
+    //   すべて未達成の状態で出現」。
+    // - 867 2611B2 こんな量じゃ、多聞丸に怒られちゃうなぁ！ ← 369：ぜかまし、舰娘百科；wiki 留言 2026-11-25。
+    // - 868 2611B3 どんな逆境でも、大漁にしてみせます！ ← 867：ぜかまし、舰娘百科；wiki 留言 2026-11-25。
+    866: { prerequisites: [], remarks: [], reviewed: '2026-12-01' },
+    369: { prerequisites: [866], remarks: [], reviewed: '2026-12-01' },
+    867: { prerequisites: [369], remarks: [], reviewed: '2026-12-01' },
+    868: { prerequisites: [867], remarks: [], reviewed: '2026-12-01' },
 };
