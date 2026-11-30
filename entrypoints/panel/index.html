@@ -25,6 +25,10 @@
             --qc-supply-dock: #d8ba63;
             --qc-arsenal: #6b473c;
             --qc-modernization: #a783b9;
+            /* 資材色（design-guidelines §1.2，值與情報總括相同）；面板只用到補給條的燃料與彈藥。
+               補給條上疊白色百分比，彈藥要用深一階的 --mat-ammo-strong（亮沙金上白字只有 1.69:1）。 */
+            --mat-fuel: #32b05a;
+            --mat-ammo-strong: #b08a2a;
             /* 血條刻度要壓在填色與空軌上。暗底用深線，亮底改淺線。 */
             --hp-tick: rgba(16, 21, 29, .92);
             /* 戰鬥扣血（第七組獨立語意色，依主題分值，見 design-guidelines §1.2／§7.4.1）。 */
@@ -78,6 +82,8 @@
            M7 全圖示已帶深墨描邊，亮底可讀性已保證。傷害色維持不變（語意色，亮底仍清楚）。 */
         :root[data-theme="light"] {
             --bg: #eef0f4;
+            --mat-fuel: #1f8040;
+            --mat-ammo-strong: #937000;
             --panel: #ffffff;
             --line: #d3d8e2;
             --text: #26303f;
@@ -2613,8 +2619,8 @@
             overflow: hidden;
         }
 
-        .resource-bar.fuel { color: #58a55c; }
-        .resource-bar.ammo { color: #a8763e; }
+        .resource-bar.fuel { color: var(--mat-fuel); }
+        .resource-bar.ammo { color: var(--mat-ammo-strong); }
 
         .resource-fill {
             position: absolute;

@@ -36,6 +36,19 @@
             --res-gain: #2f8fcf;
             --res-drain: #cf7526;
 
+            /* 八項資材色（第八組，依主題分值；見 design-guidelines §1.2）。色相跟遊戲資材圖示，
+               只用來代表該資材本身，不挪作其他語意。--mat-ammo-strong 是文字與實心填色用的深一階
+               彈藥色：淺色沙金當白底文字不夠，深色沙金上疊不了白字。 */
+            --mat-fuel: #32b05a;
+            --mat-ammo: #e2c652;
+            --mat-ammo-strong: #b08a2a;
+            --mat-steel: #dae2ec;
+            --mat-bauxite: #d96528;
+            --mat-torch: #ed8918;
+            --mat-bucket: #c4dc4a;
+            --mat-devmat: #3aa8e8;
+            --mat-screw: #aab2bc;
+
             /* 配裝參考（語意色，不隨主題變化；禁止挪用 --dmg-*／--sally-*／--res-*）。
                藍字＝裝備當下看得到的補正，適性＝晝戰命中項，過重＝負適性，庫存無＝沒有此裝備。 */
             --eq-bonus: #4aa3c9;
@@ -97,6 +110,15 @@
         /* 亮色主題：圖示帶深墨描邊，確保亮底上的辨識度。 */
         :root[data-theme="light"] {
             --bg: #f2f0ea;
+            --mat-fuel: #1f8040;
+            --mat-ammo: #b58b0c;
+            --mat-ammo-strong: #937000;
+            --mat-steel: #4a5a6b;
+            --mat-bauxite: #b34218;
+            --mat-torch: #a83a00;
+            --mat-bucket: #7c9600;
+            --mat-devmat: #1a6fc0;
+            --mat-screw: #4d535b;
             --panel: #ffffff;
             --line: #d8d2c4;
             --text: #2c2f36;
@@ -3880,12 +3902,13 @@
         .bl-ship { color: var(--text); }
         .bl-mat, .el-mat { display: inline-flex; align-items: center; justify-content: flex-end; gap: 3px; min-width: 42px; font-variant-numeric: tabular-nums; }
         .bl-mat .m-icon, .el-mat .m-icon { width: 14px; height: 14px; }
-        .bl-mat-fuel, .vl-mat-fuel { color: #3fae5f; }
-        .bl-mat-ammo, .vl-mat-ammo { color: #a8763e; }
-        .bl-mat-steel, .vl-mat-steel { color: #8a97a8; }
-        .bl-mat-bauxite, .vl-mat-bauxite { color: #c98a3d; }
+        /* 數字是文字，彈藥用 --mat-ammo-strong（沙金在白底不到 4.5:1） */
+        .bl-mat-fuel, .vl-mat-fuel { color: var(--mat-fuel); }
+        .bl-mat-ammo, .vl-mat-ammo { color: var(--mat-ammo-strong); }
+        .bl-mat-steel, .vl-mat-steel { color: var(--mat-steel); }
+        .bl-mat-bauxite, .vl-mat-bauxite { color: var(--mat-bauxite); }
         .vl-mat { display: inline-block; min-width: 3ch; font-variant-numeric: tabular-nums; }
-        .vl-mat-devmat { color: var(--sparkle); }
+        .vl-mat-devmat { color: var(--mat-devmat); }
         .vl-result { color: var(--text); font-weight: 600; }
         .vl-fail { color: #e08b3d; }
 
@@ -6147,28 +6170,16 @@
             vector-effect: non-scaling-stroke;
         }
 
-        /* 八個序列色位：色相跟遊戲資材圖示（油綠、彈殼沙金、鋼銀、鋁土赤銅、焰橘、萊姆桶身、
-           青藍齒輪、螺絲銀）。資材 i 恆定拿第 i 個色位，開關序列時絕不重新分配顏色。
-           分離度只保證組內：四大（0–3）與離散（4–7）量級差百倍，同開時離散線貼底，
-           圖例與提示框又附圖示，所以鋁土／高建、鋼／螺絲這類跨組近色是刻意接受的。
-           深淺兩套各自驗過底色對比 ≥3:1，以及組內正常／紅盲／綠盲 ΔE00。 */
-        .rl-s0 { color: #32b05a; }
-        .rl-s1 { color: #e2c652; }
-        .rl-s2 { color: #dae2ec; }
-        .rl-s3 { color: #d96528; }
-        .rl-s4 { color: #ed8918; }
-        .rl-s5 { color: #c4dc4a; }
-        .rl-s6 { color: #3aa8e8; }
-        .rl-s7 { color: #aab2bc; }
-
-        :root[data-theme="light"] .rl-s0 { color: #1f8040; }
-        :root[data-theme="light"] .rl-s1 { color: #b58b0c; }
-        :root[data-theme="light"] .rl-s2 { color: #4a5a6b; }
-        :root[data-theme="light"] .rl-s3 { color: #b34218; }
-        :root[data-theme="light"] .rl-s4 { color: #a83a00; }
-        :root[data-theme="light"] .rl-s5 { color: #7c9600; }
-        :root[data-theme="light"] .rl-s6 { color: #1a6fc0; }
-        :root[data-theme="light"] .rl-s7 { color: #4d535b; }
+        /* 八個序列色位吃全專案的資材色（--mat-*，design-guidelines §1.2）。資材 i 恆定拿
+           第 i 個色位，開關序列時絕不重新分配顏色。 */
+        .rl-s0 { color: var(--mat-fuel); }
+        .rl-s1 { color: var(--mat-ammo); }
+        .rl-s2 { color: var(--mat-steel); }
+        .rl-s3 { color: var(--mat-bauxite); }
+        .rl-s4 { color: var(--mat-torch); }
+        .rl-s5 { color: var(--mat-bucket); }
+        .rl-s6 { color: var(--mat-devmat); }
+        .rl-s7 { color: var(--mat-screw); }
 
         /* 時間軸（所有序列共用同一個 x 值域，故只有一條） */
         .rl-xaxis {

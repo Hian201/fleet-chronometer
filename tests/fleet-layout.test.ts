@@ -69,8 +69,8 @@ describe('編成版面', () => {
         expect(css).toMatch(/\.ship-gear-row\s*\{[^}]*height:\s*16px/);
         expect(css).toMatch(/\.ship-gear-row\s*>\s*\.cond[\s\S]*?width:\s*28px/);
         expect(css).toMatch(/\.vit-sup\.resource-pair[\s\S]*?width:\s*51px/);
-        expect(css).toMatch(/\.resource-bar\.fuel\s*\{[^}]*color:\s*#58a55c/);
-        expect(css).toMatch(/\.resource-bar\.ammo\s*\{[^}]*color:\s*#a8763e/);
+        expect(css).toMatch(/\.resource-bar\.fuel\s*\{[^}]*color:\s*var\(--mat-fuel\)/);
+        expect(css).toMatch(/\.resource-bar\.ammo\s*\{[^}]*color:\s*var\(--mat-ammo-strong\)/);
         expect(css).toMatch(/\.resource-percent\s*\{[^}]*color:\s*#fff/);
         expect(css).toMatch(/\.ship-gear-row\s*>\s*\.chips\s*\{[^}]*width:\s*221px/);
         expect(css).toMatch(/\.ship-gear-row \.chip:not\(\.ex\)\s*\{[^}]*width:\s*36px/);
