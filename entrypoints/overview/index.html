@@ -5970,9 +5970,9 @@
         }
 
         /* ── 資源紀錄（sections/resource-log.ts）──
-           趨勢圖是**小倍數**：一項資材一格、各自 y 軸、共用同一條 x 軸。燃料十萬級、
-           螺絲千級，疊成同一條軸會讓消耗品全部貼底變直線（雙 y 軸更糟，兩套刻度沒有
-           共同基準）。跨資材的比較交給十字準線——滑過任一格，八格一起對到同一個時刻。 */
+           趨勢圖是一張大圖、八條線疊在一起，圖例逐條開關。y 軸值域只看顯示中的序列：
+           關掉十萬級的四大資源，千級的消耗品就會撐滿整張圖（不做雙 y 軸，兩套刻度沒有
+           共同基準）。 */
         .rl-label,
         .el-label {
             align-self: center;
@@ -6147,26 +6147,28 @@
             vector-effect: non-scaling-stroke;
         }
 
-        /* 八個序列色位（dataviz 參考色盤的**固定順序**）。資材 i 恆定拿第 i 個色位，
-           開關序列時絕不重新分配顏色——否則關掉一條線會讓其他線全部換色。
-           深淺兩套各自用 validate_palette.js 驗過亮度帶／彩度／CVD 分離／對比。 */
-        .rl-s0 { color: #3987e5; }
-        .rl-s1 { color: #d95926; }
-        .rl-s2 { color: #199e70; }
-        .rl-s3 { color: #c98500; }
-        .rl-s4 { color: #d55181; }
-        .rl-s5 { color: #008300; }
-        .rl-s6 { color: #9085e9; }
-        .rl-s7 { color: #e66767; }
+        /* 八個序列色位：色相跟遊戲資材圖示（油綠、彈殼沙金、鋼銀、鋁土赤銅、焰橘、萊姆桶身、
+           青藍齒輪、螺絲銀）。資材 i 恆定拿第 i 個色位，開關序列時絕不重新分配顏色。
+           分離度只保證組內：四大（0–3）與離散（4–7）量級差百倍，同開時離散線貼底，
+           圖例與提示框又附圖示，所以鋁土／高建、鋼／螺絲這類跨組近色是刻意接受的。
+           深淺兩套各自驗過底色對比 ≥3:1，以及組內正常／紅盲／綠盲 ΔE00。 */
+        .rl-s0 { color: #32b05a; }
+        .rl-s1 { color: #e2c652; }
+        .rl-s2 { color: #dae2ec; }
+        .rl-s3 { color: #d96528; }
+        .rl-s4 { color: #ed8918; }
+        .rl-s5 { color: #c4dc4a; }
+        .rl-s6 { color: #3aa8e8; }
+        .rl-s7 { color: #aab2bc; }
 
-        :root[data-theme="light"] .rl-s0 { color: #2a78d6; }
-        :root[data-theme="light"] .rl-s1 { color: #eb6834; }
-        :root[data-theme="light"] .rl-s2 { color: #1baf7a; }
-        :root[data-theme="light"] .rl-s3 { color: #eda100; }
-        :root[data-theme="light"] .rl-s4 { color: #e87ba4; }
-        :root[data-theme="light"] .rl-s5 { color: #008300; }
-        :root[data-theme="light"] .rl-s6 { color: #4a3aa7; }
-        :root[data-theme="light"] .rl-s7 { color: #e34948; }
+        :root[data-theme="light"] .rl-s0 { color: #1f8040; }
+        :root[data-theme="light"] .rl-s1 { color: #b58b0c; }
+        :root[data-theme="light"] .rl-s2 { color: #4a5a6b; }
+        :root[data-theme="light"] .rl-s3 { color: #b34218; }
+        :root[data-theme="light"] .rl-s4 { color: #a83a00; }
+        :root[data-theme="light"] .rl-s5 { color: #7c9600; }
+        :root[data-theme="light"] .rl-s6 { color: #1a6fc0; }
+        :root[data-theme="light"] .rl-s7 { color: #4d535b; }
 
         /* 時間軸（所有序列共用同一個 x 值域，故只有一條） */
         .rl-xaxis {
