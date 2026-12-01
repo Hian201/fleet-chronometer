@@ -1,8 +1,8 @@
 // 本機條件（utils/quest-goal-local.ts）的套用順序與來源比對（utils/quest-goal-compare.ts）。
 import { describe, expect, it } from 'vitest';
 import { QUEST_GOAL_LOCAL } from '../utils/quest-goal-local';
-import { localQuestGoalDef, parseGoalDef, questGoalDef, questGoalFor } from '../utils/quest-goals';
-import { compareGoalDefs } from '../utils/quest-goal-compare';
+import { fleetReason, GOAL_FILTER_KEYS, localQuestGoalDef, parseGoalDef, questGoalDef, questGoalFor, type FleetFacts } from '../utils/quest-goals';
+import { COMPARED_FIELDS, compareGoalDefs } from '../utils/quest-goal-compare';
 
 describe('本機條件的套用順序', () => {
     it('本機條件的標題與即時標題相同時優先採用', () => {
@@ -63,5 +63,150 @@ describe('compareGoalDefs', () => {
         expect(compareGoalDefs(parseGoalDef(1, base), null).status).toBe('sourceMissing');
         const fewer = { fuzzy: true, 'battle_boss_win_rank_s@54': base['battle_boss_win_rank_s@54'] };
         expect(compareGoalDefs(parseGoalDef(1, base), parseGoalDef(1, fewer))).toMatchObject({ status: 'different', countMismatch: true });
+    });
+
+    it('比對欄位涵蓋解析器接受的全部篩選欄位與核心欄位', () => {
+        for (const field of ['event', 'required', 'init', ...GOAL_FILTER_KEYS]) {
+            expect(COMPARED_FIELDS).toContain(field);
+        }
+    });
+
+    it('1103 本機限定指定魚雷與來源魚雷類別必須判為有差異，不可建議刪除覆寫', () => {
+        const result = compareGoalDefs(localQuestGoalDef(1103)!, questGoalDef(1103));
+        expect(result.status).toBe('different');
+        expect(result.diffs.map(diff => diff.field).sort()).toEqual(['slotitemId', 'slotitemType2']);
+    });
+
+    it('來源含不支援篩選欄位時不可判為一致，列為待查證', () => {
+        const local = parseGoalDef(1, { battle_win: { required: 1, init: 0 } });
+        const source = parseGoalDef(1, { battle_win: { required: 1, init: 0, unknownFutureFilter: true } });
+        expect(source.supported).toBe(false);
+        expect(compareGoalDefs(local, source)).toMatchObject({
+            status: 'unsupported',
+            unsupported: { local: false, source: true },
+        });
+    });
+
+    it('同類事件多子目標（廢棄不同裝備）交換順序仍一致，改裝備、次數或重複筆數時報差異', () => {
+        const a = parseGoalDef(1, {
+            fuzzy: true,
+            'destory_item@a': { slotitemId: [125], required: 3, init: 0 },
+            'destory_item@b': { slotitemType2: [6], required: 2, init: 0 },
+        });
+        const swapped = parseGoalDef(1, {
+            fuzzy: true,
+            'destory_item@x': { slotitemType2: [6], required: 2, init: 0 },
+            'destory_item@y': { slotitemId: [125], required: 3, init: 0 },
+        });
+        expect(compareGoalDefs(a, swapped).status).toBe('same');
+
+        const changedGear = parseGoalDef(1, {
+            fuzzy: true,
+            'destory_item@x': { slotitemType2: [6], required: 2, init: 0 },
+            'destory_item@y': { slotitemId: [126], required: 3, init: 0 },
+        });
+        expect(compareGoalDefs(a, changedGear)).toMatchObject({
+            status: 'different',
+            diffs: [{ field: 'slotitemId', local: [125], source: [126] }],
+        });
+
+        const dupA = parseGoalDef(1, {
+            fuzzy: true,
+            'destory_item@1': { slotitemId: [125], required: 3, init: 0 },
+            'destory_item@2': { slotitemId: [125], required: 3, init: 0 },
+        });
+        const dupB = parseGoalDef(1, {
+            fuzzy: true,
+            'destory_item@1': { slotitemId: [125], required: 3, init: 0 },
+            'destory_item@2': { slotitemId: [126], required: 3, init: 0 },
+        });
+        expect(compareGoalDefs(dupA, dupB).status).toBe('different');
+    });
+});
+
+describe('已查證的換日與指定艦資料修正', () => {
+    const fleetOf = (ids: number[], stypes: number[] = []): FleetFacts => ({
+        countsAs: ids.map(id => [id]),
+        stype: ids.map((_, i) => stypes[i] ?? 2),
+        ctype: ids.map(() => 0),
+    });
+
+    it('21 筆「本日中」定期演習與季節大演習 314／315／326 均設為每日歸零', () => {
+        const dailyResetIds = [
+            318, 330, 337, 339, 342,
+            345, 346, 348, 350, 353, 354, 355, 356, 357, 362, 368, 371, 372, 373, 375, 377,
+        ];
+        for (const no of dailyResetIds) {
+            expect(questGoalFor(no, undefined)?.resetInterval, `quest ${no}`).toBe(1);
+        }
+        for (const no of [314, 315, 326]) {
+            const def = questGoalFor(no, undefined)!;
+            expect(def.resetInterval).toBe(1);
+            expect(def.subgoals).toHaveLength(1);
+            expect(def.subgoals[0]).toMatchObject({ event: 'practice_win', required: 8 });
+        }
+    });
+
+    it('14 筆指定艦全員到齊任務拒絕以重複艦頂替缺席指定艦，1047 仍保留任選 N 艘', () => {
+        const cases: Array<{ no: number; all: number[]; dup: number[]; stypes?: number[] }> = [
+            { no: 249, all: [62, 63, 65], dup: [62, 62, 63] },
+            { no: 337, all: [48, 49, 17, 18], dup: [48, 48, 49, 17] },
+            { no: 339, all: [12, 486, 13, 14], dup: [12, 12, 486, 13] },
+            { no: 346, all: [542, 563, 564, 648], dup: [542, 542, 563, 564] },
+            { no: 350, all: [93, 94, 15, 16], dup: [93, 93, 94, 15] },
+            { no: 356, all: [195, 627, 666, 647], dup: [195, 195, 627, 666] },
+            { no: 357, all: [131, 143, 50, 1, 2], dup: [131, 131, 50, 1, 2], stypes: [9, 9, 3, 2, 2] },
+            { no: 362, all: [9, 10, 32, 11], dup: [9, 9, 10, 32] },
+            { no: 375, all: [86, 85, 50, 1, 2], dup: [86, 86, 50, 1, 2], stypes: [8, 8, 3, 2, 2] },
+            { no: 904, all: [195, 627], dup: [195, 195] },
+            { no: 975, all: [195, 627, 666, 647], dup: [195, 195, 627, 666] },
+            { no: 1005, all: [230, 232, 231, 233], dup: [230, 230, 232, 231] },
+            { no: 1018, all: [86, 85, 1, 2], dup: [86, 86, 1, 2], stypes: [8, 8, 2, 2] },
+            { no: 1050, all: [119, 118, 1, 2], dup: [119, 119, 1, 2], stypes: [4, 4, 2, 2] },
+        ];
+        for (const item of cases) {
+            const sub = questGoalFor(item.no, undefined)!.subgoals[0];
+            expect(fleetReason(sub, fleetOf(item.all, item.stypes)), `quest ${item.no} all`).toBeNull();
+            expect(fleetReason(sub, fleetOf(item.dup, item.stypes)), `quest ${item.no} dup`).toBe('escort');
+        }
+        // 1047「從 7 艘名單任選 2 艘」維持原本計數方式。
+        const sub1047 = questGoalFor(1047, undefined)!.subgoals[0];
+        expect(fleetReason(sub1047, fleetOf([1034, 69, 69]))).toBeNull();
+    });
+
+    it('B138（237）多分支編成比對：交換方案順序視為一致，方案內有差異或未知欄位不建議回收', () => {
+        expect(compareGoalDefs(localQuestGoalDef(237)!, questGoalDef(237)).status).toBe('different');
+        const a = parseGoalDef(237, {
+            battle_boss_win_rank_s: {
+                maparea: [21],
+                escortshipIdAll: [[[65], 1], [[471], 1]],
+                fleetAny: [
+                    { fleetExact: 5, escortshiptype: [[[5, 6], 2], [[2], 3]] },
+                    { fleetExact: 6, escortshiptype: [[[2], 5]] },
+                ],
+                required: 1, init: 0,
+            },
+        });
+        const swappedBranches = parseGoalDef(237, {
+            battle_boss_win_rank_s: {
+                maparea: [21],
+                escortshipIdAll: [[[471], 1], [[65], 1]],
+                fleetAny: [
+                    { fleetExact: 6, escortshiptype: [[[2], 5]] },
+                    { fleetExact: 5, escortshiptype: [[[2], 3], [[6, 5], 2]] },
+                ],
+                required: 1, init: 0,
+            },
+        });
+        expect(compareGoalDefs(a, swappedBranches).status).toBe('same');
+        const badBranch = parseGoalDef(237, {
+            battle_boss_win_rank_s: {
+                maparea: [21],
+                fleetAny: [{ fleetExact: 5, unknownKey: 1 }],
+                required: 1, init: 0,
+            },
+        });
+        expect(badBranch.supported).toBe(false);
+        expect(compareGoalDefs(a, badBranch).status).toBe('unsupported');
     });
 });

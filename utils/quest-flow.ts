@@ -334,10 +334,12 @@ const rawEntry = (value: RawCatalogEntry): QuestDefinition => {
         name: textOverride?.name ?? (name || supplement?.name || ''),
         detail: textOverride?.detail ?? detail,
         category,
-        // 目錄的週期有誤植（例：D27 記成 daily，但 api_type 為 4＝單發）。wiki 所在表格的週期只在
-        // 目錄不明、或與 api_type 一致時採用；與 api_type 矛盾時（B135 等）保留目錄值。
+        // 目錄的週期有誤植（例：D27 記成 daily，但 api_type 為 4＝單發；B135／B136／B138 皆為常設單發，
+        // 目錄誤記為 weekly 與 api_type 2）。wiki 所在表格的週期在目錄不明、與 api_type 一致，或屬已核實的
+        // 單發誤植（235／236／237）時採用。
         period: wiki?.period && wiki.period !== period
-            && (period === 'unknown' || apiType === null || API_TYPE_PERIOD[apiType] === wiki.period)
+            && (period === 'unknown' || apiType === null || API_TYPE_PERIOD[apiType] === wiki.period
+                || (wiki.period === 'once' && (apiNo === 235 || apiNo === 236 || apiNo === 237)))
             ? wiki.period : period,
         limited,
         limitedState: limited ? 'unknown' : (name || supplement?.name) ? 'active' : 'unknown',
@@ -752,7 +754,7 @@ export function buildQuestFlow(
     manualComplete: ReadonlySet<number> = new Set(),
     nowTs = Date.now(),
 ): QuestFlowModel {
-    const current = new Map(state.quests_().map(quest => [quest.no, quest]));
+    const current = new Map(state.quests_(nowTs).map(quest => [quest.no, quest]));
     const available = new Map(state.availableQuests_().map(quest => [quest.no, quest]));
     const observed = state.questObservedCompletions_();
     const definitions = new Map(QUEST_CATALOG.map(definition => [definition.apiNo, definition]));
@@ -876,7 +878,7 @@ export function buildQuestFlow(
             observed: observedQuest,
             observedCurrentPeriod,
             progress: quest?.progress ?? null,
-            tracking: quest ? state.questTrackingDetail(definition.apiNo) : null,
+            tracking: quest ? state.questTrackingDetail(definition.apiNo, nowTs) : null,
             relation,
             prerequisiteNos: [...relation.prerequisites],
             remarkNos: relation.remarks.map(edge => edge.no),

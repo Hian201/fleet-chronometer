@@ -670,4 +670,27 @@ describe('任務導覽與本機狀態', () => {
             expect(model.byNo.get(unknownCondition.apiNo)?.status).not.toBe('inferred-complete');
         }
     });
+
+    it('235（B135）、236（B136）、237（B138）歸類為單發，並參與單發前置鏈與完整清單缺席推論', () => {
+        for (const no of [235, 236, 237]) {
+            expect(QUEST_CATALOG_BY_NO.get(no)?.period, `quest ${no}`).toBe('once');
+        }
+        // 前置鏈：清單看到 237（B138）時，其單發前置 235（B135）被推論完成。
+        const chainState = new GameState();
+        chainState.applyEvent('api_get_member/questlist', {
+            api_list: [{ api_no: 237, api_state: 1, api_title: QUEST_CATALOG_BY_NO.get(237)!.name, api_detail: '內容' }],
+        }, { api_tab_id: '9' });
+        expect(buildQuestFlow(chainState).byNo.get(235)?.status).toBe('inferred-complete');
+
+        // 缺席推論：完整單發清單看到 928（237 的下游）且不含 235／236／237 時，235 與 237 被標為推論完成；
+        // 且已手動完成 273（236 的另一前置）後，缺席的 236 亦由缺席推論標為完成。
+        const absentState = new GameState();
+        absentState.applyEvent('api_get_member/questlist', {
+            api_list: [{ api_no: 928, api_state: 1, api_title: QUEST_CATALOG_BY_NO.get(928)!.name, api_detail: '內容' }],
+        }, { api_tab_id: '4' });
+        const model = buildQuestFlow(absentState, new Set([273]));
+        expect(model.byNo.get(235)?.status).toBe('inferred-complete');
+        expect(model.byNo.get(236)?.status).toBe('inferred-complete');
+        expect(model.byNo.get(237)?.status).toBe('inferred-complete');
+    });
 });

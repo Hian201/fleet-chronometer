@@ -89,6 +89,9 @@ function judgementLine(item: QuestJudgement, missionName: (id: number) => string
 /** 任務列右側只放進度；可信度標記放在進度分頁。需重核時不再顯示本機計數，只標「需重核」。 */
 function questStateHtml(q: QuestView): string {
     const tracking = q.tracking;
+    if (q.done && tracking?.waitingTodayServer) {
+        return `<span class="n weak">${esc(t('quest.staleDone'))}</span>`;
+    }
     if (q.done || !tracking) {
         const plain = !q.done && q.progress ? `${q.progress.count}/${q.progress.target}` : q.done ? t('quest.done') : t('quest.inProgress');
         return esc(plain);
@@ -116,10 +119,14 @@ function questProgressHtml(q: QuestView, missionName: (id: number) => string): s
     const lines: string[] = [
         `<div class="ledger-quest-tier"><i class="quest-tier tier-${tracking.tier}">${esc(t(`quest.tier.${tracking.tier}`))}</i><span>${esc(t(`quest.tierTip.${tracking.tier}`))}</span></div>`,
     ];
-    if (tracking.recheck && q.progress) {
+    if (q.done && tracking.waitingTodayServer) {
+        lines.push(`<div>${esc(t('quest.srvStaleDone'))}</div>`);
+    } else if (tracking.recheck && q.progress) {
         lines.push(`<div>${esc(t('quest.srvOver', { local: q.progress.count, target: q.progress.target, srv }))}</div>`, sub(t('quest.srvOverNote')));
     } else if (q.progress) {
-        if (tracking.latestServer?.status === 'under') lines.push(`<div>${esc(t('quest.srvUnder', { srv }))}</div>`, sub(t('quest.srvUnderNote')));
+        if (tracking.waitingTodayServer && !tracking.latestServer) lines.push(`<div>${esc(t('quest.srvWaitingToday'))}</div>`);
+        else if (tracking.latestServer?.status === 'under') lines.push(`<div>${esc(t('quest.srvUnder', { srv }))}</div>`, sub(t('quest.srvUnderNote')));
+        else if (tracking.latestServer?.status === 'pendingPrep') lines.push(`<div>${esc(t('quest.srvPendingPrep'))}</div>`);
         else if (tracking.latestServer) lines.push(`<div>${esc(t('quest.srvConsistent', { srv }))}</div>`);
     } else if (tracking.prep) {
         lines.push(`<div>${esc(t('quest.srvPrep', { srv }))}</div>`);
@@ -129,7 +136,21 @@ function questProgressHtml(q: QuestView, missionName: (id: number) => string): s
         lines.push(`<div>${esc(t('quest.srvOnly', { srv }))}</div>`);
     }
     if (tracking.prep) lines.push(prepHtml(tracking.prep));
-    if (tracking.fleetCheck.length) {
+    if (tracking.fleetPlans?.length) {
+        // 多分支編成：窄面板顯示共同條件＋已成立（或最接近）方案的短標籤，所有方案明細放在提示。
+        const tip = t('quest.cond.tip');
+        const chip = (check: QuestConditionCheck) =>
+            `<span class="${check.ok ? 'ok' : 'ng'}" title="${esc(`${questConditionText(check, tracking.conditionNames)}\n${tip}`)}">${esc(questConditionShort(check))} ${check.ok ? '✓' : '✗'}</span>`;
+        const plan = tracking.fleetPlans[0];
+        const idx = plan.matched ?? plan.closest;
+        const activeBranch = plan.branches[idx];
+        const allSummary = plan.branches.map((branch, i) =>
+            `${t('ov.qpBranchTitle', { n: i + 1 })} ${branch.ok ? '✓' : '✗'}：${branch.checks.map(c => questConditionText(c, tracking.conditionNames)).join(' / ')}`).join('\n');
+        const branchTag = activeBranch
+            ? `<span class="${activeBranch.ok ? 'ok' : 'ng'}" title="${esc(`${allSummary}\n${tip}`)}">${esc(t('quest.cond.branch', { n: idx + 1 }))} ${activeBranch.ok ? '✓' : '✗'}</span>`
+            : '';
+        lines.push(`<div class="ledger-quest-cond" title="${esc(tip)}">${plan.shared.map(chip).join('')}${branchTag}${(activeBranch?.checks ?? []).map(chip).join('')}</div>`);
+    } else if (tracking.fleetCheck.length) {
         // 編成條件：每條一個短標籤，完整條件放在提示；表格版在情報總括「進度紀錄」。
         const tip = t('quest.cond.tip');
         lines.push(`<div class="ledger-quest-cond" title="${esc(tip)}">${tracking.fleetCheck.map(check =>
@@ -476,13 +497,14 @@ export function mountGeneral(state: GameState, countdown: (time: number) => stri
             }).join('');
     }
 
-    function render() {
+    function render(nowTs = Date.now()) {
         const l = label();
         nav.setAttribute('aria-label', t('tab.general'));
-        const idle = idleMarks(state, Date.now());
+        const idle = idleMarks(state, nowTs);
+        const quests = state.quests_(nowTs);
         const idleTip = (key: 'exped' | 'dock' | 'quests', n: number) => n > 0 ? t('idle.' + key, { n }) : null;
         nav.innerHTML = (['harbor', 'quests', 'items'] as const).map(key =>
-            `<button type="button" data-page="${key}" role="tab" aria-selected="${key === page}">${idleLabelHtml(l[key], key === 'quests' ? idleTip('quests', idle.quests) : null)}${key === 'quests' ? `<span class="count">${state.quests_().length}</span>` : ''}</button>`).join('');
+            `<button type="button" data-page="${key}" role="tab" aria-selected="${key === page}">${idleLabelHtml(l[key], key === 'quests' ? idleTip('quests', idle.quests) : null)}${key === 'quests' ? `<span class="count">${quests.length}</span>` : ''}</button>`).join('');
         const materialKeys = ['fuel', 'ammo', 'steel', 'bauxite', 'torch', 'drum', 'devmat', 'screw'] as const;
         byId('resline').innerHTML = materialKeys.map((key, index) => {
             const title = t('mat.' + key + '.full');
@@ -557,7 +579,6 @@ export function mountGeneral(state: GameState, countdown: (time: number) => stri
             const time = view ? (view.state === 3 ? t('kdock.complete') : countdown(view.completeAt)) : '';
             return `<div class="ledger-op${stateCode === -1 ? ' locked' : ''}${stateCode === 3 ? ' done' : ''}"><span class="slot">${id}</span><span class="name">${esc(name)}</span><span class="time"${view && view.state !== 3 ? ` data-countdown-at="${esc(String(view.completeAt))}"` : ''}>${esc(time)}</span></div>`;
         }).join('') : `<div class="g-empty">${esc(l.unknown)}</div>`;
-        const quests = state.quests_();
         byId('quest-heading').innerHTML = `<strong>${esc(l.quests)}</strong><span>${quests.length}</span>`;
         const questLocale = getLang();
         // 譯文到齊前先以日文原文畫出；到齊後簽章改變，照常重繪並保留展開、分頁與捲動。
@@ -581,7 +602,7 @@ export function mountGeneral(state: GameState, countdown: (time: number) => stri
                 const panes: QuestPane[] = [
                     'detail',
                     ...(questLocale !== 'ja' && !reused && (q.name || q.detail) ? ['original' as const] : []),
-                    ...(q.tracking && !q.done ? ['progress' as const] : []),
+                    ...(q.tracking && (!q.done || q.tracking.waitingTodayServer) ? ['progress' as const] : []),
                 ];
                 const stored = questPanes.get(q.no);
                 const active: QuestPane = stored && panes.includes(stored) ? stored : 'detail';

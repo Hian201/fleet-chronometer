@@ -84,6 +84,7 @@ export function questConditionText(check: QuestConditionCheck, names: QuestCondi
     const excl = check.ignoreFlagship ? t('ov.qpExclFlagship') : '';
     const n = check.min ?? 0;
     switch (check.kind) {
+        case 'deck': return t('ov.qpDeck', { n: check.deck ?? 1 });
         case 'flagshipId': return t('ov.qpFlagship', { ships: ships(check.ids) });
         case 'secondshipId': return t('ov.qpSecond', { ships: ships(check.ids) });
         case 'escortshipId': return t('ov.qpEscortAny', { ships: ships(check.ids), n }) + excl;
@@ -94,6 +95,7 @@ export function questConditionText(check: QuestConditionCheck, names: QuestCondi
         case 'secondshipclass': return t('ov.qpSecondClass', { classes: classes(check.ids) });
         case 'escortshipclass': return t('ov.qpClassCount', { classes: classes(check.ids), n }) + excl;
         case 'fleetlimit': return t('ov.qpFleetLimit', { n: check.limit ?? 0 });
+        case 'fleetExact': return t('ov.qpFleetExact', { n: check.exact ?? 0 });
         default: return t('ov.qpBanType', { types: types(check.ids) });
     }
 }
@@ -102,12 +104,14 @@ export function questConditionText(check: QuestConditionCheck, names: QuestCondi
 export function questConditionShort(check: QuestConditionCheck): string {
     const count = `${Math.min(check.hits.length, check.min ?? 0)}/${check.min ?? 0}`;
     switch (check.kind) {
+        case 'deck': return t('quest.cond.deck', { n: check.deck ?? 1 });
         case 'flagshipId': case 'flagshiptype': case 'flagshipclass': return t('quest.cond.flagship');
         case 'secondshipId': case 'secondshipclass': return t('quest.cond.second');
         case 'escortshipId': case 'escortshipIdAll': return `${t('quest.cond.escort')} ${count}`;
         case 'escortshiptype': return `${check.ids.map(stypeLabel).join('/')} ${count}`;
         case 'escortshipclass': return `${t('quest.cond.class')} ${count}`;
         case 'fleetlimit': return t('quest.cond.fleetLimit', { n: check.limit ?? 0 });
+        case 'fleetExact': return t('quest.cond.fleetExact', { n: check.exact ?? 0 });
         default: return t('quest.cond.banned');
     }
 }

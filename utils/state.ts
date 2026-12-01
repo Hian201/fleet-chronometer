@@ -17,14 +17,14 @@ import { questCatalogIdentity } from './quest-identity';
 import { yearlyResetMonthFromLabel } from './quest-cycle';
 import { questCategoryFromApi, type QuestCategory } from './quest-category';
 import {
-    compareWithServer, extractTextRule, judgeTextBattle, needsRecheck, progressRange, questTier,
+    compareWithServer, extractTextRule, isVerified, judgeTextBattle, needsRecheck, progressRange, questTier,
     type BattleFacts, type QuestJudgement, type QuestTier, type ServerObservation, type TextRule,
 } from './quest-tracking';
 import {
-    factoryGains, goalCount, goalTotal, idEntryHolds, judgeBattleGoals, judgeMissionGoals, judgePracticeGoals, judgeReachGoals,
+    evaluateFleetFilter, factoryGains, goalCount, goalTotal, judgeBattleGoals, judgeMissionGoals, judgePracticeGoals, judgeReachGoals,
     questDay, questGoalFor,
     simpleGoalFromDef, sinkingGains,
-    type FactoryFacts, type FleetFacts, type QuestGoalDef,
+    type FactoryFacts, type FleetCheckItem, type FleetCheckKind, type FleetFacts, type QuestGoalDef,
 } from './quest-goals';
 import { nodeLetter } from './map-node-letters';
 import { checkPrep, prepGateOpen, questPrepDef, type PrepCheck, type PrepFacts, type PrepFleet, type QuestPrepDef } from './quest-prep';
@@ -607,12 +607,16 @@ export interface QuestTrackingView {
     /** 多個子目標時的逐項進度；單一計數的任務為 null。 */
     targets: QuestTargetView[] | null;
     latestServer: ServerObservation | null;
+    /** 每日歸零任務跨日後尚未收到今日 questlist 時為 true（含昨日已達成未領）。 */
+    waitingTodayServer?: boolean;
     lastJudgement: QuestJudgement | null;
     /** text 級的候選場次數。 */
     candidates: number;
     hasLog: boolean;
     /** 條件表對照目前第一艦隊；沒有編成條件時為空陣列。 */
     fleetCheck: QuestConditionCheck[];
+    /** 含多分支編成（fleetAny）時的完整方案求值結果；無多分支時省略。 */
+    fleetPlans?: QuestFleetPlanView[];
     /** 任務達成條件（編成、裝備準備、海域攻略）對照目前鎮守府；沒有收錄時為 null。 */
     prep: QuestPrepView | null;
     /** fleetCheck 用到的艦娘 master id → 艦名；艦級 id → 代表艦的艦名（介面顯示為「○○型」）。 */
@@ -631,18 +635,15 @@ export interface QuestPrepView {
     /** 條件用到的艦娘、艦級代表艦、裝備的目前語言名稱。 */
     names: { ships: Record<number, string>; classes: Record<number, string>; gears: Record<number, string> };
 }
-export type QuestConditionKind =
-    | 'flagshipId' | 'secondshipId' | 'escortshipId' | 'escortshipIdAll' | 'flagshiptype' | 'escortshiptype'
-    | 'flagshipclass' | 'secondshipclass' | 'escortshipclass' | 'fleetlimit' | 'banshiptype';
-/** 編成條件逐條對照目前第一艦隊。ids 依 kind 為艦娘／艦種／艦級 id；hits＝符合的艦（master id）。 */
-export interface QuestConditionCheck {
-    kind: QuestConditionKind;
-    ids: number[];
-    min?: number;
-    ignoreFlagship?: boolean;
-    limit?: number;
-    ok: boolean;
-    hits: number[];
+export type QuestConditionKind = FleetCheckKind;
+/** 編成條件逐條對照目前第一艦隊（與戰鬥／演習判定共用 evaluateFleetFilter）。 */
+export type QuestConditionCheck = FleetCheckItem;
+export interface QuestFleetPlanView {
+    subgoalKeys: string[];
+    shared: QuestConditionCheck[];
+    branches: { ok: boolean; checks: QuestConditionCheck[] }[];
+    matched: number | null;
+    closest: number;
 }
 export interface QuestTrackingDetail extends QuestTrackingView {
     no: number;
@@ -964,14 +965,15 @@ export class GameState {
     // 重建、不另存 DB：raw event 裁剪後，較早的判定紀錄隨之消失，進度仍以伺服器回報為準。
     questTracking = new Map<number, QuestTrackRecord>();
     // 出擊當下的艦隊 master id（連合時為第一艦隊），供任務判定旗艦／僚艦；出擊中編成不會變動。
-    private sortieFleetMasters: number[] = [];
+    private sortieFleetMasters: number[] | null = null;
     // 出擊當下的艦隊（0 起算）。戰鬥封包明示的 api_deck_id 與它不同時，出擊時記下的編成不能
     // 代表這場戰鬥：本次出擊剩下的判定一律視為艦隊不可考，帶編成條件的子目標不計入。
     private sortieFleetDeckIdx = -1;
     private sortieFleetMismatch = false;
-    // 演習艦隊的 master id；演習戰鬥封包的 api_deck_id（缺席時用請求的 api_deck_id）解不出時為 null，
-    // 帶編成條件的演習任務此時判為艦隊不可考。演習結算的 api_ship_id 是對手艦隊，不能拿來判定。
+    // 演習艦隊的 master id 與艦隊編號（1 起算）；演習戰鬥封包的 api_deck_id（缺席時用請求的 api_deck_id）
+    // 解不出或任一佔用槽位缺艦娘資料時為 null，帶編成條件的演習任務此時判為艦隊不可考。
     private practiceFleetMasters: number[] | null = null;
+    private practiceFleetDeck: number | null = null;
     // 最近一次演習對手清單（api_state 0＝本輪未交戰、1–6＝E–S）。清單之後的開戰若對得上
     // 對手，就記在該對手的 fought／localRank；對不上的開戰計入 battlesSince。換輪判斷在 idle-check.ts。
     private practiceList: { opponents: PracticeOpponentView[]; createKind: number | null; ts: number; battlesSince: number } | null = null;
@@ -2991,6 +2993,7 @@ export class GameState {
                 this.practiceBattle = { opponent };
                 const practiceDeck = [Number(api?.api_deck_id), Number(req?.api_deck_id)]
                     .find(id => Number.isInteger(id) && id >= 1 && id <= this.decks.length && this.decks[id - 1]);
+                this.practiceFleetDeck = practiceDeck ?? null;
                 this.practiceFleetMasters = practiceDeck === undefined ? null
                     : this.deckMasters(practiceDeck - 1);
                 // 回應缺 api_deck_id 時，血量寫回也要跟著 req 的艦隊，不能落到第 1 艦隊。
@@ -3275,6 +3278,7 @@ export class GameState {
         if (['S', 'A', 'B'].includes(api?.api_win_rank)) this.bumpQuestProgress('practiceWin');
         this.judgeQuestPractice(api?.api_win_rank, ts);
         this.practiceFleetMasters = null;
+        this.practiceFleetDeck = null;
         // 演習不消耗實際燃彈（遊戲機制），故不呼叫 applyConsumption；但演習戰鬥分支
         // 一樣會把費率 push 進 pendingConsumption（與正式出擊共用同一段計算），這裡若不清空
         // 就會在陣列裡留下不會被套用的殘留項——目前僅因 api_req_map/start 無條件重置才不
@@ -3327,24 +3331,30 @@ export class GameState {
         return result;
     }
 
-    /** 艦隊（0 起算）目前編成的 master id，依編成順序。 */
-    private deckMasters(deckIdx: number): number[] {
-        return ((this.decks[deckIdx]?.api_ship ?? []) as number[])
-            .filter(id => id > 0)
-            .map(id => Number(this.ships.get(id)?.api_ship_id))
-            .filter(id => Number.isSafeInteger(id) && id > 0);
+    /** 艦隊（0 起算）目前編成的 master id，依編成順序。無任何已佔用槽位或任一槽位查不到有效艦娘資料時為 null。 */
+    private deckMasters(deckIdx: number): number[] | null {
+        const occupied = ((this.decks[deckIdx]?.api_ship ?? []) as number[]).filter(id => id > 0);
+        if (!occupied.length) return null;
+        const masters: number[] = [];
+        for (const id of occupied) {
+            const mst = Number(this.ships.get(id)?.api_ship_id);
+            if (!Number.isSafeInteger(mst) || mst <= 0) return null;
+            masters.push(mst);
+        }
+        return masters;
     }
 
     /** 任務判定用的出擊艦隊；沒有出擊編成或戰鬥封包的艦隊與出擊時不同時為 null（艦隊不可考）。 */
     private questSortieFleet(): number[] | null {
-        return this.sortieFleetMismatch || !this.sortieFleetMasters.length ? null : this.sortieFleetMasters;
+        return this.sortieFleetMismatch || !this.sortieFleetMasters?.length ? null : this.sortieFleetMasters;
     }
 
-    private fleetFacts(masters: readonly number[]): FleetFacts {
+    private fleetFacts(masters: readonly number[], deck?: number | null): FleetFacts {
         return {
             countsAs: masters.map(id => this.shipCountsAs(id)),
             stype: masters.map(id => this.master.get(id)?.stype ?? -1),
             ctype: masters.map(id => this.master.get(id)?.ctype ?? -1),
+            ...(deck !== undefined ? { deck } : {}),
         };
     }
 
@@ -3370,45 +3380,81 @@ export class GameState {
         return record;
     }
 
-    /** 可支援的條件表；「本日中」任務（resetInterval 1）換日時計數歸回初值。 */
-    private activeGoal(no: number, record: QuestTrackRecord, ts: number): QuestGoalDef | null {
+    /** 可支援的條件表；「本日中」任務（resetInterval 1）未達成且換日時計數歸回初值。 */
+    private activeGoal(no: number, record: QuestTrackRecord, ts: number, done = false): QuestGoalDef | null {
         const def = this.questGoal(no);
         if (!def?.supported || !record.goalCounts) return null;
         const day = questDay(ts);
-        if (def.resetInterval === 1 && day !== record.goalDay) record.goalCounts = def.subgoals.map(sub => sub.init);
-        record.goalDay = day;
+        if (def.resetInterval === 1 && !done && day !== record.goalDay) record.goalCounts = def.subgoals.map(sub => sub.init);
+        if (!done) record.goalDay = day;
         return def;
     }
 
+    /** 讀取檢視用的當日計數（不更動 record）；每日歸零且未達成的任務在跨日後回傳初值。 */
+    private countsForView(def: QuestGoalDef | null, record: QuestTrackRecord | undefined, done: boolean, nowTs?: number): number[] | null {
+        if (!def?.supported || !record?.goalCounts) return null;
+        if (def.resetInterval === 1 && !done && nowTs !== undefined && questDay(nowTs) !== record.goalDay) {
+            return def.subgoals.map(sub => sub.init);
+        }
+        return record.goalCounts;
+    }
+
+    /** 讀取檢視用的伺服器對照摘要：每日歸零任務跨日後僅採同遊戲日觀測；昨日已達成未領時保留昨日觀測並標示等待今日回報。 */
+    private serverForView(
+        def: QuestGoalDef | null, record: QuestTrackRecord, done: boolean, nowTs?: number,
+    ): { latest: ServerObservation | null; recheck: boolean; waitingTodayServer: boolean } {
+        if (def?.resetInterval === 1 && nowTs !== undefined) {
+            const today = questDay(nowTs);
+            const todayObs = record.server.filter(obs => questDay(obs.ts) === today);
+            if (todayObs.length > 0) {
+                return { latest: todayObs.at(-1)!, recheck: needsRecheck(todayObs), waitingTodayServer: false };
+            }
+            const crossed = record.server.length > 0 || questDay(record.acceptedTs) !== today;
+            if (done) {
+                return { latest: record.server.at(-1) ?? null, recheck: false, waitingTodayServer: crossed };
+            }
+            return { latest: null, recheck: false, waitingTodayServer: crossed };
+        }
+        return {
+            latest: record.server.at(-1) ?? null,
+            recheck: needsRecheck(record.server),
+            waitingTodayServer: false,
+        };
+    }
+
     /** 本機計數與目標：條件表優先，其次 questProgress；都沒有回傳 null。 */
-    private questLocal(no: number, record: QuestTrackRecord | undefined): { count: number; target: number; single: boolean } | null {
+    private questLocal(
+        no: number, record: QuestTrackRecord | undefined, done = false, nowTs?: number,
+    ): { count: number; target: number; single: boolean } | null {
         const def = this.questGoal(no);
-        if (def?.supported && record?.goalCounts) {
-            return { count: goalCount(def, record.goalCounts), target: goalTotal(def), single: def.subgoals.length === 1 };
+        const counts = this.countsForView(def, record, done, nowTs);
+        if (def?.supported && counts) {
+            return { count: goalCount(def, counts), target: goalTotal(def), single: def.subgoals.length === 1 };
         }
         const goal = this.questProgress.get(no);
         return goal ? { count: goal.count, target: goal.target, single: true } : null;
     }
 
-    // questlist 每次都會重送；只在伺服器回報或本機計數有變化時才記一筆，避免洗版。
+    // questlist 每次都會重送；只在伺服器回報、本機計數或（每日歸零任務）遊戲日有變化時才記一筆，避免洗版。
     private observeQuestServer(no: number, detail: string, rawFlag: unknown, done: boolean, ts: number): void {
         const record = this.trackRecord(no, detail, ts);
-        this.activeGoal(no, record, ts);
+        const def = this.activeGoal(no, record, ts, done);
         const flagNum = Number(rawFlag);
         const flag = Number.isSafeInteger(flagNum) && flagNum >= 0 && flagNum <= 2 ? flagNum : null;
-        const local = this.questLocal(no, record);
+        const local = this.questLocal(no, record, done);
         const previous = record.server.at(-1);
-        if (previous && previous.flag === flag && previous.done === done && previous.local === (local?.count ?? null)) return;
-        // 裝備準備類：廢棄計數已滿而伺服器未達成是正常的（還差編成、裝備或持有條件），
-        // 進度旗標也混入持有條件，不以單一目標的 flag 判多算。
+        const sameDay = def?.resetInterval !== 1 || !previous || questDay(previous.ts) === questDay(ts);
+        if (previous && sameDay && previous.flag === flag && previous.done === done && previous.local === (local?.count ?? null)) return;
+        // 裝備準備類：計數已滿而伺服器未達成是正常的（尚待裝備、持有條件或伺服器確認），
+        // 採獨立 pendingPrep 狀態：不判多算，亦不構成 isVerified() 的驗證證據。
         const prepExtra = this.questPrepHasExtra(no);
         record.server.push({
             ts, flag, done,
             local: local?.count ?? null,
             target: local?.target ?? null,
             status: !local ? null
-                : prepExtra && !done && local.count >= local.target ? 'consistent'
-                    : compareWithServer(local.count, local.target, flag, done, local.single && !prepExtra),
+                : prepExtra && !done && local.count >= local.target ? 'pendingPrep'
+                    : compareWithServer(local.count, local.target, flag, done, local.single && !prepExtra, no),
         });
         if (record.server.length > QUEST_SERVER_CAP) record.server.splice(0, record.server.length - QUEST_SERVER_CAP);
     }
@@ -3465,7 +3511,8 @@ export class GameState {
         const maparea = map.mapArea * 10 + map.mapNo;
         const mapKey = `${map.mapArea}-${map.mapNo}`;
         const masters = this.questSortieFleet();
-        const fleet = masters ? this.fleetFacts(masters) : null;
+        const deck = this.sortieFleetDeckIdx >= 0 ? this.sortieFleetDeckIdx + 1 : null;
+        const fleet = masters ? this.fleetFacts(masters, deck) : null;
         for (const [no, record] of this.questTracking) {
             if (this.quests.get(no)?.done) continue;
             const def = this.activeGoal(no, record, ts);
@@ -3482,7 +3529,8 @@ export class GameState {
 
     /** 演習結算：只看條件表的演習子目標（questProgress 的演習計數仍由 bumpQuestProgress 處理）。 */
     private judgeQuestPractice(rank: string | undefined, ts: number): void {
-        const fleet = this.practiceFleetMasters ? this.fleetFacts(this.practiceFleetMasters) : null;
+        const fleet = this.practiceFleetMasters?.length
+            ? this.fleetFacts(this.practiceFleetMasters, this.practiceFleetDeck) : null;
         for (const [no, record] of this.questTracking) {
             if (this.quests.get(no)?.done) continue;
             const def = this.activeGoal(no, record, ts);
@@ -3546,12 +3594,17 @@ export class GameState {
             for (const plane of base?.api_plane_info ?? []) if (Number(plane?.api_slotid) > 0) equipped.add(Number(plane.api_slotid));
         }
         const flagship = this.ships.get(Number(this.decks[0]?.api_ship?.[0]));
+        const exId = Number(flagship?.api_slot_ex);
+        const exItem = exId > 0 ? this.slotItems.get(exId) : undefined;
+        const secretaryExSlot: PrepFacts['secretaryExSlot'] = !(exId > 0) ? null
+            : exItem ? { mst: exItem.mst, level: exItem.level, alv: exItem.alv, locked: exItem.locked } : 'unknown';
         return {
             fleets: [0, 1, 2, 3].map(index => this.prepFleet(index)),
             secretarySlots: ((flagship?.api_slot ?? []) as number[]).map(id => {
                 const item = Number(id) > 0 ? this.slotItems.get(Number(id)) : undefined;
                 return item ? { mst: item.mst, level: item.level, alv: item.alv, locked: item.locked } : null;
             }),
+            secretaryExSlot,
             freeGears: this.slotItemInventoryKnown
                 ? [...this.slotItems].filter(([id]) => !equipped.has(id)).map(([, item]) => ({ mst: item.mst, level: item.level, alv: item.alv, locked: item.locked }))
                 : null,
@@ -3562,12 +3615,12 @@ export class GameState {
         };
     }
 
-    private questPrepView(no: number, record: QuestTrackRecord): QuestPrepView | null {
+    private questPrepView(no: number, record: QuestTrackRecord, done = false, nowTs?: number): QuestPrepView | null {
         const prep = this.questPrep(no);
         if (!prep) return null;
         const result = checkPrep(prep, this.prepFacts());
-        // 廢棄計數也要滿才算條件齊備。
-        const local = this.questLocal(no, record);
+        // 廢棄／演習計數也要滿才算條件齊備（使用同一份當日計數）。
+        const local = this.questLocal(no, record, done, nowTs);
         const scrapDone = !local || local.count >= local.target;
         const ready = result.ready === false || !scrapDone ? false : result.ready;
         const ships: Record<number, string> = {};
@@ -3654,7 +3707,8 @@ export class GameState {
             ts, map: mapKey, nodeLetter: facts.nodeLetter, boss: facts.boss,
             rank: rank ?? '', flagship: masters?.[0] ?? null,
         };
-        const fleet = masters ? this.fleetFacts(masters) : null;
+        const sortieDeck = this.sortieFleetDeckIdx >= 0 ? this.sortieFleetDeckIdx + 1 : null;
+        const fleet = masters ? this.fleetFacts(masters, sortieDeck) : null;
         const sunk = this.sunkEnemyTypes();
         for (const [no, record] of this.questTracking) {
             if (this.quests.get(no)?.done) continue;
@@ -3705,91 +3759,104 @@ export class GameState {
         });
     }
 
-    private questTrackingView(no: number, record: QuestTrackRecord): QuestTrackingView {
+    private questTrackingView(no: number, record: QuestTrackRecord, done = false, nowTs?: number): QuestTrackingView {
         const def = this.questGoal(no);
-        const local = this.questLocal(no, record);
-        const latest = record.server.at(-1) ?? null;
-        const prep = this.questPrepView(no, record);
+        const counts = this.countsForView(def, record, done, nowTs);
+        const local = this.questLocal(no, record, done, nowTs);
+        const { latest, recheck, waitingTodayServer } = this.serverForView(def, record, done, nowTs);
+        const prep = this.questPrepView(no, record, done, nowTs);
         const text = local || prep ? null : this.questTextRule(no, record);
+        const hasDef = !!local || !!prep;
+        const tier = hasDef ? (isVerified(record.server) && !recheck ? 'verified' : 'unchecked')
+            : questTier(false, !!text, record.server);
         return {
-            tier: questTier(!!local || !!prep, !!text, record.server),
-            recheck: needsRecheck(record.server),
-            range: local ? progressRange(local.count, local.target, latest ?? undefined) : null,
-            targets: def?.supported && record.goalCounts && def.subgoals.length > 1 ? this.goalViews(def, record.goalCounts) : null,
+            tier,
+            recheck,
+            range: local ? progressRange(local.count, local.target, latest ?? undefined, no) : null,
+            targets: def?.supported && counts && def.subgoals.length > 1 ? this.goalViews(def, counts) : null,
             latestServer: latest,
+            ...(waitingTodayServer ? { waitingTodayServer: true } : {}),
             lastJudgement: record.judgements.at(-1) ?? null,
             candidates: record.judgements.filter(item => item.candidate).length,
             hasLog: record.judgements.length > 0 || record.server.length > 0,
-            ...this.questFleetConditions(def?.supported && record.goalCounts ? def : null),
+            ...this.questFleetConditions(def?.supported && counts ? def : null),
             prep,
         };
     }
 
     /** 條件表的編成條件對照目前第一艦隊，連同條件用到的艦名與艦級代表艦名。 */
-    private questFleetConditions(def: QuestGoalDef | null): Pick<QuestTrackingView, 'fleetCheck' | 'conditionNames'> {
-        const fleetCheck = def ? this.goalFleetChecks(def, this.deckMasters(0)) : [];
+    private questFleetConditions(def: QuestGoalDef | null): Pick<QuestTrackingView, 'fleetCheck' | 'fleetPlans' | 'conditionNames'> {
+        const masters = def ? this.deckMasters(0) : null;
+        const { fleetCheck, fleetPlans } = def && masters
+            ? this.goalFleetChecks(def, masters)
+            : { fleetCheck: [] as QuestConditionCheck[], fleetPlans: [] as QuestFleetPlanView[] };
         const shipKinds: QuestConditionKind[] = ['flagshipId', 'secondshipId', 'escortshipId', 'escortshipIdAll'];
+        const allChecks: QuestConditionCheck[] = [
+            ...fleetCheck,
+            ...fleetPlans.flatMap(plan => [...plan.shared, ...plan.branches.flatMap(b => b.checks)]),
+        ];
         const ships: Record<number, string> = {};
-        for (const check of fleetCheck) {
+        for (const check of allChecks) {
             for (const id of [...check.hits, ...(shipKinds.includes(check.kind) ? check.ids : [])]) {
                 ships[id] ??= localizeShip(id, this.master.get(id)?.name);
             }
         }
         const classes: Record<number, string> = {};
-        for (const check of fleetCheck) {
+        for (const check of allChecks) {
             if (!check.kind.endsWith('class')) continue;
             for (const ctype of check.ids) classes[ctype] = this.classRepresentative(ctype);
         }
-        return { fleetCheck, conditionNames: { ships, classes } };
+        return {
+            fleetCheck,
+            ...(fleetPlans.length ? { fleetPlans } : {}),
+            conditionNames: { ships, classes },
+        };
     }
 
-    /** 條件表的編成條件逐條對照艦隊；各子目標相同的條件只列一次。 */
-    private goalFleetChecks(def: QuestGoalDef, masters: readonly number[]): QuestConditionCheck[] {
-        const fleet = this.fleetFacts(masters);
+    /** 條件表的編成條件逐條對照艦隊（與戰鬥判定共用 evaluateFleetFilter）；保留多分支方案與子目標的關聯。 */
+    private goalFleetChecks(def: QuestGoalDef, masters: readonly number[]): {
+        fleetCheck: QuestConditionCheck[];
+        fleetPlans: QuestFleetPlanView[];
+    } {
+        const fleet = this.fleetFacts(masters, 1);
         const rows = new Map<string, QuestConditionCheck>();
-        const hitsBy = (match: (index: number) => boolean, skipFlagship = false) =>
-            masters.filter((_, index) => (!skipFlagship || index > 0) && match(index));
-        const add = (row: QuestConditionCheck) => rows.set(JSON.stringify([row.kind, row.ids, row.min, row.ignoreFlagship, row.limit]), row);
+        const plans = new Map<string, QuestFleetPlanView>();
+        const rowKey = (row: QuestConditionCheck) => JSON.stringify([row.kind, row.ids, row.min, row.ignoreFlagship, row.limit, row.exact, row.deck]);
         for (const sub of def.subgoals) {
-            if (sub.flagshipId) add({ kind: 'flagshipId', ids: [...sub.flagshipId], ok: fleet.countsAs[0]?.some(id => sub.flagshipId!.includes(id)) ?? false, hits: masters.slice(0, 1) });
-            if (sub.secondshipId) add({ kind: 'secondshipId', ids: [...sub.secondshipId], ok: fleet.countsAs[1]?.some(id => sub.secondshipId!.includes(id)) ?? false, hits: masters.slice(1, 2) });
-            for (const [kind, entries] of [['escortshipId', sub.escortshipId], ['escortshipIdAll', sub.escortshipIdAll]] as const) {
-                for (const entry of entries ?? []) {
-                    add({
-                        kind, ids: [...entry[0]], min: entry[1], ignoreFlagship: entry[2] === true,
-                        ok: idEntryHolds(entry, fleet),
-                        hits: hitsBy(index => fleet.countsAs[index].some(id => entry[0].includes(id)), entry[2] === true),
+            const evaluated = evaluateFleetFilter(sub, fleet, masters);
+            for (const row of evaluated.checks) rows.set(rowKey(row), row);
+            if (evaluated.branches?.length) {
+                const sig = JSON.stringify([
+                    evaluated.checks.map(rowKey),
+                    evaluated.branches.map(b => b.checks.map(rowKey)),
+                ]);
+                const existing = plans.get(sig);
+                if (existing) {
+                    existing.subgoalKeys.push(sub.key);
+                } else {
+                    plans.set(sig, {
+                        subgoalKeys: [sub.key],
+                        shared: evaluated.checks,
+                        branches: evaluated.branches.map(b => ({ ok: b.ok, checks: b.checks })),
+                        matched: evaluated.matchedBranch ?? null,
+                        closest: evaluated.closestBranch ?? 0,
                     });
                 }
             }
-            if (sub.flagshiptype) add({ kind: 'flagshiptype', ids: [...sub.flagshiptype], ok: sub.flagshiptype.includes(fleet.stype[0] ?? -1), hits: masters.slice(0, 1) });
-            for (const entry of sub.escortshiptype ?? []) {
-                const hits = hitsBy(index => entry[0].includes(fleet.stype[index]), entry[2] === true);
-                add({ kind: 'escortshiptype', ids: [...entry[0]], min: entry[1], ignoreFlagship: entry[2] === true, ok: hits.length >= entry[1], hits });
-            }
-            if (sub.flagshipclass) add({ kind: 'flagshipclass', ids: [...sub.flagshipclass], ok: sub.flagshipclass.includes(fleet.ctype[0] ?? -1), hits: masters.slice(0, 1) });
-            if (sub.secondshipclass) add({ kind: 'secondshipclass', ids: [...sub.secondshipclass], ok: sub.secondshipclass.includes(fleet.ctype[1] ?? -1), hits: masters.slice(1, 2) });
-            for (const entry of sub.escortshipclass ?? []) {
-                const hits = hitsBy(index => entry[0].includes(fleet.ctype[index]), entry[2] === true);
-                add({ kind: 'escortshipclass', ids: [...entry[0]], min: entry[1], ignoreFlagship: entry[2] === true, ok: hits.length >= entry[1], hits });
-            }
-            if (sub.fleetlimit) add({ kind: 'fleetlimit', ids: [], limit: sub.fleetlimit, ok: masters.length <= sub.fleetlimit, hits: [] });
-            if (sub.banshiptype) {
-                const hits = hitsBy(index => sub.banshiptype!.includes(fleet.stype[index]));
-                add({ kind: 'banshiptype', ids: [...sub.banshiptype], ok: hits.length === 0, hits });
-            }
         }
-        return [...rows.values()];
+        return { fleetCheck: [...rows.values()], fleetPlans: [...plans.values()] };
     }
 
     /** 情報總括「進度紀錄」分頁用的完整紀錄；任務不在受注中時回傳 null。 */
-    questTrackingDetail(no: number): QuestTrackingDetail | null {
+    questTrackingDetail(no: number, nowTs?: number): QuestTrackingDetail | null {
         const record = this.questTracking.get(no);
-        if (!record || !this.quests.has(no)) return null;
+        const quest = this.quests.get(no);
+        if (!record || !quest) return null;
         const def = this.questGoal(no);
-        const supported = def?.supported && record.goalCounts ? def : null;
-        const local = this.questLocal(no, record);
-        const view = this.questTrackingView(no, record);
+        const counts = this.countsForView(def, record, quest.done, nowTs);
+        const supported = def?.supported && counts ? def : null;
+        const local = this.questLocal(no, record, quest.done, nowTs);
+        const view = this.questTrackingView(no, record, quest.done, nowTs);
         const textRule = local ? null : this.questTextRule(no, record);
         const shipNames: Record<number, string> = { ...view.conditionNames.ships };
         for (const id of [...record.judgements.flatMap(item => item.flagship === null ? [] : [item.flagship]), ...(textRule?.flagship ?? [])]) {
@@ -3807,7 +3874,7 @@ export class GameState {
             target: local?.target ?? null,
             judgements: [...record.judgements],
             server: [...record.server],
-            goals: supported ? this.goalViews(supported, record.goalCounts!) : null,
+            goals: supported && counts ? this.goalViews(supported, counts) : null,
             textRule,
             shipNames,
             classNames: view.conditionNames.classes,
@@ -4449,14 +4516,14 @@ export class GameState {
         };
     }
 
-    quests_(): QuestView[] {
+    quests_(nowTs?: number): QuestView[] {
         return [...this.quests.entries()].map(([no, q]) => {
             const record = this.questTracking.get(no);
-            const local = this.questLocal(no, record);
+            const local = this.questLocal(no, record, q.done, nowTs);
             return {
                 no, name: q.name, detail: q.detail, done: q.done, category: q.category,
                 progress: local ? { count: local.count, target: local.target } : null,
-                ...(record ? { tracking: this.questTrackingView(no, record) } : {}),
+                ...(record ? { tracking: this.questTrackingView(no, record, q.done, nowTs) } : {}),
             };
         });
     }

@@ -142,4 +142,32 @@ describe('年任換期月', () => {
         expect(buildQuestFlow(state, new Set(), jstReset(2027, 9, 1) - MINUTE).byNo.get(657)?.observedCurrentPeriod).toBe(true);
         expect(buildQuestFlow(state, new Set(), jstReset(2027, 9, 1)).byNo.get(657)?.observedCurrentPeriod).toBe(false);
     });
+
+    it('每日歸零任務先前已達成未領：跨過一至多個遊戲日未收新封包時，情報總括標頭顯示先前已達成而非達成待領取', () => {
+        setLang('zh-TW');
+        const state = new GameState();
+        const day1 = jstReset(2026, 9, 28) + 60 * MINUTE;
+        const day4 = jstReset(2026, 10, 1) + 60 * MINUTE;
+        state.applyEvent('api_get_member/questlist', {
+            api_list: [{ api_no: 318, api_state: 3, api_title: '給糧艦「伊良湖」の支援', api_detail: '…', api_progress_flag: 0 }],
+        }, { api_tab_id: '0' }, day1);
+
+        const view = (nowTs: number) => ({
+            tab: 'progress' as const, graphDone: false, pinned: false, manual: false,
+            japaneseOriginalOpen: false, doneOpen: false, nowTs,
+        });
+        // 當天仍顯示達成待領取
+        const modelDay1 = buildQuestFlow(state, new Set(), day1 + MINUTE);
+        const htmlDay1 = questFlowDetailHtml(modelDay1, modelDay1.byNo.get(318)!, view(day1 + MINUTE));
+        expect(htmlDay1).toContain('qf-status-ready-to-claim');
+        expect(htmlDay1).toContain('達成待領取');
+
+        // 跨過三個遊戲日且無新封包：標頭改顯示先前已達成，不顯示達成待領取狀態標籤
+        const modelDay4 = buildQuestFlow(state, new Set(), day4);
+        const htmlDay4 = questFlowDetailHtml(modelDay4, modelDay4.byNo.get(318)!, view(day4));
+        expect(htmlDay4).toContain('<span class="qf-status qf-status-stale-done">先前已達成</span>');
+        expect(htmlDay4).not.toContain('qf-status-ready-to-claim');
+        // 伺服器最新一欄：主文顯示「先前已達成」，附註只補原回報時間而不重複主文
+        expect(htmlDay4).toContain(`<span>伺服器最新</span><b>先前已達成</b><small>${formatDateTime(day1, false)} 任務畫面</small>`);
+    });
 });

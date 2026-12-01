@@ -36,7 +36,7 @@ export interface QuestPrepDef {
     code: string;
     fleet?: number | 'any';
     reqs?: PrepReq[];
-    slots?: { slot: number | null; gear: number; star?: number; alv?: boolean; keep?: boolean }[];
+    slots?: { slot: number | null; gear: number; star?: number; alv?: boolean; keep?: boolean; allowExUnknown?: boolean }[];
     hold?: { gear: number; n: number; star?: number }[];
     res?: [number, number, number, number];
     items?: PrepItem[];
@@ -68,6 +68,8 @@ export interface PrepFacts {
     fleets: readonly PrepFleet[];
     /** 第一艦隊旗艦的一般裝備格（依格位，空格為 null）。 */
     secretarySlots: readonly (PrepGear | null)[];
+    /** 第一艦隊旗艦的補強增設格（另行帶入，不併入一般格）；確定為空為 null，有裝備 id 但資料缺失為 'unknown'。 */
+    secretaryExSlot?: PrepGear | null | 'unknown';
     /** 未裝備的裝備（不在艦上、不在基地航空隊）；裝備清單尚未收到時為 null。 */
     freeGears: readonly PrepGear[] | null;
     /** 燃彈鋼鋁＋高速建造材、高速修復材、開發資材、改修資材（api_material 的 id 1〜8 依序）；不可考為 null。 */
@@ -202,7 +204,9 @@ export function checkPrep(def: QuestPrepDef, facts: PrepFacts): PrepResult {
     }
     const { checks, fleet } = fleetChecks(def.reqs ?? [], facts.fleets, def.fleet ?? 1);
     // 指定格位的條件先各自認領格位；任一格的條件不可重複使用同一件裝備（639 要求兩種魚雷各一）。
+    // 補強增設格另由 secretaryExSlot 帶入，只在 allowExUnknown 且一般格不足時影響結論（保留待確認）。
     const used = new Set<number>();
+    let exClaimed = false;
     for (const want of def.slots ?? []) {
         let index: number;
         if (want.slot !== null) {
@@ -215,8 +219,15 @@ export function checkPrep(def: QuestPrepDef, facts: PrepFacts): PrepResult {
         }
         if (index >= 0) used.add(index);
         const locked = index >= 0 && !unlockedOk(facts.secretarySlots[index], want);
-        const ok = index >= 0 && !locked;
-        checks.push({ kind: 'slot', ok, ids: [want.gear], need: 1, have: ok ? 1 : 0, slot: want.slot,
+        let ok: boolean | null = index >= 0 && !locked;
+        if (!ok && want.slot === null && want.allowExUnknown && !exClaimed) {
+            const ex = facts.secretaryExSlot;
+            if (ex === 'unknown' || (ex && gearOk(ex, want) && unlockedOk(ex, want))) {
+                ok = null;
+                exClaimed = true;
+            }
+        }
+        checks.push({ kind: 'slot', ok, ids: [want.gear], need: 1, have: ok === true ? 1 : ok === null ? null : 0, slot: want.slot,
             ...(want.star ? { star: want.star } : {}), ...(want.alv ? { alv: true } : {}), ...(locked ? { locked: 1 } : {}) });
     }
     for (const want of def.hold ?? []) {

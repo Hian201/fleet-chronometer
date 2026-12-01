@@ -39,14 +39,9 @@ export const SINKING_SHIP_TYPES = [7, 11, 13, 15];
 
 export type IdEntry = readonly [readonly number[], number, boolean?];
 
-export interface GoalSubgoal {
-    key: string;
-    event: string;
-    required: number;
-    init: number;
-    maparea?: readonly number[];
-    mapcell?: readonly number[];
-    shipType?: readonly number[];
+/** 單一編成方案可用的篩選條件（用於子目標頂層共同條件，以及 fleetAny 的各替代方案）。 */
+export interface FleetBranch {
+    deck?: number;
     flagshipId?: readonly number[];
     secondshipId?: readonly number[];
     escortshipId?: readonly IdEntry[];
@@ -57,7 +52,21 @@ export interface GoalSubgoal {
     secondshipclass?: readonly number[];
     escortshipclass?: readonly IdEntry[];
     fleetlimit?: number;
+    /** 固定總艦數（例：B138 五艘方案或六艘方案，無自由位）。 */
+    fleetExact?: number;
     banshiptype?: readonly number[];
+}
+
+export interface GoalSubgoal extends FleetBranch {
+    key: string;
+    event: string;
+    required: number;
+    init: number;
+    maparea?: readonly number[];
+    mapcell?: readonly number[];
+    shipType?: readonly number[];
+    /** 任一完整編成方案成立即可（與子目標頂層共同條件採 AND）。 */
+    fleetAny?: readonly FleetBranch[];
     missionId?: readonly number[];
     times?: readonly number[];
     slotitemType2?: readonly number[];
@@ -76,12 +85,19 @@ export interface QuestGoalDef {
     supported: boolean;
 }
 
-const FILTER_KEYS = new Set([
-    'maparea', 'mapcell', 'shipType', 'flagshipId', 'secondshipId', 'escortshipId', 'escortshipIdAll',
+const FLEET_BRANCH_KEYS: readonly (keyof FleetBranch)[] = [
+    'deck', 'flagshipId', 'secondshipId', 'escortshipId', 'escortshipIdAll',
     'flagshiptype', 'escortshiptype', 'flagshipclass', 'secondshipclass', 'escortshipclass',
-    'fleetlimit', 'banshiptype', 'missionId',
+    'fleetlimit', 'fleetExact', 'banshiptype',
+];
+const FLEET_BRANCH_KEY_SET = new Set<string>(FLEET_BRANCH_KEYS);
+
+/** 解析器與比對器共用的子目標篩選欄位清單。 */
+export const GOAL_FILTER_KEYS: readonly (keyof GoalSubgoal)[] = [
+    'maparea', 'mapcell', 'shipType', ...FLEET_BRANCH_KEYS, 'fleetAny', 'missionId',
     'times', 'slotitemType2', 'slotitemId', 'anyItem', 'materialShipType', 'materialShipMinCount',
-]);
+];
+const FILTER_KEYS = new Set<string>(GOAL_FILTER_KEYS);
 // 廢棄裝備的子目標必須恰好帶一種計數單位：來源每次廢棄分別送出「按次」「按類別件數」「按裝備件數」
 // 三種事件，不帶或同時帶兩種的子目標語意不明（前者會三重計數，後者永遠不符），不支援。
 const SCRAP_UNITS = ['times', 'slotitemType2', 'slotitemId', 'anyItem'] as const;
@@ -102,6 +118,17 @@ export function parseGoalDef(no: number, raw: Record<string, unknown>): QuestGoa
         if (!SUPPORTED_GOAL_EVENTS.has(event)) supported = false;
         for (const field of Object.keys(fields)) {
             if (!FILTER_KEYS.has(field) && !SUBGOAL_META.has(field)) supported = false;
+        }
+        if (fields.fleetAny !== undefined) {
+            if (!Array.isArray(fields.fleetAny) || !fields.fleetAny.length) {
+                supported = false;
+            } else {
+                for (const branch of fields.fleetAny) {
+                    if (!branch || typeof branch !== 'object' || Array.isArray(branch)) { supported = false; continue; }
+                    const bKeys = Object.keys(branch as Record<string, unknown>);
+                    if (!bKeys.length || bKeys.some(k => !FLEET_BRANCH_KEY_SET.has(k))) supported = false;
+                }
+            }
         }
         if (event === 'destory_item' && SCRAP_UNITS.filter(unit => fields[unit] !== undefined).length !== 1) supported = false;
         subgoals.push({
@@ -169,9 +196,47 @@ export interface FleetFacts {
     countsAs: readonly (readonly number[])[];
     stype: readonly number[];
     ctype: readonly number[];
+    /** 艦隊編號（1 起算）；未知時為 null 或省略。 */
+    deck?: number | null;
 }
 
-export type FleetReason = 'flagship' | 'escort' | 'fleetSize' | 'banned';
+export type FleetReason = 'deck' | 'flagship' | 'escort' | 'fleetSize' | 'banned';
+
+export type FleetCheckKind =
+    | 'deck' | 'flagshipId' | 'secondshipId' | 'escortshipId' | 'escortshipIdAll' | 'flagshiptype' | 'escortshiptype'
+    | 'flagshipclass' | 'secondshipclass' | 'escortshipclass' | 'fleetlimit' | 'fleetExact' | 'banshiptype';
+
+/** 單條編成條件的求值結果（戰鬥判定、情報總括與面板進度分頁共用）。 */
+export interface FleetCheckItem {
+    kind: FleetCheckKind;
+    ids: number[];
+    min?: number;
+    ignoreFlagship?: boolean;
+    limit?: number;
+    exact?: number;
+    deck?: number;
+    ok: boolean;
+    hits: number[];
+}
+
+export interface FleetBranchEval {
+    ok: boolean;
+    reason: FleetReason | null;
+    checks: FleetCheckItem[];
+}
+
+export interface FleetEvalResult {
+    ok: boolean;
+    reason: FleetReason | null;
+    /** 子目標頂層的共同編成條件檢查結果。 */
+    checks: FleetCheckItem[];
+    /** fleetAny 各替代方案的檢查結果；無多分支時省略。 */
+    branches?: FleetBranchEval[];
+    /** 第一個成立方案的索引；無一成立時為 null。 */
+    matchedBranch?: number | null;
+    /** 最適合窄面板呈現的方案索引（已成立方案優先，否則取最接近成立者）。 */
+    closestBranch?: number;
+}
 
 const countsAsAny = (ids: readonly number[] | undefined, goal: readonly number[]) => (ids ?? []).some(id => goal.includes(id));
 
@@ -187,20 +252,149 @@ function numberEntryHolds(entry: IdEntry, values: readonly number[]): boolean {
     return entryCount(values, entry, (value, goal) => goal.includes(value)) >= entry[1];
 }
 
+function evaluateBranch(branch: FleetBranch, fleet: FleetFacts, masters?: readonly number[]): FleetBranchEval {
+    const checks: FleetCheckItem[] = [];
+    let reason: FleetReason | null = null;
+    const note = (fail: FleetReason) => { if (reason === null) reason = fail; };
+    const hitsBy = (match: (index: number) => boolean, skipFlagship = false): number[] => {
+        if (!masters) return [];
+        const out: number[] = [];
+        for (let i = skipFlagship ? 1 : 0; i < masters.length; i++) if (match(i)) out.push(masters[i]);
+        return out;
+    };
+
+    if (branch.deck !== undefined) {
+        const ok = fleet.deck === branch.deck;
+        if (!ok) note('deck');
+        checks.push({ kind: 'deck', ids: [], deck: branch.deck, ok, hits: [] });
+    }
+    if (branch.flagshipId) {
+        const ok = countsAsAny(fleet.countsAs[0], branch.flagshipId);
+        if (!ok) note('flagship');
+        checks.push({ kind: 'flagshipId', ids: [...branch.flagshipId], ok, hits: masters ? masters.slice(0, 1) : [] });
+    }
+    if (branch.flagshiptype) {
+        const ok = branch.flagshiptype.includes(fleet.stype[0] ?? -1);
+        if (!ok) note('flagship');
+        checks.push({ kind: 'flagshiptype', ids: [...branch.flagshiptype], ok, hits: masters ? masters.slice(0, 1) : [] });
+    }
+    if (branch.flagshipclass) {
+        const ok = branch.flagshipclass.includes(fleet.ctype[0] ?? -1);
+        if (!ok) note('flagship');
+        checks.push({ kind: 'flagshipclass', ids: [...branch.flagshipclass], ok, hits: masters ? masters.slice(0, 1) : [] });
+    }
+    if (branch.secondshipId) {
+        const ok = countsAsAny(fleet.countsAs[1], branch.secondshipId);
+        if (!ok) note('escort');
+        checks.push({ kind: 'secondshipId', ids: [...branch.secondshipId], ok, hits: masters ? masters.slice(1, 2) : [] });
+    }
+    if (branch.secondshipclass) {
+        const ok = branch.secondshipclass.includes(fleet.ctype[1] ?? -1);
+        if (!ok) note('escort');
+        checks.push({ kind: 'secondshipclass', ids: [...branch.secondshipclass], ok, hits: masters ? masters.slice(1, 2) : [] });
+    }
+    if (branch.escortshipId?.length) {
+        const anyOk = branch.escortshipId.some(entry => idEntryHolds(entry, fleet));
+        if (!anyOk) note('escort');
+        for (const entry of branch.escortshipId) {
+            checks.push({
+                kind: 'escortshipId', ids: [...entry[0]], min: entry[1], ignoreFlagship: entry[2] === true,
+                ok: idEntryHolds(entry, fleet),
+                hits: hitsBy(i => countsAsAny(fleet.countsAs[i], entry[0]), entry[2] === true),
+            });
+        }
+    }
+    if (branch.escortshipIdAll?.length) {
+        for (const entry of branch.escortshipIdAll) {
+            const ok = idEntryHolds(entry, fleet);
+            if (!ok) note('escort');
+            checks.push({
+                kind: 'escortshipIdAll', ids: [...entry[0]], min: entry[1], ignoreFlagship: entry[2] === true,
+                ok,
+                hits: hitsBy(i => countsAsAny(fleet.countsAs[i], entry[0]), entry[2] === true),
+            });
+        }
+    }
+    if (branch.escortshiptype?.length) {
+        for (const entry of branch.escortshiptype) {
+            const ok = numberEntryHolds(entry, fleet.stype);
+            if (!ok) note('escort');
+            checks.push({
+                kind: 'escortshiptype', ids: [...entry[0]], min: entry[1], ignoreFlagship: entry[2] === true,
+                ok,
+                hits: hitsBy(i => entry[0].includes(fleet.stype[i]), entry[2] === true),
+            });
+        }
+    }
+    if (branch.escortshipclass?.length) {
+        for (const entry of branch.escortshipclass) {
+            const ok = numberEntryHolds(entry, fleet.ctype);
+            if (!ok) note('escort');
+            checks.push({
+                kind: 'escortshipclass', ids: [...entry[0]], min: entry[1], ignoreFlagship: entry[2] === true,
+                ok,
+                hits: hitsBy(i => entry[0].includes(fleet.ctype[i]), entry[2] === true),
+            });
+        }
+    }
+    if (branch.fleetlimit !== undefined) {
+        const ok = fleet.countsAs.length <= branch.fleetlimit;
+        if (!ok) note('fleetSize');
+        checks.push({ kind: 'fleetlimit', ids: [], limit: branch.fleetlimit, ok, hits: [] });
+    }
+    if (branch.fleetExact !== undefined) {
+        const ok = fleet.countsAs.length === branch.fleetExact;
+        if (!ok) note('fleetSize');
+        checks.push({ kind: 'fleetExact', ids: [], exact: branch.fleetExact, ok, hits: [] });
+    }
+    if (branch.banshiptype?.length) {
+        const ok = !branch.banshiptype.some(type => fleet.stype.includes(type));
+        if (!ok) note('banned');
+        checks.push({
+            kind: 'banshiptype', ids: [...branch.banshiptype], ok,
+            hits: hitsBy(i => branch.banshiptype!.includes(fleet.stype[i])),
+        });
+    }
+    return { ok: reason === null, reason, checks };
+}
+
+/** 編成條件求值（戰鬥／演習判定與面板／情報總括條件核對的單一真相來源）。 */
+export function evaluateFleetFilter(sub: GoalSubgoal, fleet: FleetFacts, masters?: readonly number[]): FleetEvalResult {
+    const shared = evaluateBranch(sub, fleet, masters);
+    if (!sub.fleetAny?.length) return shared;
+    const rawBranches = sub.fleetAny.map(branch => evaluateBranch(branch, fleet, masters));
+    const branchMatchedIdx = rawBranches.findIndex(item => item.ok);
+    let closestBranch = branchMatchedIdx >= 0 ? branchMatchedIdx : 0;
+    if (branchMatchedIdx < 0) {
+        let bestScore = -1;
+        rawBranches.forEach((item, index) => {
+            const passed = item.checks.filter(c => c.ok).length;
+            const score = passed / Math.max(1, item.checks.length);
+            if (score > bestScore) { bestScore = score; closestBranch = index; }
+        });
+    }
+    // 任一方案成立都必須同時滿足共同必備條件（shared.ok），避免共同條件缺艦時介面把單一分支標成通過。
+    const branches = shared.ok
+        ? rawBranches
+        : rawBranches.map(item => ({ ...item, ok: false, reason: item.reason ?? shared.reason }));
+    if (!shared.ok) {
+        return { ok: false, reason: shared.reason, checks: shared.checks, branches, matchedBranch: null, closestBranch };
+    }
+    if (branchMatchedIdx >= 0) {
+        return { ok: true, reason: null, checks: shared.checks, branches, matchedBranch: branchMatchedIdx, closestBranch };
+    }
+    // 各方案皆未成立：取最接近成立的失敗原因（REASON_ORDER 越後越接近通過）。
+    let bestReason: FleetReason | null = null;
+    for (const item of branches) {
+        if (!item.reason) continue;
+        if (bestReason === null || REASON_ORDER.indexOf(item.reason) > REASON_ORDER.indexOf(bestReason)) bestReason = item.reason;
+    }
+    return { ok: false, reason: bestReason ?? 'escort', checks: shared.checks, branches, matchedBranch: null, closestBranch };
+}
+
 /** 編成條件；全部符合回傳 null。 */
 export function fleetReason(sub: GoalSubgoal, fleet: FleetFacts): FleetReason | null {
-    if (sub.flagshipId && !countsAsAny(fleet.countsAs[0], sub.flagshipId)) return 'flagship';
-    if (sub.flagshiptype && !sub.flagshiptype.includes(fleet.stype[0] ?? -1)) return 'flagship';
-    if (sub.flagshipclass && !sub.flagshipclass.includes(fleet.ctype[0] ?? -1)) return 'flagship';
-    if (sub.secondshipId && !countsAsAny(fleet.countsAs[1], sub.secondshipId)) return 'escort';
-    if (sub.secondshipclass && !sub.secondshipclass.includes(fleet.ctype[1] ?? -1)) return 'escort';
-    if (sub.escortshipId?.length && !sub.escortshipId.some(entry => idEntryHolds(entry, fleet))) return 'escort';
-    if (sub.escortshipIdAll?.some(entry => !idEntryHolds(entry, fleet))) return 'escort';
-    if (sub.escortshiptype?.some(entry => !numberEntryHolds(entry, fleet.stype))) return 'escort';
-    if (sub.escortshipclass?.some(entry => !numberEntryHolds(entry, fleet.ctype))) return 'escort';
-    if (sub.fleetlimit && fleet.countsAs.length > sub.fleetlimit) return 'fleetSize';
-    if (sub.banshiptype?.some(type => fleet.stype.includes(type))) return 'banned';
-    return null;
+    return evaluateFleetFilter(sub, fleet).reason;
 }
 
 /** 戰鬥與演習事件要求的最低評價；battle／battle_boss／practice 不看評價。 */
@@ -224,13 +418,21 @@ export function rankAtLeast(rank: string | undefined, min: 'S' | 'A' | 'B'): boo
 
 export type BattleReason = FleetReason | 'fleetUnknown' | 'notBoss' | 'node' | 'rank' | 'full';
 // 同一場戰鬥對多個子目標各自失敗時，回報「走得最遠」的原因（越後面越接近計入）。
-const REASON_ORDER: BattleReason[] = ['fleetUnknown', 'banned', 'fleetSize', 'flagship', 'escort', 'notBoss', 'node', 'rank', 'full'];
+const REASON_ORDER: BattleReason[] = ['fleetUnknown', 'deck', 'banned', 'fleetSize', 'flagship', 'escort', 'notBoss', 'node', 'rank', 'full'];
 
-const FLEET_KEYS: (keyof GoalSubgoal)[] = [
-    'flagshipId', 'secondshipId', 'escortshipId', 'escortshipIdAll', 'flagshiptype', 'escortshiptype',
-    'flagshipclass', 'secondshipclass', 'escortshipclass', 'fleetlimit', 'banshiptype',
-];
+const FLEET_KEYS: (keyof GoalSubgoal)[] = [...FLEET_BRANCH_KEYS, 'fleetAny'];
 export const hasFleetFilter = (sub: GoalSubgoal) => FLEET_KEYS.some(key => sub[key] !== undefined);
+
+function needsDeckFact(sub: GoalSubgoal): boolean {
+    return sub.deck !== undefined || !!sub.fleetAny?.some(branch => branch.deck !== undefined);
+}
+
+function evalFleetForSub(sub: GoalSubgoal, fleet: FleetFacts | null): BattleReason | null {
+    if (!hasFleetFilter(sub)) return null;
+    if (!fleet) return 'fleetUnknown';
+    if (needsDeckFact(sub) && (fleet.deck === undefined || fleet.deck === null)) return 'fleetUnknown';
+    return fleetReason(sub, fleet);
+}
 
 /**
  * 演習結算：practice（不論勝敗）、practice_win（B 以上）、_a、_s。演習艦隊不可考時，
@@ -246,7 +448,7 @@ export function judgePracticeGoals(
         if (!isPracticeEvent(sub.event)) return;
         relevant = true;
         const min = eventMinRank(sub.event);
-        const reason: BattleReason | null = (hasFleetFilter(sub) && !fleet ? 'fleetUnknown' : fleet ? fleetReason(sub, fleet) : null)
+        const reason: BattleReason | null = evalFleetForSub(sub, fleet)
             ?? (min && !rankAtLeast(rank, min) ? 'rank'
                 : (counts[index] ?? 0) >= sub.required ? 'full' : null);
         if (reason === null) counted.push(index);
@@ -295,7 +497,7 @@ export function judgeBattleGoals(
         if (!isBattleEvent(sub.event)) return;
         if (sub.maparea && !sub.maparea.includes(facts.maparea)) return;
         relevant = true;
-        const reason: BattleReason | null = (hasFleetFilter(sub) && !facts.fleet ? 'fleetUnknown' : facts.fleet ? fleetReason(sub, facts.fleet) : null)
+        const reason: BattleReason | null = evalFleetForSub(sub, facts.fleet)
             ?? (isBossEvent(sub.event) && !facts.boss ? 'notBoss'
                 : sub.mapcell && !sub.mapcell.includes(facts.mapcell) ? 'node'
                     : eventMinRank(sub.event) && !rankAtLeast(facts.rank, eventMinRank(sub.event)!) ? 'rank'
@@ -319,7 +521,7 @@ export function judgeReachGoals(
         if (sub.maparea && !sub.maparea.includes(maparea)) return;
         if (sub.mapcell && !sub.mapcell.includes(mapcell)) return;
         relevant = true;
-        const reason: BattleReason | null = (hasFleetFilter(sub) && !fleet ? 'fleetUnknown' : fleet ? fleetReason(sub, fleet) : null)
+        const reason: BattleReason | null = evalFleetForSub(sub, fleet)
             ?? ((counts[index] ?? 0) >= sub.required ? 'full' : null);
         if (reason === null) counted.push(index);
         else if (best === null || REASON_ORDER.indexOf(reason) > REASON_ORDER.indexOf(best)) best = reason;

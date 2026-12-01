@@ -58,7 +58,7 @@ async function source(): Promise<{ label: string; data: Record<string, Record<st
 const { label, data } = await source();
 const entries = Object.entries(QUEST_GOAL_LOCAL).sort(([a], [b]) => Number(a) - Number(b));
 console.log(`本機條件 ${entries.length} 筆，對照來源：${label}\n`);
-const summary = { same: 0, different: 0, sourceMissing: 0 };
+const summary = { same: 0, different: 0, sourceMissing: 0, unsupported: 0 };
 for (const [key, local] of entries) {
     const no = Number(key);
     const raw = data[key];
@@ -67,6 +67,11 @@ for (const [key, local] of entries) {
     const head = `${no} ${local.title}（${local.written}）`;
     if (result.status === 'same') { console.log(`✓ 一致　${head}：可刪除本機這筆`); continue; }
     if (result.status === 'sourceMissing') { console.log(`… 來源未收錄　${head}`); continue; }
+    if (result.status === 'unsupported') {
+        const who = [result.unsupported?.local ? '本機' : '', result.unsupported?.source ? '來源' : ''].filter(Boolean).join('／');
+        console.log(`? 待查證（${who}含不支援欄位）　${head}`);
+        continue;
+    }
     console.log(`✗ 有差異　${head}`);
     if (result.countMismatch) console.log(`    子目標數不同：本機 ${localQuestGoalDef(no)!.subgoals.length}、來源 ${parseGoalDef(no, raw).subgoals.length}`);
     if (result.resetInterval) console.log(`    resetInterval：本機 ${result.resetInterval.local}、來源 ${result.resetInterval.source}`);
@@ -74,4 +79,4 @@ for (const [key, local] of entries) {
         console.log(`    子目標 ${diff.subgoal + 1} ${diff.field}：本機 ${JSON.stringify(diff.local)}、來源 ${JSON.stringify(diff.source)}`);
     }
 }
-console.log(`\n一致 ${summary.same}、有差異 ${summary.different}、來源未收錄 ${summary.sourceMissing}`);
+console.log(`\n一致 ${summary.same}、有差異 ${summary.different}、待查證 ${summary.unsupported}、來源未收錄 ${summary.sourceMissing}`);

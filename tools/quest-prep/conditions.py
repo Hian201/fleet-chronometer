@@ -187,10 +187,17 @@ COMPOSITION = {
 
 
 # ── 裝備準備／機種轉換 ──
-def slot(index, gear, star=None, alv=False, keep=False):
+def slot(index, gear, star=None, alv=False, keep=False, allow_ex_unknown=False):
     """秘書艦（第一艦隊旗艦）的裝備：index 為 1 起算的格位，None 表示任一格。
-    keep：達成後裝備留在艦上（不轉換、不消耗），不要求解除鎖定。"""
-    return {'slot': index, 'gear': gear, **({'star': star} if star else {}), **({'alv': True} if alv else {}), **({'keep': True} if keep else {})}
+    keep：達成後裝備留在艦上（不轉換、不消耗），不要求解除鎖定。
+    allow_ex_unknown：裝備可進補強增設、但遊戲是否計入尚未實測；一般格不足且增設格可能影響結論時保留待確認。"""
+    return {
+        'slot': index, 'gear': gear,
+        **({'star': star} if star else {}),
+        **({'alv': True} if alv else {}),
+        **({'keep': True} if keep else {}),
+        **({'allow_ex_unknown': True} if allow_ex_unknown else {}),
+    }
 
 
 def hold(gear, n, star=None):
@@ -224,6 +231,8 @@ STAR_MAX = 10
 # gate：「指定した旗艦・装備で廃棄しないと進まない」（wikiwiki「…を搭載して指定装備を廃棄」、KC3Kai 備註）。
 # scrap 寫在「任務條件表已收錄」的任務上時只用來比對，計數仍以條件表為準。
 EQUIPMENT = {
+    318: dict(code='Cm2',
+              slots=[slot(None, '戦闘糧食', allow_ex_unknown=True), slot(None, '戦闘糧食', allow_ex_unknown=True)]),
     610: dict(code='F10', scrap=[scrap_times(4)]),
     611: dict(code='WF01', scrap=[scrap_times(2)]),
     612: dict(code='F11', scrap=[scrap_times(3)]),
@@ -387,6 +396,11 @@ EQUIPMENT = {
                hold=[hold('三式爆雷投射機', 8)], items={'新型兵装資材': 1}, gate=True),
     1170: dict(code='F143', flag=['北上改二'], scrap=[scrap(12, '12.7cm連装高角砲'), scrap(8, '8cm高角砲'), scrap(4, '25mm三連装機銃')],
                res=res(ammo=750), items={'開発資材': 36, '改修資材': 8}, gate=True),
+    1172: dict(code='F144',
+               slots=[slot(1, '61cm五連装(酸素)魚雷'), slot(2, '61cm五連装(酸素)魚雷'),
+                      slot(3, '61cm四連装(酸素)魚雷', star=STAR_MAX)],
+               scrap=[scrap(10, '61cm四連装魚雷')],
+               items={'開発資材': 60, '新型兵装資材': 2, '工廠資源': 2}, gate=True),
 }
 
 # 海域攻略（量表擊破）：攻略後才受注也算達成（wikiwiki B176 備註）。

@@ -48,7 +48,7 @@ export interface QuestJudgement {
     reason: JudgeReason | null;
 }
 
-export type ServerStatus = 'consistent' | 'under' | 'over';
+export type ServerStatus = 'consistent' | 'under' | 'over' | 'pendingPrep';
 export interface ServerObservation {
     ts: number;
     flag: number | null;
@@ -59,12 +59,25 @@ export interface ServerObservation {
     status: ServerStatus | null;
 }
 
+// 任務專用的伺服器進度旗標門檻（只收錄有社群實測證據的例外）：
+// 339（Cq3「十九駆」演習！，目標 3）：wikiwiki「任務/演習任務」#id-Cq3 實測 1/3 顯示 50%、2/3 顯示 80%。
+const QUEST_SERVER_BOUNDS: Readonly<Record<number, { target: number; flags: Readonly<Record<0 | 1 | 2, { lo: number; hi: number }>> }>> = {
+    339: {
+        target: 3,
+        flags: { 0: { lo: 0, hi: 0 }, 1: { lo: 1, hi: 1 }, 2: { lo: 2, hi: 2 } },
+    },
+};
+
 /**
  * 伺服器回報換算成次數範圍（推算）。達成＝target；flag 1／2 以 50%／80% 為下限。
- * 上限在未達成時為 target − 1；flag 0 時另以 50% 以下為上限。
+ * 上限在未達成時為 target − 1；flag 0 時另以 50% 以下為上限。有實測門檻的任務改用專用表。
  */
-export function serverBounds(flag: number | null, done: boolean, target: number): { lo: number; hi: number } {
+export function serverBounds(flag: number | null, done: boolean, target: number, questNo?: number): { lo: number; hi: number } {
     if (done) return { lo: target, hi: target };
+    const override = questNo !== undefined ? QUEST_SERVER_BOUNDS[questNo] : undefined;
+    if (override && override.target === target && (flag === 0 || flag === 1 || flag === 2)) {
+        return override.flags[flag];
+    }
     const hi = Math.max(0, target - 1);
     if (flag === 2) return { lo: Math.min(hi, Math.ceil(target * 0.8)), hi };
     if (flag === 1) return { lo: Math.min(hi, Math.ceil(target * 0.5)), hi };
@@ -76,16 +89,16 @@ export function serverBounds(flag: number | null, done: boolean, target: number)
  * 故只有單一目標的任務以 flag 判定「本機多算」；本機已滿而伺服器未達成則一律視為多算。
  */
 export function compareWithServer(
-    local: number, target: number, flag: number | null, done: boolean, singleTarget: boolean,
+    local: number, target: number, flag: number | null, done: boolean, singleTarget: boolean, questNo?: number,
 ): ServerStatus {
-    const bounds = serverBounds(flag, done, target);
+    const bounds = serverBounds(flag, done, target, questNo);
     if (local < bounds.lo) return 'under';
     if (!done && local >= target) return 'over';
     if (singleTarget && local > bounds.hi) return 'over';
     return 'consistent';
 }
 
-/** 本機計數曾在伺服器回報非零進度或達成時一致，才算驗證過。 */
+/** 本機計數曾在伺服器回報非零進度或達成時一致，才算驗證過（pendingPrep 不構成驗證證據）。 */
 export function isVerified(observations: readonly ServerObservation[]): boolean {
     return observations.some(obs => obs.status === 'consistent' && (obs.local ?? 0) > 0 && (obs.done || (obs.flag ?? 0) >= 1));
 }
@@ -101,9 +114,11 @@ export function questTier(hasDefinition: boolean, hasTextRule: boolean, observat
 }
 
 /** 伺服器下限高於本機計數時（受注前進度或未觀測的戰鬥），顯示推算範圍。 */
-export function progressRange(local: number, target: number, latest: ServerObservation | undefined): { lo: number; hi: number } | null {
+export function progressRange(
+    local: number, target: number, latest: ServerObservation | undefined, questNo?: number,
+): { lo: number; hi: number } | null {
     if (!latest || latest.status !== 'under') return null;
-    const bounds = serverBounds(latest.flag, latest.done, target);
+    const bounds = serverBounds(latest.flag, latest.done, target, questNo);
     return bounds.lo === bounds.hi ? null : { lo: Math.max(local, bounds.lo), hi: bounds.hi };
 }
 

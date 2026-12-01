@@ -473,6 +473,10 @@ TERMS AND CONDITIONS FOR COPYING, DISTRIBUTION AND MODIFICATION
   （https://github.com/KC3Kai/KC3Kai ，MIT License，Copyright (c) 2015-2026 dragonjet）交叉比對。
 - **授權**：MIT License
 - **版權**：Copyright (c) 2015-2021 poi contributors
+- **離線交叉稽核來源（不直接匯入）**：ElectronicObserverEN/Data — https://github.com/ElectronicObserverEN/Data 的
+  `Data/QuestTrackersV2.json` 與 `Data/QuestsMetadata.json`，固定 commit `d3c6a7d998198b0bc52e0196ff5067dd35c03137`
+  （由 `tools/quest-goal/audit-eo.ts` 離線讀取並快取於 `.cache/`）。僅用於產出差異報告供人工依日文原文與實測裁決，
+  未將其資料或追蹤器程式碼納入擴充產物。
 
 ---
 

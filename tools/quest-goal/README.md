@@ -23,3 +23,12 @@ npx vite-node --config vitest.config.ts tools/quest-goal/compare.ts --latest  # 
 ```
 
 一致就刪掉本機那筆（並視需要更新 `POI_COMMIT` 重跑產生器）；有差異先查證再決定採用哪一邊。
+
+## 全表與 ElectronicObserver V2 離線稽核
+
+```bash
+npx vite-node --config vitest.config.ts tools/quest-goal/audit-eo.ts           # 有快取讀快取，無快取抓固定 commit
+npx vite-node --config vitest.config.ts tools/quest-goal/audit-eo.ts --offline # 只讀 tools/quest-goal/.cache/
+```
+
+以固定 commit 的 ElectronicObserverEN/Data（`QuestTrackersV2.json` 與 `QuestsMetadata.json`）作為第二份校對來源，列出換日、名單全長、目錄週期、多分支編成與廢棄／工廠差異，供人工依日文原文與實測裁決，不自動匯入。

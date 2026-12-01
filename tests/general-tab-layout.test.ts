@@ -51,7 +51,7 @@ describe('一般分頁', () => {
         expect(css).toMatch(/\.ledger-group-tabs button\s*\{[^}]*display:flex[^}]*justify-content:center/);
         expect(css).toMatch(/\.ledger-item-switch button\s*\{[^}]*display:flex[^}]*justify-content:center[^}]*gap:5px/);
         expect(css).toMatch(/\.ledger-nav \.count\s*\{[^}]*font-variant-numeric:tabular-nums/);
-        expect(general).toContain('<span class="count">${state.quests_().length}</span>');
+        expect(general).toContain('<span class="count">${quests.length}</span>');
         expect(general).toContain('<span class="count">${groupCounts[key]}</span>');
         expect(css).toMatch(/\.ledger-materials\s*\{[^}]*grid-template-columns:\s*repeat\(4,minmax\(0,1fr\)\)[^}]*gap:\s*2px 12px/);
         expect(css).toMatch(/\.ledger-material\s*\{[^}]*display:flex[^}]*align-items:center[^}]*gap:5px/);

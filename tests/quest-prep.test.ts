@@ -193,4 +193,111 @@ describe('GameState 串接', () => {
     it('家具幣取自 api_basic.api_fcoin', () => {
         expect(state(89, { mst: 20, alv: 7 }).furnitureCoins).toBe(3000);
     });
+
+    it('F144（1172）：指定三格裝備、★max、資材與廢棄閘門完整驗收', () => {
+        const def = questPrepDef(1172)!;
+        const okSlots = [
+            { mst: 58, level: 0, alv: 0 },
+            { mst: 58, level: 0, alv: 0 },
+            { mst: 15, level: 10, alv: 0 },
+        ];
+        const okItems = new Map([[94, 2], [104, 2]]);
+        const okMats = [0, 0, 0, 0, 0, 0, 60, 0];
+        expect(checkPrep(def, facts({ secretarySlots: okSlots, materials: okMats, useItems: okItems })).ready).toBe(true);
+        // 錯格（第 1 格與第 3 格對調）
+        expect(checkPrep(def, facts({ secretarySlots: [okSlots[2], okSlots[1], okSlots[0]], materials: okMats, useItems: okItems })).ready).toBe(false);
+        // 錯裝備（第 2 格改裝四連裝酸素魚雷）
+        expect(checkPrep(def, facts({ secretarySlots: [okSlots[0], { mst: 15, level: 10, alv: 0 }, okSlots[2]], materials: okMats, useItems: okItems })).ready).toBe(false);
+        // 改修未滿（第 3 格 ★9）
+        expect(checkPrep(def, facts({ secretarySlots: [okSlots[0], okSlots[1], { mst: 15, level: 9, alv: 0 }], materials: okMats, useItems: okItems })).ready).toBe(false);
+        // 缺工廠資源（id 104 不足）
+        expect(checkPrep(def, facts({ secretarySlots: okSlots, materials: okMats, useItems: new Map([[94, 2], [104, 1]]) })).ready).toBe(false);
+
+        // GameState 閘門驗收：晚於廢棄才補裝不計入，補裝齊全後廢棄 10 件 61cm 四連装魚雷（mst 14）才計滿。
+        const s = new GameState();
+        s.applyEvent('api_start2/getData', {
+            api_mst_ship: [{ api_id: 1, api_name: '睦月', api_sortno: 1, api_aftershipid: '0', api_stype: 2, api_ctype: 28 }],
+            api_mst_slotitem: [
+                { api_id: 14, api_name: '61cm四連装魚雷', api_type: [2, 3, 5, 5, 0] },
+                { api_id: 15, api_name: '61cm四連装(酸素)魚雷', api_type: [2, 3, 5, 5, 0] },
+                { api_id: 58, api_name: '61cm五連装(酸素)魚雷', api_type: [2, 3, 5, 5, 0] },
+            ],
+        }, undefined, 1_000);
+        const scrapGears = Array.from({ length: 12 }, (_, i) => ({ api_id: 20 + i, api_slotitem_id: 14, api_level: 0 }));
+        const slotItems = [
+            { api_id: 1, api_slotitem_id: 58, api_level: 0 },
+            { api_id: 2, api_slotitem_id: 58, api_level: 0 },
+            { api_id: 3, api_slotitem_id: 15, api_level: 10 },
+            ...scrapGears,
+        ];
+        s.applyEvent('api_get_member/require_info', {
+            api_slot_item: slotItems,
+            api_useitem: [{ api_id: 94, api_count: 2 }, { api_id: 104, api_count: 2 }],
+        }, undefined, 1_100);
+        // 初始：第 3 格尚未裝上四連酸 ★max（閘門關閉）
+        s.applyEvent('api_port/port', {
+            api_ship: [{ api_id: 101, api_ship_id: 1, api_lv: 50, api_nowhp: 30, api_maxhp: 30, api_cond: 49,
+                api_slot: [1, 2, -1, -1], api_slot_ex: 0, api_onslot: [], api_soku: 10, api_ndock_time: 0, api_exp: [0, 0, 0] }],
+            api_deck_port: [{ api_ship: [101], api_mission: [0, 0, 0, 0] }],
+            api_material: [1, 2, 3, 4, 5, 6, 7, 8].map((id, i) => ({ api_id: id, api_value: i === 6 ? 60 : 100 })),
+            api_ndock: [], api_basic: { api_fcoin: 0 },
+        }, undefined, 1_200);
+        s.applyEvent('api_get_member/questlist', { api_list: [
+            { api_no: 1172, api_state: 2, api_title: '【雷装強化工廠任務】夜戦突撃装備の強化【I】', api_detail: '…', api_progress_flag: 0 },
+        ] }, { api_tab_id: '0' }, 1_300);
+
+        // 裝備未齊時先廢棄 2 件：不得計入
+        s.applyEvent('api_req_kousyou/destroyitem2', {}, { api_slotitem_ids: '20,21' }, 1_400);
+        expect(s.quests_().find(q => q.no === 1172)?.progress).toEqual({ count: 0, target: 10 });
+
+        // 補裝第 3 格四連酸 ★max 後再廢棄 10 件：計數滿且可完成
+        s.applyEvent('api_port/port', {
+            api_ship: [{ api_id: 101, api_ship_id: 1, api_lv: 50, api_nowhp: 30, api_maxhp: 30, api_cond: 49,
+                api_slot: [1, 2, 3, -1], api_slot_ex: 0, api_onslot: [], api_soku: 10, api_ndock_time: 0, api_exp: [0, 0, 0] }],
+            api_deck_port: [{ api_ship: [101], api_mission: [0, 0, 0, 0] }],
+            api_material: [1, 2, 3, 4, 5, 6, 7, 8].map((id, i) => ({ api_id: id, api_value: i === 6 ? 60 : 100 })),
+            api_ndock: [], api_basic: { api_fcoin: 0 },
+        }, undefined, 1_500);
+        s.applyEvent('api_req_kousyou/destroyitem2', {}, { api_slotitem_ids: '22,23,24,25,26,27,28,29,30,31' }, 1_600);
+        expect(s.quests_().find(q => q.no === 1172)?.progress).toEqual({ count: 10, target: 10 });
+        expect(s.quests_().find(q => q.no === 1172)?.tracking?.prep?.ready).toBe(true);
+    });
+
+    it('318 補強增設格四情境：一般格足額為 true、涉及增設格或資料缺失為 null、增設確定為空為 false；不影響既有任務', () => {
+        const def318 = questPrepDef(318)!;
+        const ration = { mst: 145, level: 0, alv: 0 };
+        // 1. 一般格已有兩件 → true
+        expect(checkPrep(def318, facts({ secretarySlots: [ration, ration], secretaryExSlot: null })).ready).toBe(true);
+        // 2. 一般格一件＋增設格一件 → null（待實測確認）
+        expect(checkPrep(def318, facts({ secretarySlots: [ration, null], secretaryExSlot: ration })).ready).toBeNull();
+        // 3. 一般格一件＋增設格確定為空 → false
+        expect(checkPrep(def318, facts({ secretarySlots: [ration, null], secretaryExSlot: null })).ready).toBe(false);
+        // 4. 一般格一件＋增設格已佔用但裝備資料缺失 → null
+        expect(checkPrep(def318, facts({ secretarySlots: [ration, null], secretaryExSlot: 'unknown' })).ready).toBeNull();
+
+        // 既有裝備準備任務（如 626）不吃增設格
+        const def626 = questPrepDef(626)!;
+        const fleets = [fleetOf([{ ids: [89], stype: 7 }]), fleetOf([]), fleetOf([]), fleetOf([])];
+        expect(checkPrep(def626, facts({
+            fleets, secretarySlots: [null], secretaryExSlot: { mst: 20, level: 0, alv: 7 }, useItems: new Map([[70, 1]]),
+        })).ready).toBe(false);
+    });
+
+    it('pendingPrep 不構成驗證證據，但保留先前既有的有效驗證', () => {
+        const s = state(89, { mst: 20, alv: 7 });
+        // 先廢棄 2 件（未滿）並收到伺服器 50%：構成有效驗證
+        s.applyEvent('api_req_kousyou/destroyitem2', {}, { api_slotitem_ids: '2,3' }, 2_500);
+        s.applyEvent('api_get_member/questlist', { api_list: [
+            { api_no: 626, api_state: 2, api_title: '精鋭「艦戦」隊の新編成', api_detail: '…', api_progress_flag: 1 },
+        ] }, { api_tab_id: '0' }, 2_600);
+        expect(s.questTrackingDetail(626)?.tier).toBe('verified');
+        // 再廢棄第 3 件計數滿，伺服器未達成：該筆記為 pendingPrep，先前 verified 保留
+        s.applyEvent('api_req_kousyou/destroyitem2', {}, { api_slotitem_ids: '4' }, 3_000);
+        s.applyEvent('api_get_member/questlist', { api_list: [
+            { api_no: 626, api_state: 2, api_title: '精鋭「艦戦」隊の新編成', api_detail: '…', api_progress_flag: 2 },
+        ] }, { api_tab_id: '0' }, 3_100);
+        expect(s.questTrackingDetail(626)?.latestServer?.status).toBe('pendingPrep');
+        expect(s.questTrackingDetail(626)?.recheck).toBe(false);
+        expect(s.questTrackingDetail(626)?.tier).toBe('verified');
+    });
 });

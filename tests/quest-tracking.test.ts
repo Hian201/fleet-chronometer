@@ -16,6 +16,8 @@ import {
     type BattleFacts, type ServerObservation,
 } from '../utils/quest-tracking';
 import { GameState } from '../utils/state';
+import { applyStateRecoveryPlan, planStateRecovery } from '../utils/state-recovery';
+import type { ApiEventRow } from '../utils/db';
 import { questConditionShort, questTargetLabel } from '../utils/quest-goal-label';
 import { setLang } from '../utils/ui-i18n';
 
@@ -523,5 +525,345 @@ describe('GameState：任務判定與伺服器對照', () => {
         const quest = s.quests_().find(q => q.no === 9001)!;
         expect(quest.progress).toBeNull();
         expect(quest.tracking).toMatchObject({ tier: 'text', candidates: 1 });
+    });
+
+    it('339 十九驅專用進度門檻：0%／50%／80% 上下限與推算範圍共用規則', () => {
+        expect(serverBounds(0, false, 3, 339)).toEqual({ lo: 0, hi: 0 });
+        expect(serverBounds(1, false, 3, 339)).toEqual({ lo: 1, hi: 1 });
+        expect(serverBounds(2, false, 3, 339)).toEqual({ lo: 2, hi: 2 });
+        expect(serverBounds(null, true, 3, 339)).toEqual({ lo: 3, hi: 3 });
+
+        expect(compareWithServer(1, 3, 1, false, true, 339)).toBe('consistent');
+        expect(compareWithServer(0, 3, 1, false, true, 339)).toBe('under');
+        expect(compareWithServer(2, 3, 1, false, true, 339)).toBe('over');
+        expect(compareWithServer(2, 3, 2, false, true, 339)).toBe('consistent');
+        expect(compareWithServer(1, 3, 2, false, true, 339)).toBe('under');
+        expect(compareWithServer(1, 3, 0, false, true, 339)).toBe('over');
+
+        // 1/3 時旗標 50% 視為一致、不再產生推算範圍；0/3 遇旗標 50% 單點區間 [1,1] 亦無寬範圍。
+        expect(progressRange(1, 3, { ts: 1, flag: 1, done: false, local: 1, target: 3, status: 'consistent' }, 339)).toBeNull();
+        expect(progressRange(0, 3, { ts: 1, flag: 1, done: false, local: 0, target: 3, status: 'under' }, 339)).toBeNull();
+    });
+
+    it('跨日無新封包與同值去重三階段：今日歸零且不沿用昨日旗標／重核，首筆同值入列、同日重複去重', () => {
+        const s = stateWithFleet();
+        const day1 = Date.UTC(2026, 8, 28, 3);       // 2026-09-28 12:00 JST
+        const day2 = day1 + 86_400_000;              // 2026-09-29 12:00 JST
+        const q307 = { api_no: 307, api_state: 2, api_title: '艦隊の練度向上に努めよ！', api_detail: '…', api_progress_flag: 0 };
+
+        questlist(s, [q307], day1);
+        practice(s, day1 + 1_000, 'S');
+        practice(s, day1 + 2_000, 'S');
+        questlist(s, [{ ...q307, api_progress_flag: 1 }], day1 + 3_000);
+        expect(s.quests_(day1 + 4_000).find(q => q.no === 307)?.tracking?.tier).toBe('verified');
+
+        // 階段 1：跨日無新封包 → 今日進度歸零、尚無今日回報、保留昨日 lastJudgement 與歷史驗證
+        const qDay2Before = s.quests_(day2).find(q => q.no === 307)!;
+        expect(qDay2Before.progress).toEqual({ count: 0, target: 3 });
+        expect(qDay2Before.tracking?.latestServer).toBeNull();
+        expect(qDay2Before.tracking?.waitingTodayServer).toBe(true);
+        expect(qDay2Before.tracking?.recheck).toBe(false);
+        expect(qDay2Before.tracking?.tier).toBe('verified');
+        expect(qDay2Before.tracking?.lastJudgement?.ts).toBe(day1 + 2_001);
+
+        // 階段 2：跨日後收到與昨日最後一筆（先模擬 0/3 flag=0）同值首筆 → 必須入列
+        const s2 = stateWithFleet();
+        questlist(s2, [q307], day1);
+        expect(s2.questTrackingDetail(307, day1)?.server).toHaveLength(1);
+        expect(s2.questTrackingDetail(307, day2)?.latestServer).toBeNull();
+        expect(s2.questTrackingDetail(307, day2)?.waitingTodayServer).toBe(true);
+        questlist(s2, [q307], day2 + 1_000);
+        expect(s2.questTrackingDetail(307, day2 + 1_000)?.server).toHaveLength(2);
+        expect(s2.questTrackingDetail(307, day2 + 1_000)?.waitingTodayServer).toBeUndefined();
+        // 階段 3：同日再次收到同值 → 去重
+        questlist(s2, [q307], day2 + 2_000);
+        expect(s2.questTrackingDetail(307, day2 + 2_000)?.server).toHaveLength(2);
+    });
+
+    it('昨日 api_state === 3 未領獎：跨日收到今日回報前顯示昨日達成並跳過演習；重播維持因果順序', () => {
+        const day1 = Date.UTC(2026, 8, 28, 3);
+        const day2 = day1 + 86_400_000;
+        const q307Done = { api_no: 307, api_state: 3, api_title: '艦隊の練度向上に努めよ！', api_detail: '…', api_progress_flag: 0 };
+        const q307Active = { ...q307Done, api_state: 2 };
+
+        const runScenario = (todayState: 2 | 3) => {
+            const s = stateWithFleet();
+            questlist(s, [q307Active], day1);
+            practice(s, day1 + 1_000, 'S');
+            practice(s, day1 + 2_000, 'S');
+            practice(s, day1 + 3_000, 'S');
+            questlist(s, [q307Done], day1 + 4_000);
+
+            // 跨日尚未收到今日 questlist：保留昨日達成與時間，標示等待今日回報，期間演習跳過。
+            const beforeToday = s.quests_(day2).find(q => q.no === 307)!;
+            expect(beforeToday.done).toBe(true);
+            expect(beforeToday.tracking?.waitingTodayServer).toBe(true);
+            expect(beforeToday.tracking?.latestServer).toMatchObject({ ts: day1 + 4_000, done: true });
+
+            practice(s, day2 + 1_000, 'S'); // 收到今日回報前的演習 → 應跳過
+
+            questlist(s, [todayState === 2 ? q307Active : q307Done], day2 + 2_000);
+            const afterToday = s.quests_(day2 + 2_500).find(q => q.no === 307)!;
+
+            practice(s, day2 + 3_000, 'S'); // 收到今日回報後的演習
+            const afterNextPractice = s.quests_(day2 + 3_500).find(q => q.no === 307)!;
+            return { afterToday, afterNextPractice, detail: s.questTrackingDetail(307, day2 + 3_500)! };
+        };
+
+        // 分支 A：今日回 api_state === 2 → 解除達成並顯示 0/3（先前跳過的不回填），下一場才變 1/3。
+        const branchA = runScenario(2);
+        expect(branchA.afterToday.done).toBe(false);
+        expect(branchA.afterToday.progress).toEqual({ count: 0, target: 3 });
+        expect(branchA.afterToday.tracking?.waitingTodayServer).toBeUndefined();
+        expect(branchA.afterNextPractice.progress).toEqual({ count: 1, target: 3 });
+
+        // 分支 B：今日回 api_state === 3 → 更新觀測時間、維持達成，後續演習繼續跳過。
+        const branchB = runScenario(3);
+        expect(branchB.afterToday.done).toBe(true);
+        expect(branchB.afterToday.tracking?.waitingTodayServer).toBeUndefined();
+        expect(branchB.afterToday.tracking?.latestServer).toMatchObject({ ts: day2 + 2_000, done: true });
+        expect(branchB.afterNextPractice.done).toBe(true);
+        expect(branchB.detail.judgements).toHaveLength(3); // 只有昨日 3 場，今日兩場皆跳過
+    });
+
+    it('318 演習限定第一艦隊與 pendingPrep 不構成驗證證據', () => {
+        const s = new GameState();
+        s.applyEvent('api_start2/getData', {
+            api_mst_ship: [
+                { api_id: 51, api_name: '天龍', api_sortno: 51, api_aftershipid: '0', api_stype: 3, api_ctype: 21 },
+                { api_id: 52, api_name: '龍田', api_sortno: 52, api_aftershipid: '0', api_stype: 3, api_ctype: 21 },
+            ],
+            api_mst_slotitem: [{ api_id: 145, api_name: '戦闘糧食', api_type: [1, 1, 43, 34, 0] }],
+        }, undefined, 1_000);
+        s.applyEvent('api_get_member/require_info', {
+            api_slot_item: [{ api_id: 1, api_slotitem_id: 145 }, { api_id: 2, api_slotitem_id: 145 }],
+            api_useitem: [],
+        }, undefined, 1_100);
+        const ship = (api_id: number, api_ship_id: number, api_slot = [-1, -1, -1, -1]) => ({
+            api_id, api_ship_id, api_lv: 50, api_nowhp: 30, api_maxhp: 30, api_cond: 49,
+            api_slot, api_slot_ex: 0, api_onslot: [], api_soku: 10, api_ndock_time: 0, api_exp: [0, 0, 0],
+        });
+        s.applyEvent('api_port/port', {
+            api_ship: [ship(101, 51, [1, 2, -1, -1]), ship(102, 52), ship(201, 51), ship(202, 52)],
+            api_deck_port: [
+                { api_ship: [101, 102, -1, -1, -1, -1], api_mission: [0, 0, 0, 0] },
+                { api_ship: [201, 202, -1, -1, -1, -1], api_mission: [0, 0, 0, 0] },
+            ],
+            api_material: [0, 0, 0, 0, 0, 0, 0, 0], api_ndock: [], api_basic: {},
+        }, undefined, 1_200);
+        const q318 = { api_no: 318, api_state: 2, api_title: '給糧艦「伊良湖」の支援', api_detail: '…', api_progress_flag: 0 };
+        const day1 = Date.UTC(2026, 8, 28, 3);
+        questlist(s, [q318], day1);
+
+        // 第二艦隊含 2 輕巡：艦隊不符（deck）
+        practice(s, day1 + 1_000, 'S', 2);
+        // 缺 api_deck_id：fleetUnknown
+        practice(s, day1 + 2_000, 'S', null);
+        // 第一艦隊連贏 3 場：全部計入
+        practice(s, day1 + 3_000, 'S', 1);
+        practice(s, day1 + 4_000, 'A', 1);
+        practice(s, day1 + 5_000, 'B', 1);
+
+        const detailBefore = s.questTrackingDetail(318, day1 + 5_500)!;
+        expect(detailBefore.count).toBe(3);
+        expect(detailBefore.judgements.map(j => j.reason)).toEqual(['deck', 'fleetUnknown', null, null, null]);
+        expect(detailBefore.prep?.ready).toBe(true);
+
+        // 計數已滿、準備條件已全數通過，但伺服器仍未回報達成：狀態為 pendingPrep，不判多算亦不升格 verified
+        questlist(s, [{ ...q318, api_progress_flag: 2 }], day1 + 6_000);
+        const detailAfter = s.questTrackingDetail(318, day1 + 6_000)!;
+        expect(detailAfter.latestServer?.status).toBe('pendingPrep');
+        expect(detailAfter.recheck).toBe(false);
+        expect(detailAfter.tier).toBe('unchecked');
+    });
+
+    it('艦隊缺一艘資料（含缺失旗艦）與空槽區分：演習與出擊均判 fleetUnknown、條件核對回傳空列', () => {
+        const s = stateWithFleet([1034, 69, 674, 1, 2]); // 正常五艘（第 6 槽 -1 空槽）
+        questlist(s, [
+            Q1047,
+            { api_no: 303, api_state: 2, api_title: '「演習」で練度向上！', api_detail: '…', api_progress_flag: 0 },
+            { api_no: 342, api_state: 2, api_title: '小艦艇群演習強化任務', api_detail: '…', api_progress_flag: 0 },
+        ], 3_000);
+        // 正常五艘編成（含 -1 空槽）：出擊可正常判過
+        bossBattle(s, 5, 4, 'S', 10_000);
+        expect(s.quests_().find(q => q.no === 1047)?.progress).toEqual({ count: 1, target: 6 });
+
+        // 移除旗艦（api_id 101）資料，其餘 4 艘仍在：二番艦不可遞補旗艦
+        s.ships.delete(101);
+        expect(s.quests_().find(q => q.no === 1047)?.tracking?.fleetCheck).toEqual([]);
+        // 出擊：回報 fleetUnknown
+        bossBattle(s, 5, 4, 'S', 20_000);
+        expect(s.questTrackingDetail(1047)?.judgements.at(-1)).toMatchObject({ counted: false, reason: 'fleetUnknown' });
+        // 演習：帶編成條件（342）回報 fleetUnknown，不限編成（303）仍依評價計入
+        practice(s, 30_000, 'A', 1);
+        expect(s.questTrackingDetail(342)?.judgements.at(-1)).toMatchObject({ counted: false, reason: 'fleetUnknown' });
+        expect(s.quests_().find(q => q.no === 303)?.progress).toEqual({ count: 1, target: 3 });
+
+        // 重播省略演習開戰（直接收到結算）：同樣不限編成計入、帶編成條件判 fleetUnknown
+        s.applyEvent('api_req_practice/battle_result', { ...PRACTICE_RESULT, api_win_rank: 'A' }, {}, 40_000);
+        expect(s.questTrackingDetail(342)?.judgements.at(-1)).toMatchObject({ counted: false, reason: 'fleetUnknown' });
+        expect(s.quests_().find(q => q.no === 303)?.progress).toEqual({ count: 2, target: 3 });
+
+        // 重播省略母港（無 decks）：同樣處理
+        const noPort = new GameState();
+        questlist(noPort, [
+            { api_no: 303, api_state: 2, api_title: '「演習」で練度向上！', api_detail: '…', api_progress_flag: 0 },
+            { api_no: 342, api_state: 2, api_title: '小艦艇群演習強化任務', api_detail: '…', api_progress_flag: 0 },
+        ], 3_000);
+        practice(noPort, 10_000, 'A', 1);
+        expect(noPort.questTrackingDetail(342)?.judgements.at(-1)).toMatchObject({ counted: false, reason: 'fleetUnknown' });
+        expect(noPort.quests_().find(q => q.no === 303)?.progress).toEqual({ count: 1, target: 3 });
+    });
+
+    it('B138（237）多分支編成與介面共用求值：五艘含航巡、六艘、少一艘、多自由位、缺第二重巡級反例與艦隊缺失', () => {
+        const makeState = (shipList: Array<{ mst: number; stype: number }>, dropFlagship = false) => {
+            const s = new GameState();
+            s.applyEvent('api_start2/getData', {
+                api_mst_ship: [
+                    { api_id: 65, api_name: '羽黒', api_sortno: 65, api_aftershipid: '0', api_stype: 5, api_ctype: 29 },
+                    { api_id: 471, api_name: '神風', api_sortno: 471, api_aftershipid: '0', api_stype: 2, api_ctype: 66 },
+                    { api_id: 124, api_name: '鈴谷', api_sortno: 124, api_aftershipid: '0', api_stype: 6, api_ctype: 9 },
+                    { api_id: 51, api_name: '天龍', api_sortno: 51, api_aftershipid: '0', api_stype: 3, api_ctype: 21 },
+                    { api_id: 86, api_name: '比叡', api_sortno: 86, api_aftershipid: '0', api_stype: 8, api_ctype: 6 },
+                    { api_id: 1, api_name: '睦月', api_sortno: 1, api_aftershipid: '0', api_stype: 2, api_ctype: 28 },
+                    { api_id: 2, api_name: '如月', api_sortno: 2, api_aftershipid: '0', api_stype: 2, api_ctype: 28 },
+                    { api_id: 3, api_name: '弥生', api_sortno: 3, api_aftershipid: '0', api_stype: 2, api_ctype: 28 },
+                    { api_id: 4, api_name: '卯月', api_sortno: 4, api_aftershipid: '0', api_stype: 2, api_ctype: 28 },
+                ],
+                api_mst_mapinfo: [{ api_id: 21, api_maparea_id: 2, api_no: 1, api_name: '南西諸島近海' }],
+            }, undefined, 1_000);
+            const apiShips = shipList.map((item, i) => ({
+                api_id: 101 + i, api_ship_id: item.mst, api_lv: 50, api_nowhp: 30, api_maxhp: 30, api_cond: 49,
+                api_slot: [-1, -1, -1, -1], api_slot_ex: 0, api_onslot: [], api_ndock_time: 0, api_exp: [0, 0, 0],
+            }));
+            const deckSlots = [...apiShips.map(item => item.api_id), ...Array(Math.max(0, 6 - apiShips.length)).fill(-1)].slice(0, 6);
+            s.applyEvent('api_port/port', {
+                api_ship: dropFlagship ? apiShips.slice(1) : apiShips,
+                api_deck_port: [{ api_ship: deckSlots, api_mission: [0, 0, 0, 0] }],
+                api_material: [0, 0, 0, 0, 0, 0, 0, 0], api_ndock: [], api_basic: {},
+            }, undefined, 2_000);
+            questlist(s, [{ api_no: 237, api_state: 2, api_title: '「羽黒」「神風」、出撃せよ！', api_detail: '…', api_progress_flag: 0 }], 3_000);
+            return s;
+        };
+        const haguro = { mst: 65, stype: 5 };
+        const kamikaze = { mst: 471, stype: 2 };
+        const suzuyaCav = { mst: 124, stype: 6 };
+        const cl = { mst: 51, stype: 3 };
+        const dd = (mst: number) => ({ mst, stype: 2 });
+
+        // 1. 五艘方案含航巡：通過，方案 1 成立
+        const s5 = makeState([haguro, kamikaze, suzuyaCav, dd(1), dd(2)]);
+        const d5 = s5.questTrackingDetail(237)!;
+        expect(d5.fleetPlans?.[0]).toMatchObject({ matched: 0, subgoalKeys: ['battle_boss_win_rank_s@21', 'battle_boss_win_rank_s@22', 'battle_boss_win_rank_s@23'] });
+        expect(d5.fleetPlans?.[0].branches.map(b => b.ok)).toEqual([true, false]);
+        bossBattle(s5, 2, 1, 'S', 10_000);
+        expect(s5.quests_().find(q => q.no === 237)?.progress).toEqual({ count: 1, target: 3 });
+
+        // 2. 六艘方案（羽黑＋神風＋驅逐×4）：通過，方案 2 成立
+        const s6 = makeState([haguro, kamikaze, dd(1), dd(2), dd(3), dd(4)]);
+        expect(s6.questTrackingDetail(237)?.fleetPlans?.[0].matched).toBe(1);
+        expect(s6.questTrackingDetail(237)?.fleetPlans?.[0].branches.map(b => b.ok)).toEqual([false, true]);
+        bossBattle(s6, 2, 1, 'S', 10_000);
+        expect(s6.quests_().find(q => q.no === 237)?.progress).toEqual({ count: 1, target: 3 });
+
+        // 3. 少一艘（共 4 艘）：不通過
+        const sShort = makeState([haguro, kamikaze, suzuyaCav, dd(1)]);
+        expect(sShort.questTrackingDetail(237)?.fleetPlans?.[0].matched).toBeNull();
+        bossBattle(sShort, 2, 1, 'S', 10_000);
+        expect(sShort.quests_().find(q => q.no === 237)?.progress).toEqual({ count: 0, target: 3 });
+
+        // 4. 多一個自由位（五艘方案再加一艘輕巡變 6 艘）：不通過
+        const sExtra = makeState([haguro, kamikaze, suzuyaCav, dd(1), dd(2), cl]);
+        expect(sExtra.questTrackingDetail(237)?.fleetPlans?.[0].matched).toBeNull();
+        bossBattle(sExtra, 2, 1, 'S', 10_000);
+        expect(sExtra.quests_().find(q => q.no === 237)?.progress).toEqual({ count: 0, target: 3 });
+
+        // 5. 五艘反例（羽黑＋神風＋其他驅逐 3 艘，缺第二艘重巡級）：不可把羽黑重複算成兩艘重巡級
+        const sNoSecondCa = makeState([haguro, kamikaze, dd(1), dd(2), dd(3)]);
+        expect(sNoSecondCa.questTrackingDetail(237)?.fleetPlans?.[0].matched).toBeNull();
+        expect(sNoSecondCa.questTrackingDetail(237)?.fleetPlans?.[0].branches.map(b => b.ok)).toEqual([false, false]);
+        bossBattle(sNoSecondCa, 2, 1, 'S', 10_000);
+        expect(sNoSecondCa.quests_().find(q => q.no === 237)?.progress).toEqual({ count: 0, target: 3 });
+
+        // 6. 缺共同必備艦（神風＋其他驅逐 4 艘＋比叡＝6 艘，缺羽黑）：戰鬥拒絕，且六艘方案不可標成通過
+        const hiei = { mst: 86, stype: 8 };
+        const sNoHaguro = makeState([kamikaze, dd(1), dd(2), dd(3), dd(4), hiei]);
+        const dNoHaguro = sNoHaguro.questTrackingDetail(237)!;
+        expect(dNoHaguro.fleetPlans?.[0].matched).toBeNull();
+        expect(dNoHaguro.fleetPlans?.[0].branches.map(b => b.ok)).toEqual([false, false]);
+        expect(dNoHaguro.fleetPlans?.[0].shared.map(c => c.ok)).toEqual([false, true]);
+        bossBattle(sNoHaguro, 2, 1, 'S', 10_000);
+        expect(sNoHaguro.quests_().find(q => q.no === 237)?.progress).toEqual({ count: 0, target: 3 });
+
+        // 7. 艦隊資料缺失（移除旗艦）：條件核對回傳空列，出擊判 fleetUnknown
+        const sMissing = makeState([haguro, kamikaze, suzuyaCav, dd(1), dd(2)], true);
+        expect(sMissing.questTrackingDetail(237)?.fleetCheck).toEqual([]);
+        expect(sMissing.questTrackingDetail(237)?.fleetPlans).toBeUndefined();
+        bossBattle(sMissing, 2, 1, 'S', 10_000);
+        expect(sMissing.questTrackingDetail(237)?.judgements.at(-1)).toMatchObject({ counted: false, reason: 'fleetUnknown' });
+    });
+
+    it('事件重播驗收：早於重播起點的快照作基線、新規則修正舊計數、缺出擊事件呈現不可考', () => {
+        const start2Api = {
+            api_mst_ship: [
+                { api_id: 65, api_name: '羽黒', api_sortno: 65, api_aftershipid: '0', api_stype: 5, api_ctype: 29 },
+                { api_id: 471, api_name: '神風', api_sortno: 471, api_aftershipid: '0', api_stype: 2, api_ctype: 66 },
+                { api_id: 124, api_name: '鈴谷', api_sortno: 124, api_aftershipid: '0', api_stype: 6, api_ctype: 9 },
+                { api_id: 1, api_name: '睦月', api_sortno: 1, api_aftershipid: '0', api_stype: 2, api_ctype: 28 },
+                { api_id: 2, api_name: '如月', api_sortno: 2, api_aftershipid: '0', api_stype: 2, api_ctype: 28 },
+            ],
+            api_mst_mapinfo: [{ api_id: 21, api_maparea_id: 2, api_no: 1, api_name: '南西諸島近海' }],
+        };
+        const mkShip = (api_id: number, api_ship_id: number) => ({
+            api_id, api_ship_id, api_lv: 50, api_nowhp: 30, api_maxhp: 30, api_cond: 49,
+            api_slot: [-1, -1, -1, -1], api_slot_ex: 0, api_onslot: [], api_ndock_time: 0, api_exp: [0, 0, 0],
+        });
+        const earlySnapshots = [
+            { path: 'api_start2/getData', api: start2Api, ts: 1_000, eventId: 1 },
+            {
+                path: 'api_port/port',
+                api: {
+                    api_ship: [mkShip(101, 65), mkShip(102, 471), mkShip(103, 124), mkShip(104, 1), mkShip(105, 2)],
+                    api_deck_port: [{ api_ship: [101, 102, -1, -1, -1, -1], api_mission: [0, 0, 0, 0] }],
+                    api_material: [0, 0, 0, 0, 0, 0, 0, 0], api_ndock: [], api_basic: {},
+                },
+                ts: 2_000, eventId: 2,
+            },
+        ];
+        // 事件流：先用僅 2 艘（舊規則會誤算）打 2-1 王點 S 勝，再切五艘含航巡打 2-1 王點 S 勝。
+        const rawEvents: ApiEventRow[] = [
+            { id: 10, path: 'api_get_member/questlist', ts: 3_000, req: { api_tab_id: '0' }, api: { api_list: [{ api_no: 237, api_state: 2, api_title: '「羽黒」「神風」、出撃せよ！', api_detail: '…', api_progress_flag: 0 }] } },
+            { id: 11, path: 'api_req_map/start', ts: 4_000, req: { api_deck_id: '1' }, api: { api_maparea_id: 2, api_mapinfo_no: 1, api_no: 1, api_color_no: 1 } },
+            { id: 12, path: 'api_req_map/next', ts: 4_001, req: {}, api: { api_no: 2, api_color_no: 5, api_event_id: 5 } },
+            { id: 13, path: 'api_req_sortie/battleresult', ts: 4_002, req: {}, api: { api_win_rank: 'S' } },
+            {
+                id: 14, path: 'api_port/port', ts: 5_000, req: {},
+                api: {
+                    api_ship: [mkShip(101, 65), mkShip(102, 471), mkShip(103, 124), mkShip(104, 1), mkShip(105, 2)],
+                    api_deck_port: [{ api_ship: [101, 102, 103, 104, 105, -1], api_mission: [0, 0, 0, 0] }],
+                    api_material: [0, 0, 0, 0, 0, 0, 0, 0], api_ndock: [], api_basic: {},
+                },
+            },
+            { id: 15, path: 'api_req_map/start', ts: 6_000, req: { api_deck_id: '1' }, api: { api_maparea_id: 2, api_mapinfo_no: 1, api_no: 1, api_color_no: 1 } },
+            { id: 16, path: 'api_req_map/next', ts: 6_001, req: {}, api: { api_no: 2, api_color_no: 5, api_event_id: 5 } },
+            { id: 17, path: 'api_req_sortie/battleresult', ts: 6_002, req: {}, api: { api_win_rank: 'S' } },
+        ];
+        // 晚於第一筆 raw event 的快照不得成為基線。
+        const latePortSnapshot = { path: 'api_port/port', api: rawEvents[4].api, ts: 9_000, eventId: 99 };
+        const fullPlan = planStateRecovery([...earlySnapshots.slice(0, 1), earlySnapshots[1], latePortSnapshot], rawEvents);
+        expect(fullPlan.baselineSnapshots.map(s => s.eventId)).toEqual([1]); // port 已被較晚快照覆蓋，故不入 baseline
+
+        const replayed = new GameState();
+        applyStateRecoveryPlan(replayed, planStateRecovery(earlySnapshots, rawEvents));
+        expect(replayed.quests_().find(q => q.no === 237)?.progress).toEqual({ count: 1, target: 3 });
+        expect(replayed.questTrackingDetail(237)?.judgements.map(j => [j.counted, j.reason])).toEqual([
+            [false, 'escort'],
+            [true, null],
+        ]);
+
+        // 若裁剪後省略出擊 map/start，只留結算封包：無法驗證當時編成，呈現不可考（0/3）
+        const pruned = new GameState();
+        applyStateRecoveryPlan(pruned, planStateRecovery(earlySnapshots, [rawEvents[0], rawEvents[3]]));
+        expect(pruned.quests_().find(q => q.no === 237)?.progress).toEqual({ count: 0, target: 3 });
     });
 });

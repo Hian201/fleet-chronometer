@@ -49,6 +49,7 @@ import { NODE_KIND_KEYS, nodeKindKey } from '@/utils/map-node-kind';
 import { formationRects } from '@/utils/formation-geometry';
 import { mountOrder, renderOrder } from './order';
 import { mountGeneral } from './general';
+import { questDay } from '@/utils/quest-goals';
 import { mountFactoryTabs } from './factory-today';
 import { openingAswBadge } from './opening-asw';
 import { expeditionSelectionForDeck } from '../../utils/expedition-selection';
@@ -2283,8 +2284,16 @@ function tickGeneralCountdowns() {
         if (el.textContent !== text) el.textContent = text;
     }
 }
+let lastQuestDay = questDay(Date.now());
 setInterval(() => {
     tickGeneralCountdowns();
+    // 每日 05:00 JST 換日且無新封包時，刷新任務進度檢視（questSignature 僅在進度有變時重繪）。
+    const nowTs = Date.now();
+    const today = questDay(nowTs);
+    if (today !== lastQuestDay) {
+        lastQuestDay = today;
+        if (tab === 'general') renderGeneral(nowTs);
+    }
     // 建造渠倒數每秒更新；今日改修只在日本時間 0 點換表時重算。
     if (tab === 'factory') { renderFactoryLive(); renderFactoryTabs(true); }
     tickRepairCountdowns();                       // 泊地修理/給糧倒數＋疲勞倒數

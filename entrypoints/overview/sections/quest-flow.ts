@@ -25,7 +25,7 @@ import { questGraphPhotoFilename } from '@/utils/quest-graph-photo';
 import { formatQuestTime, type ServerObservation } from '@/utils/quest-tracking';
 import { prepCheckNow, prepCheckText, questConditionText, questTargetLabel } from '@/utils/quest-goal-label';
 import { questCatalogIdentity } from '@/utils/quest-identity';
-import { FACTORY_GOAL_EVENTS } from '@/utils/quest-goals';
+import { FACTORY_GOAL_EVENTS, questDay } from '@/utils/quest-goals';
 import { formatDate, formatDateTime } from '@/utils/date-format';
 import { QUEST_RELEASE_DATE_RAW } from '@/utils/quest-release-date-data';
 import { questCycleWindow } from '@/utils/quest-cycle';
@@ -212,11 +212,16 @@ function toggleNo(values: number[], no: number): number[] {
 
 /** 定期任務的觀測屬於前一期時另用標籤：本期尚未完成，不能沿用「本機觀測完成」。 */
 function statusClass(row: QuestFlowRow): string {
-    return row.status === 'observed-complete' && !row.observedCurrentPeriod ? 'observed-past' : row.status;
+    if (row.status === 'observed-complete' && !row.observedCurrentPeriod) return 'observed-past';
+    if (row.status === 'ready-to-claim' && row.tracking?.waitingTodayServer) return 'stale-done';
+    return row.status;
 }
 
 function statusLabel(row: QuestFlowRow): string {
-    return t(statusClass(row) === 'observed-past' ? 'ov.qfStatusObservedPast' : STATUS_KEYS[row.status]);
+    const cls = statusClass(row);
+    if (cls === 'observed-past') return t('ov.qfStatusObservedPast');
+    if (cls === 'stale-done') return t('quest.staleDone');
+    return t(STATUS_KEYS[row.status]);
 }
 
 function categoryLabel(category: QuestCategory): string {
@@ -598,16 +603,22 @@ function progressPaneHtml(row: QuestFlowRow): string {
     const excludedMaps = new Set(loadExcludedMaps());
     const joiner = getLang() === 'en' ? ', ' : '、';
     const names = (ids: readonly number[]) => ids.map(id => d.shipNames[id] ?? `#${id}`).join(joiner);
-    const statusKey = d.recheck ? 'over' : d.latestServer?.status ?? 'none';
+    const statusKey = d.recheck ? 'over'
+        : d.waitingTodayServer ? 'waitingToday'
+            : d.latestServer?.status ?? 'none';
     const fact = (label: string, value: string, note: string) =>
         `<div class="qf-fact"><span>${esc(label)}</span><b>${value}</b><small>${esc(note)}</small></div>`;
     const local = d.count !== null && d.target !== null
         ? esc(d.range ? `${d.range.lo}–${d.range.hi}/${d.target}` : `${d.count}/${d.target}`)
         : d.tier === 'text' ? esc(t('quest.candidates', { n: d.candidates })) : esc(t('ov.qpLocalNone'));
+    const srvValue = row.current?.done && d.waitingTodayServer ? t('quest.staleDone')
+        : d.waitingTodayServer && !d.latestServer ? t('ov.qpServerWaitingToday')
+            : serverText(d.latestServer);
+    const srvNote = d.latestServer ? t('ov.qpServerAt', { time: formatQuestTime(d.latestServer.ts) }) : '';
     const facts = `<div class="qf-facts">
         ${fact(t('ov.qpTier'), `<i class="qp-tier tier-${d.tier}">${esc(t(`quest.tier.${d.tier}`))}</i>`, t(`quest.tierTip.${d.tier}`))}
         ${fact(t('ov.qpLocal'), local, t('ov.qpLocalSince', { time: formatQuestTime(d.acceptedTs) }))}
-        ${fact(t('ov.qpServer'), esc(serverText(d.latestServer)), d.latestServer ? t('ov.qpServerAt', { time: formatQuestTime(d.latestServer.ts) }) : '')}
+        ${fact(t('ov.qpServer'), esc(srvValue), srvNote)}
         ${fact(t('ov.qpCompare'), esc(t(`ov.qpStatus.${statusKey}`)), t(`ov.qpStatusNote.${statusKey}`))}
     </div>`;
     const table = (head: string[], rows: string[]) => `<div class="rl-table-wrap"><table class="rl-table qp-table">
@@ -620,10 +631,24 @@ function progressPaneHtml(row: QuestFlowRow): string {
     if (d.goals) {
         const rows: string[] = [];
         const shipKinds = ['flagshipId', 'secondshipId', 'escortshipId', 'escortshipIdAll'];
-        const shipIds = d.fleetCheck.some(check => shipKinds.includes(check.kind));
-        for (const check of d.fleetCheck) {
-            const text = questConditionText(check, { ships: d.shipNames, classes: d.classNames });
+        const allChecks = d.fleetPlans?.length
+            ? d.fleetPlans.flatMap(plan => [...plan.shared, ...plan.branches.flatMap(b => b.checks)])
+            : d.fleetCheck;
+        const shipIds = allChecks.some(check => shipKinds.includes(check.kind));
+        const pushCheck = (check: (typeof d.fleetCheck)[number], prefix = '') => {
+            const text = prefix + questConditionText(check, { ships: d.shipNames, classes: d.classNames });
             rows.push(`<tr>${td(esc(text), 'wrap')}${td(esc(names(check.hits) || '—'), 'wrap keep')}${state(check.ok)}</tr>`);
+        };
+        if (d.fleetPlans?.length) {
+            for (const plan of d.fleetPlans) {
+                for (const check of plan.shared) pushCheck(check);
+                plan.branches.forEach((branch, index) => {
+                    rows.push(`<tr>${td(`<strong>${esc(t('ov.qpBranchTitle', { n: index + 1 }))}</strong>`, 'wrap')}${td('—', 'dim')}${state(branch.ok)}</tr>`);
+                    for (const check of branch.checks) pushCheck(check, '└ ');
+                });
+            }
+        } else {
+            for (const check of d.fleetCheck) pushCheck(check);
         }
         for (const goal of d.goals) {
             const meter = goal.need <= 6 ? pips(goal.count, goal.need) : `${goal.count}/${goal.need}`;
@@ -1314,10 +1339,13 @@ export const questFlowSection: OverviewSection = {
         };
 
         const cycles = el.querySelector<HTMLElement>('.qf-cycles')!;
+        let drawnQuestDay = questDay(Date.now());
         const draw = () => {
-            const model = buildQuestFlow(ctx.state, new Set(prefs.manualComplete));
+            const nowTs = Date.now();
+            drawnQuestDay = questDay(nowTs);
+            const model = buildQuestFlow(ctx.state, new Set(prefs.manualComplete), nowTs);
             // 分頁開著跨過換期時隨重繪更新；只有一個按鈕，點擊由 el 上的委派處理，重建不影響狀態
-            cycles.innerHTML = questCycleSummaryHtml(model, Date.now());
+            cycles.innerHTML = questCycleSummaryHtml(model, nowTs);
             const pinned = new Set(prefs.pinned);
             const facetsByNo = new Map(model.rows.map(row => [row.definition.apiNo, questRowFacets(row)]));
             // 摘要點選的那一類；資材改了或該組消失時自動取消
@@ -1546,7 +1574,13 @@ export const questFlowSection: OverviewSection = {
         });
         // 搜尋框每敲一鍵都會重建整張任務圖；輸入先存、重畫延後到停手 150 ms，離開分區時取消。
         let queryTimer: ReturnType<typeof setTimeout> | undefined;
-        ctx.signal?.addEventListener('abort', () => clearTimeout(queryTimer), { once: true });
+        // 分頁開著跨過日本時間 05:00（含背景切回前景且無新封包）時重核遊戲日並原地重繪，保留篩選與捲動。
+        const refreshIfDayChanged = () => {
+            if (!document.hidden && questDay(Date.now()) !== drawnQuestDay) draw();
+        };
+        const dayTimer = setInterval(refreshIfDayChanged, 30_000);
+        document.addEventListener('visibilitychange', refreshIfDayChanged, ctx.signal ? { signal: ctx.signal } : undefined);
+        ctx.signal?.addEventListener('abort', () => { clearTimeout(queryTimer); clearInterval(dayTimer); }, { once: true });
         query.addEventListener('input', () => {
             prefs.query = query.value;
             savePrefs(prefs);
