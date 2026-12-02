@@ -263,16 +263,28 @@ describe('GameState 串接', () => {
         expect(s.quests_().find(q => q.no === 1172)?.tracking?.prep?.ready).toBe(true);
     });
 
-    it('318 補強增設格四情境：一般格足額為 true、涉及增設格或資料缺失為 null、增設確定為空為 false；不影響既有任務', () => {
+    it('318 補強增設格：採計未鎖定增設格戰鬥糧食、鎖定標示 locked、資料缺失為 null；不影響既有任務', () => {
         const def318 = questPrepDef(318)!;
         const ration = { mst: 145, level: 0, alv: 0 };
+        const lockedRation = { mst: 145, level: 0, alv: 0, locked: true };
         // 1. 一般格已有兩件 → true
         expect(checkPrep(def318, facts({ secretarySlots: [ration, ration], secretaryExSlot: null })).ready).toBe(true);
-        // 2. 一般格一件＋增設格一件 → null（待實測確認）
-        expect(checkPrep(def318, facts({ secretarySlots: [ration, null], secretaryExSlot: ration })).ready).toBeNull();
-        // 3. 一般格一件＋增設格確定為空 → false
+        // 2. 一般格一件＋增設格一件（未鎖定）→ true
+        const exOk = checkPrep(def318, facts({ secretarySlots: [ration, null], secretaryExSlot: ration }));
+        expect(exOk.ready).toBe(true);
+        expect(exOk.checks.map(c => c.ok)).toEqual([true, true]);
+        // 3. 一般格一件＋增設格一件（已鎖定）→ false 且標 locked
+        const exLocked = checkPrep(def318, facts({ secretarySlots: [ration, null], secretaryExSlot: lockedRation }));
+        expect(exLocked.ready).toBe(false);
+        expect(exLocked.checks[1]).toMatchObject({ ok: false, locked: 1 });
+        // 4. 一般格一件（已鎖定）＋增設格一件（未鎖定）→ 優先認領未鎖定增設格，剩餘標 locked
+        const normalLockedExOk = checkPrep(def318, facts({ secretarySlots: [lockedRation, null], secretaryExSlot: ration }));
+        expect(normalLockedExOk.ready).toBe(false);
+        expect(normalLockedExOk.checks[0]?.ok).toBe(true);
+        expect(normalLockedExOk.checks[1]).toMatchObject({ ok: false, locked: 1 });
+        // 5. 一般格一件＋增設格確定為空 → false
         expect(checkPrep(def318, facts({ secretarySlots: [ration, null], secretaryExSlot: null })).ready).toBe(false);
-        // 4. 一般格一件＋增設格已佔用但裝備資料缺失 → null
+        // 6. 一般格一件＋增設格已佔用但裝備資料缺失 → null
         expect(checkPrep(def318, facts({ secretarySlots: [ration, null], secretaryExSlot: 'unknown' })).ready).toBeNull();
 
         // 既有裝備準備任務（如 626）不吃增設格

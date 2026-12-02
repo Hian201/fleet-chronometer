@@ -36,7 +36,7 @@ export interface QuestPrepDef {
     code: string;
     fleet?: number | 'any';
     reqs?: PrepReq[];
-    slots?: { slot: number | null; gear: number; star?: number; alv?: boolean; keep?: boolean; allowExUnknown?: boolean }[];
+    slots?: { slot: number | null; gear: number; star?: number; alv?: boolean; keep?: boolean; allowEx?: boolean }[];
     hold?: { gear: number; n: number; star?: number }[];
     res?: [number, number, number, number];
     items?: PrepItem[];
@@ -204,27 +204,43 @@ export function checkPrep(def: QuestPrepDef, facts: PrepFacts): PrepResult {
     }
     const { checks, fleet } = fleetChecks(def.reqs ?? [], facts.fleets, def.fleet ?? 1);
     // 指定格位的條件先各自認領格位；任一格的條件不可重複使用同一件裝備（639 要求兩種魚雷各一）。
-    // 補強增設格另由 secretaryExSlot 帶入，只在 allowExUnknown 且一般格不足時影響結論（保留待確認）。
+    // 補強增設格另由 secretaryExSlot 帶入，只在 allowEx 的未指定格位條件採計；增設格資料缺失時保留待確認。
     const used = new Set<number>();
     let exClaimed = false;
     for (const want of def.slots ?? []) {
-        let index: number;
+        let ok: boolean | null = false;
+        let locked = false;
         if (want.slot !== null) {
-            index = gearOk(facts.secretarySlots[want.slot - 1], want) ? want.slot - 1 : -1;
+            const index = gearOk(facts.secretarySlots[want.slot - 1], want) ? want.slot - 1 : -1;
+            if (index >= 0) {
+                used.add(index);
+                locked = !unlockedOk(facts.secretarySlots[index], want);
+                ok = !locked;
+            }
         } else {
-            // 同條件的裝備有多件時優先認領未鎖定的那件。
+            // 同條件的裝備有多件時優先認領未鎖定的那件（先一般格，allowEx 時再補強增設格）。
             const free = (i: number, gear: PrepGear | null) => !used.has(i) && gearOk(gear, want);
-            index = facts.secretarySlots.findIndex((gear, i) => free(i, gear) && unlockedOk(gear, want));
-            if (index < 0) index = facts.secretarySlots.findIndex((gear, i) => free(i, gear));
-        }
-        if (index >= 0) used.add(index);
-        const locked = index >= 0 && !unlockedOk(facts.secretarySlots[index], want);
-        let ok: boolean | null = index >= 0 && !locked;
-        if (!ok && want.slot === null && want.allowExUnknown && !exClaimed) {
-            const ex = facts.secretaryExSlot;
-            if (ex === 'unknown' || (ex && gearOk(ex, want) && unlockedOk(ex, want))) {
-                ok = null;
+            const ex = want.allowEx && !exClaimed ? facts.secretaryExSlot : undefined;
+            const exGear = ex && ex !== 'unknown' && gearOk(ex, want) ? ex : null;
+            const unlockedNormal = facts.secretarySlots.findIndex((gear, i) => free(i, gear) && unlockedOk(gear, want));
+            if (unlockedNormal >= 0) {
+                used.add(unlockedNormal);
+                ok = true;
+            } else if (exGear && unlockedOk(exGear, want)) {
                 exClaimed = true;
+                ok = true;
+            } else {
+                const lockedNormal = facts.secretarySlots.findIndex((gear, i) => free(i, gear));
+                if (lockedNormal >= 0) {
+                    used.add(lockedNormal);
+                    locked = true;
+                } else if (exGear) {
+                    exClaimed = true;
+                    locked = true;
+                } else if (ex === 'unknown') {
+                    exClaimed = true;
+                    ok = null;
+                }
             }
         }
         checks.push({ kind: 'slot', ok, ids: [want.gear], need: 1, have: ok === true ? 1 : ok === null ? null : 0, slot: want.slot,

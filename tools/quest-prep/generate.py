@@ -180,7 +180,7 @@ def build() -> dict:
         if spec_.get('slots'):
             entry['slots'] = [{'slot': s['slot'], 'gear': gear_id(s['gear']), **({'star': s['star']} if 'star' in s else {}),
                                **({'alv': True} if s.get('alv') else {}), **({'keep': True} if s.get('keep') else {}),
-                               **({'allowExUnknown': True} if s.get('allow_ex_unknown') else {})} for s in spec_['slots']]
+                               **({'allowEx': True} if s.get('allow_ex') else {})} for s in spec_['slots']]
         if spec_.get('hold'):
             entry['hold'] = [{'gear': gear_id(h['gear']), 'n': h['n'], **({'star': h['star']} if 'star' in h else {})} for h in spec_['hold']]
         if spec_.get('res') and any(spec_['res']):
