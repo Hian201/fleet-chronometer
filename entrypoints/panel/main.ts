@@ -44,7 +44,7 @@ import { isDefeatCountTpGauge, isGaugeZeroed } from '@/utils/gauge-clear';
 import { practiceBattleHeadHtml, practiceListHtml, practiceNightHtml, type PracticeRow } from './practice';
 import { sortieDropSlotHtml } from './sortie-drop';
 import { patchSortieInPlace } from './sortie-patch';
-import { sortieFriendlyHoverHtml, sortieLbasHoverHtml, sortieSupportAriaLabel, sortieSupportHoverHtml } from './sortie-tactical-hover';
+import { sortieFriendlyHoverHtml, sortieFriendlyRosterHoverHtml, sortieLbasHoverHtml, sortieSupportAriaLabel, sortieSupportHoverHtml } from './sortie-tactical-hover';
 import { useItemDisplayName } from '@/utils/item-catalog';
 import { bossHpReplaySpecificity, observedBossHp } from '@/utils/boss-hp';
 import { NODE_KIND_KEYS, nodeKindKey } from '@/utils/map-node-kind';
@@ -1151,8 +1151,8 @@ function compactShipRow(s: ShipView, marks?: { cls: string; mark: string }, flee
     // 燃彈沿用單隊檢視的雙色迷你量表，但去掉數字（寬度不夠），實數移到 title。
     const supply =
         `<span class="c-sup" title="${esc(t('mat.fuel.full'))} ${fp}% ／ ${esc(t('mat.ammo.full'))} ${bp}%">` +
-        `<i style="background-image:linear-gradient(to right,#58a55c ${fp}%,transparent ${fp}%)"></i>` +
-        `<i style="background-image:linear-gradient(to left,#a8763e ${bp}%,transparent ${bp}%)"></i></span>`;
+        `<i style="background-image:linear-gradient(to right,var(--mat-fuel) ${fp}%,transparent ${fp}%)"></i>` +
+        `<i style="background-image:linear-gradient(to left,var(--mat-ammo-strong) ${bp}%,transparent ${bp}%)"></i></span>`;
     return `<div class="ship c ${st} ${s.escaped ? 'escaped' : ''} ${s.inDock ? 'in-dock' : ''} ${marks?.cls ?? ''}">
       <div class="c-top">
         <div class="c-name">
@@ -1447,9 +1447,12 @@ function sortieHeaderHtml(sortie: SortieInfoView): string {
         const letter = getEdgeLetter(sortie.mapArea, sortie.mapNo, n.id);
         const isBoss = isBossNode(n);
         const nodeClass = sortieNodeClass(n, index === sortie.nodes.length - 1);
+        // 節點種類不只靠顏色辨識：一般戰鬥只寫字母，其餘附上種類（重用 node.* 文案）。
+        const kindKey = isBoss ? 'node.boss' : nodeKindKey(n.eventId, n.eventKind);
+        const nodeTitle = esc(kindKey ? `${letter}${getLang() === 'en' ? ': ' : '：'}${t(kindKey)}` : String(letter));
         nodeDots += isBoss
-            ? `<div class="${nodeClass} boss">${bossNodeSvg(letter)}</div>`
-            : `<div class="${nodeClass}">${esc(letter)}</div>`;
+            ? `<div class="${nodeClass} boss" title="${nodeTitle}">${bossNodeSvg(letter)}</div>`
+            : `<div class="${nodeClass}" title="${nodeTitle}">${esc(letter)}</div>`;
     }
     let gaugeHtml = '';
     // 量表本體：一顆圓矩 pill，殘量條當背景、**剩餘實數直接寫在條子裡**。
@@ -1632,7 +1635,7 @@ function renderSortie() {
             const r = s.maxHp > 0 ? Math.max(0, s.hp) / s.maxHp : 0;
             const pct = Math.round(r * 100);
             const col = r <= 0 ? 'transparent' : r <= 0.25 ? 'var(--dmg-major)'
-                : r <= 0.5 ? 'var(--dmg-mid)' : r <= 0.75 ? 'var(--dmg-minor)' : '#58a55c';
+                : r <= 0.5 ? 'var(--dmg-mid)' : r <= 0.75 ? 'var(--dmg-minor)' : 'var(--hp-ok)';
             const name = id > 0 ? state.shipName(id) : '?';
             const sunk = s.hp <= 0;
             return `<div class="s-echip ${sunk ? 'sunk' : ''}" title="${esc(enemyTitle(name, s.hp, s.maxHp, detail))}">
@@ -1667,7 +1670,10 @@ function renderSortie() {
         // 艦戰機數合計為 0 就是沒有航空戰，顯示「無」而非猜一個制空狀態。
         const hasAirBattle = p.playerFighter.count + p.enemyFighter.count > 0;
         const seikuStr = hasAirBattle && seikuKeys[info.seiku] ? t(seikuKeys[info.seiku]) : t('sortie.none');
-        const seikuBad = hasAirBattle && (info.seiku === 3 || info.seiku === 4);
+        // 制空與航向共用五階戰況權重色（--tac-*）：基準態（互角／同航戰）用一般字色，
+        // 沒有航空戰或航向不明時用次要灰。索引依 api_disp_seiku 與 api_formation[2]。
+        const seikuTier = hasAirBattle ? (['even', 'best', 'good', 'warn', 'bad'][info.seiku] ?? 'none') : 'none';
+        const engTier = ['none', 'even', 'warn', 'best', 'bad'][info.formation[2]] ?? 'none';
         const formationKeys: Record<number, string> = {
             1: 'form.single', 2: 'form.double', 3: 'form.ring', 4: 'form.ladder', 5: 'form.abreast', 6: 'form.vigilant',
             11: 'form.cruise1', 12: 'form.cruise2', 13: 'form.cruise3', 14: 'form.cruise4',
@@ -1768,30 +1774,24 @@ function renderSortie() {
                         : [],
             )
             : friendlyFleet
-                ? friendlyFleetShipNames.map(name => `<span>${esc(name)}</span>`).join('')
+                ? sortieFriendlyRosterHoverHtml(friendlyFleetShipNames)
                 : '';
-        const friendlyOpen = !!friendly && openTacticalCard === 'friendly';
+        const friendlyOpen = !!friendlyHoverBody && openTacticalCard === 'friendly';
         const friendlyAria = friendlyFleet
             ? t('sortie.friendlyFleetTitle', { ships: friendlyFleetNames })
             : friendly
                 ? t('sortie.friendlyFleetUnknownRosterTitle', { damage: friendly.damage })
                 : t('sortie.friendlyFleetNone');
-        const friendlyFleetHover = friendlyHoverBody
-            ? (friendly
-                ? `<div id="s-tac-card-friendly" class="s-friendly-hover s-tac-card" role="region" aria-label="${esc(t('sortie.tacHeadFriendly'))}">${friendlyHoverBody}</div>`
-                : `<span class="s-friendly-hover" aria-hidden="true">${friendlyHoverBody}</span>`)
-            : '';
-        const friendlyFleetHtml = friendly
+        // 觀測到友軍（不論只有名單或已有戰果）一律走戰術卡；未出現時只留原生 title。
+        const friendlyFleetHtml = friendlyHoverBody
             ? `<span class="s-friendly-fleet on${friendlyOpen ? ' tac-open' : ''}">
                 <button type="button" class="s-tac-btn" data-tac-toggle="friendly" aria-expanded="${friendlyOpen}" aria-controls="s-tac-card-friendly" aria-label="${esc(friendlyAria)}">
                   <img src="${tacticalIcon('friendly-anchor.png')}" alt="" aria-hidden="true" />
                 </button>
-                ${friendlyFleetHover}
+                <div id="s-tac-card-friendly" class="s-friendly-hover s-tac-card" role="region" aria-label="${esc(t('sortie.tacHeadFriendly'))}">${friendlyHoverBody}</div>
               </span>`
-            : `<span class="s-friendly-fleet${friendlyFleet ? ' on' : ' off'}" tabindex="0"
-                role="img" aria-label="${esc(friendlyAria)}" title="${esc(friendlyAria)}">
+            : `<span class="s-friendly-fleet off" role="img" aria-label="${esc(friendlyAria)}" title="${esc(friendlyAria)}">
                 <img src="${tacticalIcon('friendly-anchor.png')}" alt="" aria-hidden="true" />
-                ${friendlyFleetHover}
               </span>`;
         const nightHtml = `<div class="s-night-effects" aria-label="${esc(t('sortie.nightEffectsAria'))}">
             <div class="s-night-equipment-list">
@@ -1836,7 +1836,7 @@ function renderSortie() {
         // 目前沒有對應資料時清掉展開狀態，避免切場後殘留舊的 openTacticalCard。
         if ((openTacticalCard === 'support' && !support)
             || (openTacticalCard === 'lbas' && !lbas)
-            || (openTacticalCard === 'friendly' && !friendly)) {
+            || (openTacticalCard === 'friendly' && !friendly && !friendlyFleet)) {
             openTacticalCard = null;
         }
         const contactFriendMst = info.touchPlane[0] > 0 ? info.touchPlane[0] : 0;
@@ -1848,16 +1848,16 @@ function renderSortie() {
         const hasEnemyContact = info.touchPlane[1] > 0;
         const contactState = hasFriendlyContact || hasEnemyContact ? 'on' : 'off';
         const contactGlyph = hasFriendlyContact && hasEnemyContact
-            ? `<span class="s-system-glyph contact-both" role="group" aria-label="${esc(t('sortie.contactBothAria'))}"><span class="contact-sub friendly" title="${esc(contactFriendHover)}">${contactFriendIcon}</span><span class="contact-sub enemy" title="${esc(contactEnemyHover)}"><img class="deepsea-aircraft-raster" src="${tacticalIcon('deepsea-carrier-aircraft.png')}" alt="${esc(t('sortie.deepseaAircraftAlt'))}" /></span><span class="s-contact-hover both"><span>${esc(contactFriendHover)}</span><span>${esc(contactEnemyHover)}</span></span></span>`
+            ? `<span class="s-system-glyph contact-both" role="group" tabindex="0" aria-label="${esc(t('sortie.contactBothAria'))}"><span class="contact-sub friendly">${contactFriendIcon}</span><span class="contact-sub enemy"><img class="deepsea-aircraft-raster" src="${tacticalIcon('deepsea-carrier-aircraft.png')}" alt="${esc(t('sortie.deepseaAircraftAlt'))}" /></span><span class="s-contact-hover both"><span>${esc(contactFriendHover)}</span><span>${esc(contactEnemyHover)}</span></span></span>`
             : hasFriendlyContact
-                ? `<span class="s-system-glyph contact-single friendly" role="img" aria-label="${esc(contactFriendHover)}" title="${esc(contactFriendHover)}">${contactFriendIcon}<span class="s-contact-hover">${esc(contactFriendHover)}</span></span>`
+                ? `<span class="s-system-glyph contact-single friendly" role="img" tabindex="0" aria-label="${esc(contactFriendHover)}">${contactFriendIcon}<span class="s-contact-hover">${esc(contactFriendHover)}</span></span>`
                 : hasEnemyContact
-                    ? `<span class="s-system-glyph contact-single enemy" role="img" aria-label="${esc(contactEnemyHover)}" title="${esc(contactEnemyHover)}"><img class="deepsea-aircraft-raster" src="${tacticalIcon('deepsea-carrier-aircraft.png')}" alt="${esc(t('sortie.deepseaAircraftAlt'))}" /><span class="s-contact-hover">${esc(contactEnemyHover)}</span></span>`
+                    ? `<span class="s-system-glyph contact-single enemy" role="img" tabindex="0" aria-label="${esc(contactEnemyHover)}"><img class="deepsea-aircraft-raster" src="${tacticalIcon('deepsea-carrier-aircraft.png')}" alt="${esc(t('sortie.deepseaAircraftAlt'))}" /><span class="s-contact-hover">${esc(contactEnemyHover)}</span></span>`
                     : '<span class="s-system-glyph contact-none" aria-hidden="true">—</span>';
         const systemSignal = (kind: string, glyph: string, label: string, value: string, stateName: 'on' | 'off' | 'warn', title: string, hover = '', ariaLabel = '', tacKind?: 'support' | 'lbas') => {
-            // AACI 明細只保留自訂白色 tooltip；外層原生 title 會再開一個黑色提示，
-            // 內容重複且長裝備名會被瀏覽器重新排成單行。
-            const titleAttr = kind === 'aaci' || !title ? '' : ` title="${esc(title)}"`;
+            // 有主題浮層時不掛原生 title，否則兩個提示同時出現、內容重複；浮層由鍵盤焦點也能打開。
+            const titleAttr = hover || !title ? '' : ` title="${esc(title)}"`;
+            const focusAttr = hover ? ` tabindex="0" role="group" aria-label="${esc(ariaLabel || title)}"` : '';
             const copyHtml = kind === 'contact' ? '' : `<span class="s-system-copy"><span class="s-system-label">${esc(label)}</span>${value ? `<b class="s-system-val">${esc(value)}</b>` : ''}</span>`;
             if (tacKind && hover) {
                 const isOpen = openTacticalCard === tacKind;
@@ -1867,7 +1867,7 @@ function renderSortie() {
                     <div id="s-tac-card-${tacKind}" class="s-system-hover s-tac-card" role="region" aria-label="${esc(cardLabel)}">${hover}</div>
                   </div>`;
             }
-            return `<div class="s-system-signal ${kind} ${stateName}"${titleAttr}>${glyph}${copyHtml}${hover ? `<span class="s-system-hover">${hover}</span>` : ''}</div>`;
+            return `<div class="s-system-signal ${kind} ${stateName}"${titleAttr}${focusAttr}>${glyph}${copyHtml}${hover ? `<span class="s-system-hover">${hover}</span>` : ''}</div>`;
         };
         const searchState = info.search === 'success' ? 'on' : info.search === 'failed' ? 'warn' : 'off';
         const searchValue = info.search === 'success' ? t('sortie.searchSuccess')
@@ -1910,18 +1910,18 @@ function renderSortie() {
                     `${t('sortie.aaciEquipment')}${aaciGearLabel(detail)}`,
                 ]),
             ].join('\n')
-            : t('sortie.none');
+            : `${t('sortie.aaciTitlePrefix')}: ${t('sortie.none')}`;
         const systemRailHtml = `<div class="s-system-rail" aria-label="${esc(t('sortie.systemRailAria'))}">
             ${systemSignal('support', supportAircraftHtml(supportKind), supportRailLabel, '', support ? 'on' : 'off', support ? '' : supportTitle, supportHover, support ? supportTitle : '', support ? 'support' : undefined)}
             ${systemSignal('lbas', lbasAircraftHtml(), lbas ? t('sortie.lbasArrived') : t('sortie.lbas'), '', lbas ? 'on' : 'off', lbas ? '' : lbasTitle, lbasHover, lbas ? lbasTitle : '', lbas ? 'lbas' : undefined)}
             ${systemSignal('search', searchRadarHtml(), '', searchValue, searchState, searchTitle)}
-            ${systemSignal('contact', contactGlyph, t('sortie.contact'), '', contactState, hasFriendlyContact && hasEnemyContact ? t('sortie.contactBothAria') : hasFriendlyContact ? contactFriendHover : hasEnemyContact ? contactEnemyHover : t('sortie.contactNone'))}
+            ${systemSignal('contact', contactGlyph, t('sortie.contact'), '', contactState, contactState === 'on' ? '' : t('sortie.contactNone'))}
             ${systemSignal('aaci', aaciGunHtml(), info.aaci > 0 ? '' : t('sortie.aaciRail'), aaciValue, info.aaci > 0 ? 'on' : 'off', aaciHoverTitle, aaciHoverHtml)}
           </div>`;
         html += `
                 <div class="s-priority-row">
-                    <div class="s-priority-item ${seikuBad ? 'bad' : 'good'}"><span>${t('sortie.airBattle')}</span><b>${esc(seikuStr)}</b></div>
-                    <div class="s-priority-item ${info.formation[2] === 4 ? 'bad' : 'warn'}"><span>${t('sortie.heading')}</span><b>${esc(eng)}</b></div>
+                    <div class="s-priority-item t-${seikuTier}"><span>${t('sortie.airBattle')}</span><b>${esc(seikuStr)}</b></div>
+                    <div class="s-priority-item t-${engTier}"><span>${t('sortie.heading')}</span><b>${esc(eng)}</b></div>
                 </div>
                 <div class="s-rank-row">${rankHtml}${formationHtml}</div>
                 <div class="s-air-wrap${taihaHtml && !taihaDetailsHidden ? ' covered' : ''}">

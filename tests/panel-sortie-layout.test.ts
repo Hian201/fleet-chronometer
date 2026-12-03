@@ -48,7 +48,8 @@ describe('出擊面板的固定資訊密度', () => {
 
     it('敵我飛機戰損在結算後仍保留紅色減少數字', () => {
         expect(panelMain).toContain('const planeCell = (v: { count: number; lost: number }) => `<b>${v.count}</b>${planeLost(v.lost)}`;');
-        expect(panelHtml).toMatch(/\.s-air-loss-cell i\s*\{[^}]*color:\s*var\(--dmg-major\)/);
+        // 飛機折損是負面戰況，用 --tac-bad；--dmg-major 只留給大破與低血條。
+        expect(panelHtml).toMatch(/\.s-air-loss-cell i\s*\{[^}]*color:\s*var\(--tac-bad\)/);
     });
 
     it('陸航抵達使用不裁字的專用標籤規則，並與支援／友軍共用戰術詳細 hover', () => {
@@ -99,7 +100,6 @@ describe('出擊面板的固定資訊密度', () => {
         expect(preview).toContain('const aaciHoverHtml = aaciDetails.map');
         expect(preview).toContain('const aaciGearHoverHtml =');
         expect(preview).toContain('class="s-aaci-gear"');
-        expect(preview).toContain('max-width: calc(100vw - 16px);');
         expect(preview).toContain('flex-direction: column;');
         expect(preview).not.toContain("aaci: 'Type 2'");
     });
@@ -123,7 +123,8 @@ describe('出擊面板的固定資訊密度', () => {
         expect(panelMain).toContain("name && name !== '?' ? name : (fallbackId > 0 ? `#${fallbackId}` : '?')");
         expect(panelMain).toContain('friendlyFleetShipNames.join(\'\\n\')');
         expect(panelMain).toContain('class="s-friendly-hover s-tac-card" role="region"');
-        expect(panelMain).toContain('friendlyFleetShipNames.map(name => `<span>${esc(name)}</span>`).join(\'\')');
+        // 只有名單的友軍也走同一張戰術卡，不再有白底清單提示。
+        expect(panelMain).toContain('sortieFriendlyRosterHoverHtml(friendlyFleetShipNames)');
         expect(panelMain).toContain('data-tac-toggle="friendly"');
         expect(panelMain).toContain("e.key !== 'Escape'");
         expect(panelMain).toContain('dismissHoveredTacticalHosts(');
@@ -134,26 +135,38 @@ describe('出擊面板的固定資訊密度', () => {
         expect(panelMain).toContain("setAttribute('tabindex', isOpen ? '0' : '-1')");
         const tacHoverSrc = readFileSync(new URL('../entrypoints/panel/sortie-tactical-hover.ts', import.meta.url), 'utf8');
         expect(tacHoverSrc).toContain('tabindex="-1"');
+        expect(tacHoverSrc).toContain('export function sortieFriendlyRosterHoverHtml(');
         expect(tacHoverSrc).not.toMatch(/class="s-tac-body[^"]*"\s+tabindex="0"/);
         expect(panelMain).toContain('sortieSupportAriaLabel(');
         expect(panelHtml).toContain('pointer-events: auto');
         expect(panelHtml).toContain('.s-tac-card::after');
         expect(panelHtml).toContain('.tac-open .s-tac-name,');
-        expect(panelHtml).toContain('.s-lbas-wave .air.sk-2 { color: #82ccdd;');
-        expect(panelHtml).toMatch(/\.s-lbas-wave \.air\.sk-3,\s*\.s-lbas-wave \.air\.sk-4 \{ color: var\(--dmg-major\)/);
+        expect(panelHtml).toContain('.s-lbas-wave .air.sk-1 { color: var(--tac-best);');
+        expect(panelHtml).toContain('.s-lbas-wave .air.sk-2 { color: var(--tac-good);');
+        expect(panelHtml).toContain('.s-lbas-wave .air.sk-0 { color: var(--tac-even); }');
+        expect(panelHtml).toContain('.s-lbas-wave .air.sk-3 { color: var(--tac-warn);');
+        expect(panelHtml).toContain('.s-lbas-wave .air.sk-4 { color: var(--tac-bad);');
         expect(panelHtml).toContain('.s-system-signal.lbas.tac-dismissed .s-system-hover');
         expect(panelHtml).toContain('.sortie-container:has(.tac-open) .s-system-signal.lbas:not(.tac-open) .s-system-hover');
-        expect(panelHtml).toContain('.s-friendly-hover > span { display: block; }');
+        expect(panelHtml).not.toContain('.s-friendly-hover > span');
         expect(preview).toContain('friendlyShips: string[] = [],');
-        expect(preview).toContain('class="s-friendly-hover"');
-        expect(preview).toContain('friendlyShips.map(ship => `<span>${esc(ship)}</span>`).join(\'\')');
+        expect(preview).toContain('class="s-friendly-hover s-tac-card"');
+        expect(preview).toContain('sortieFriendlyRosterHoverHtml(ships)');
         expect(preview).toContain("friendlyShips.join('\\n')");
     });
 
-    it('對空 CI 只保留白色自訂 tooltip，不再輸出黑色原生 title', () => {
-        expect(panelMain).toContain('const titleAttr = kind === \'aaci\' || !title ? \'\' :');
+    it('有主題浮層的系統訊號不掛原生 title，對空 CI 與觸接可由鍵盤聚焦', () => {
+        expect(panelMain).toContain('const titleAttr = hover || !title ? \'\' :');
+        expect(panelMain).toContain('const focusAttr = hover ? ` tabindex="0" role="group"');
+        expect(panelMain).toContain('<span class="s-system-glyph contact-both" role="group" tabindex="0"');
+        expect(panelMain).toContain('<span class="s-system-glyph contact-single friendly" role="img" tabindex="0"');
+        expect(panelMain).not.toContain('contact-sub friendly" title=');
+        expect(panelMain).toContain("contactState === 'on' ? '' : t('sortie.contactNone')");
+        // 浮層一律走主題變數，不再寫死白底黑字。
+        for (const hex of ['#f4f4f4', '#171717', '#9b9b9b']) expect(panelHtml).not.toContain(hex);
+        expect(panelHtml).toMatch(/\.s-system-hover,\s*\.s-contact-hover\s*\{[^}]*left:\s*0;[^}]*right:\s*0;[^}]*background:\s*var\(--menu\)/);
         expect(panelMain).toContain('const aaciGunHtml = () => `<span class="s-system-glyph aaci">');
-        expect(preview).toContain("const signalTitle = kind === 'contact' || kind === 'aaci' ? '' : title;");
+        expect(preview).toContain("const titleAttr = hoverHtml || !title ? '' :");
         expect(preview).toContain('const aaciGunIconHtml = () =>\n    `<span class="s-system-glyph aaci">');
     });
 
@@ -262,6 +275,33 @@ describe('出擊面板的固定資訊密度', () => {
         expect(preview).toMatch(/\.pv-prop \.s-rank-name\s*\{[\s\S]*?-webkit-line-clamp:\s*2/);
         expect(panelHtml).toMatch(/\.s-formation-compact\s*\{[\s\S]*?width:\s*max-content/);
         expect(preview).toMatch(/\.pv-prop \.s-formation-compact\s*\{[\s\S]*?width:\s*max-content/);
+    });
+
+    it('制空與航向依戰況權重分五階色，面板陸航表與情報總括共用同一組變數', () => {
+        // api_disp_seiku：0 互角／1 確保／2 優勢／3 劣勢／4 喪失；api_formation[2]：1 同航／2 反航／3 T有利／4 T不利。
+        expect(panelMain).toContain("hasAirBattle ? (['even', 'best', 'good', 'warn', 'bad'][info.seiku] ?? 'none') : 'none'");
+        expect(panelMain).toContain("['none', 'even', 'warn', 'best', 'bad'][info.formation[2]] ?? 'none'");
+        for (const tier of ['best', 'good', 'even', 'warn', 'bad']) {
+            expect(panelHtml).toContain(`.s-priority-item.t-${tier} b { color: var(--tac-${tier}); }`);
+        }
+        expect(panelHtml).toContain('.s-priority-item.t-none b { color: var(--dim);');
+        const overviewHtml = readFileSync(new URL('../entrypoints/overview/index.html', import.meta.url), 'utf8');
+        expect(overviewHtml).toContain('.sl-seiku.sk-1 { color: var(--tac-best); }');
+        expect(overviewHtml).toContain('.sl-seiku.sk-4 { color: var(--tac-bad); }');
+        for (const html of [panelHtml, overviewHtml]) {
+            expect(html).toContain('--tac-bad: #ff7a8a;');
+            expect(html).toContain('--tac-bad: #a8182e;');
+        }
+        // 「戰／爆」維持裝備圖示記憶色，與五階色分開。
+        expect(panelHtml).toContain('.s-air-kind.fighter { color: var(--air-fighter); }');
+        expect(panelHtml).toContain('.s-air-kind.bomber { color: var(--air-bomber); }');
+    });
+
+    it('索敵失敗與未歸因扣血框有實際樣式，節點附原生 title', () => {
+        expect(panelHtml).toContain('.s-system-signal.warn { color: var(--tac-bad); }');
+        expect(panelHtml).not.toContain('var(--warn)');
+        expect(panelMain).toContain('title="${nodeTitle}"');
+        expect(panelHtml).toMatch(/:root\[data-theme="light"\] \.sortie-container \.s-node:not\(\.boss\)\.branch::before\s*\{\s*border-color:\s*#7b8698;/);
     });
 
     it('英文制空／航向用社群短稱，且兩欄不得互相覆蓋', () => {

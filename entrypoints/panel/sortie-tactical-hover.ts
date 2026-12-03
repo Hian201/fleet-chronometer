@@ -36,15 +36,18 @@ const SUPPORT_KIND_KEYS: Record<BattleSupportView['kind'], string> = {
     shelling: 'sortie.supportKindShelling',
 };
 
+// damage 為 null 時（友軍只觀測到名單、尚無戰鬥明細）卡頭不列總傷，避免把「未知」寫成 0。
 function cardHeaderHtml(
     title: string,
-    damage: number,
+    damage: number | null,
     opts: { badge?: string; badgeAccent?: boolean; lost?: number } = {},
 ): string {
     const badgeHtml = opts.badge
         ? `<span class="s-tac-pill${opts.badgeAccent ? ' accent' : ''}">${esc(opts.badge)}</span>`
         : '';
-    const dmgCls = damage > 0 ? 'dmg' : 'zero';
+    const damageHtml = damage === null
+        ? ''
+        : `<span class="s-tac-kpi"><span class="s-tac-kpi-l">${esc(t('sortie.tacTotalDamage'))}</span><b class="${damage > 0 ? 'dmg' : 'zero'}">${damage}</b></span>`;
     const lostHtml = opts.lost && opts.lost > 0
         ? `<span class="s-tac-kpi"><span class="s-tac-kpi-l">${esc(t('sortie.tacPlanesLost'))}</span><i class="loss">−${opts.lost}</i></span>`
         : '';
@@ -52,7 +55,7 @@ function cardHeaderHtml(
     return `<div class="s-tac-head">
         <span class="s-tac-head-l"><span class="s-tac-title">${esc(title)}</span>${badgeHtml}</span>
         <span class="s-tac-kpis">
-          <span class="s-tac-kpi"><span class="s-tac-kpi-l">${esc(t('sortie.tacTotalDamage'))}</span><b class="${dmgCls}">${damage}</b></span>
+          ${damageHtml}
           ${lostHtml}
           <button type="button" class="s-tac-close" data-tac-close aria-label="${closeLabel}" title="${closeLabel}">×</button>
         </span>
@@ -258,4 +261,17 @@ export function sortieFriendlyHoverHtml(
     const enemyLabel = t(friendly.targetFleet === 'escort' ? 'sortie.tacFriendlyEnemyEscort' : 'sortie.tacFriendlyEnemyMain');
     const enemyCol = enemyColumnHtml(engagedEnemies, enemyLabel);
     return `${head}<div class="s-tac-body" tabindex="-1"><div class="s-tac-grid two-col friendly">${shipCol}${enemyCol}</div></div>`;
+}
+
+// 只有 api_friendly_info 名單、尚無 api_friendly_battle 時的友軍卡：與完整戰果卡同一元件，
+// 只列名單，卡頭不列傷害。
+export function sortieFriendlyRosterHoverHtml(shipNames: readonly string[]): string {
+    const rows = shipNames.map((name, idx) => `<span class="s-tac-row">
+            <span class="s-tac-pos">${idx + 1}</span>
+            <span class="s-tac-name" title="${esc(name)}">${esc(name)}</span>
+          </span>`).join('');
+    return `${cardHeaderHtml(t('sortie.tacHeadFriendly'), null)}<div class="s-tac-body" tabindex="-1"><div class="s-tac-grid one-col"><span class="s-tac-col">
+        <span class="s-tac-col-h">${esc(t('sortie.tacFriendlyRoster'))}</span>
+        ${rows}
+      </span></div></div>`;
 }

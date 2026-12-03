@@ -22,6 +22,13 @@
             --battle-player: #2aa198;
             --battle-player-strong: #67cfc4;
             --battle-enemy: #f26b3a;
+            /* 戰況權重五階色（值與面板相同，說明見面板 index.html）：制空確保 best、優勢 good、
+               互角 even（一般字色）、劣勢 warn、喪失 bad。只用於戰況，不挪作其他語意。 */
+            --tac-best: #5ee085;
+            --tac-good: #58b2dc;
+            --tac-even: var(--text);
+            --tac-warn: #d69045;
+            --tac-bad: #ff7a8a;
 
             /* 出擊標籤狀態（語意色，不隨主題變化；見 design-guidelines §1.2）。
                刻意與 --dmg-* 取不同色值：標籤狀態講的是「這隊能不能走這條路線」，
@@ -110,6 +117,10 @@
         /* 亮色主題：圖示帶深墨描邊，確保亮底上的辨識度。 */
         :root[data-theme="light"] {
             --bg: #f2f0ea;
+            --tac-best: #11692f;
+            --tac-good: #1f6d8c;
+            --tac-warn: #a3540a;
+            --tac-bad: #a8182e;
             --mat-fuel: #1f8040;
             --mat-ammo: #b58b0c;
             --mat-ammo-strong: #937000;
@@ -3666,22 +3677,11 @@
             font-size: 10px;
         }
 
-        .sl-seiku.sk-1 {
-            color: #58a55c;
-        }
-
-        .sl-seiku.sk-2 {
-            color: #82ccdd;
-        }
-
-        .sl-seiku.sk-0 {
-            color: var(--dim);
-        }
-
-        .sl-seiku.sk-3,
-        .sl-seiku.sk-4 {
-            color: var(--dmg-major);
-        }
+        .sl-seiku.sk-1 { color: var(--tac-best); }
+        .sl-seiku.sk-2 { color: var(--tac-good); }
+        .sl-seiku.sk-0 { color: var(--tac-even); }
+        .sl-seiku.sk-3 { color: var(--tac-warn); }
+        .sl-seiku.sk-4 { color: var(--tac-bad); }
 
         .sl-stats {
             display: flex;
@@ -9340,11 +9340,19 @@
             :root {
                 --line: #6b7a95;
                 --dim: #a9b4c6;
+                --tac-best: #7ef09e;
+                --tac-good: #7cc9eb;
+                --tac-warn: #ebb067;
+                --tac-bad: #ff94a1;
             }
 
             :root[data-theme="light"] {
                 --line: #8a8375;
                 --dim: #4a5160;
+                --tac-best: #0d5424;
+                --tac-good: #14536e;
+                --tac-warn: #874305;
+                --tac-bad: #8a0f22;
             }
 
             #nav a.active {

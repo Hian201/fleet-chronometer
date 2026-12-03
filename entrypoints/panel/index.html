@@ -31,6 +31,20 @@
             --mat-ammo-strong: #b08a2a;
             /* 血條刻度要壓在填色與空軌上。暗底用深線，亮底改淺線。 */
             --hp-tick: rgba(16, 21, 29, .92);
+            /* 血條滿血段（我方 .hpbar 與敵艦晶片共用，不隨主題變）。只給 HP 用，燃料條等同色值是別的語意。 */
+            --hp-ok: #58a55c;
+            /* 戰況權重五階色：制空（api_disp_seiku）與航向（api_formation[2]）共用，
+               確保／T有利 → best、優勢 → good、互角／同航 → even（一般字色）、劣勢／反航 → warn、
+               喪失／T不利 → bad。飛機折損與索敵失敗也用 --tac-bad。只限戰況與機數折損，
+               不挪用到艦種、邊框或裝飾；--tac-bad 不與 --dmg-major（大破）或 --hp-delta（扣血）共用。 */
+            --tac-best: #5ee085;
+            --tac-good: #58b2dc;
+            --tac-even: var(--text);
+            --tac-warn: #d69045;
+            --tac-bad: #ff7a8a;
+            /* 航空戰「戰／爆」標籤沿用艦戰綠／艦爆紅的裝備圖示記憶色，不隨主題變。 */
+            --air-fighter: #58a55c;
+            --air-bomber: #e05555;
             /* 戰鬥扣血（第七組獨立語意色，依主題分值，見 design-guidelines §1.2／§7.4.1）。 */
             --hp-delta: #ff6b6b;
             --hp-loss: #8d98ab;
@@ -92,6 +106,10 @@
             --stub: #aab3c2;
             --hp-tick: rgba(255, 255, 255, .92);
             --hp-delta: #b42323;
+            --tac-best: #11692f;
+            --tac-good: #1f6d8c;
+            --tac-warn: #a3540a;
+            --tac-bad: #a8182e;
             --hp-loss: #828d9f;
             --sparkle: #8a6d1a;
             --cond-heavy: #c43c3c;
@@ -1654,7 +1672,7 @@
             inset: 0;
             right: auto;
             z-index: 1;
-            background: #58a55c;
+            background: var(--hp-ok);
         }
 
         /* 小破／中破／大破門檻。條寬已正規化，刻度固定在 75%／50%／25%，單艦隊與連合共用。 */
@@ -3805,7 +3823,7 @@
         /* 旗艦艦種：與編成艦種徽章同一套黃銅線框（類別層，§7.3）。兩字艦種維持 28px 對齊；
            「裝甲空母」「潛水母艦」等三、四字艦種靠 min-width 撐寬，不得溢出蓋到旗艦名。 */
         .pr-stype {
-            flex: none; display: inline-block; min-width: 28px; box-sizing: border-box; padding: 0 3px; text-align: center;
+            flex: none; display: inline-block; min-width: 28px; box-sizing: border-box; padding: 0 calc(3px - var(--track-tag)) 0 3px; text-align: center;
             font-size: 9px; font-weight: 700; line-height: 13px; letter-spacing: var(--track-tag);
             color: var(--brass);
             background: color-mix(in srgb, var(--brass) 14%, transparent);
@@ -4587,6 +4605,11 @@
             box-shadow: 0 0 4px rgba(235, 239, 232, .34);
         }
 
+        /* 淺底下白色分歧點需要可見邊界。 */
+        :root[data-theme="light"] .sortie-container .s-node:not(.boss).branch::before {
+            border-color: #7b8698;
+        }
+
         .sortie-container .s-node:not(.boss).current::before {
             box-shadow:
                 0 0 0 1px rgba(102, 218, 201, .84),
@@ -4747,9 +4770,12 @@
             text-overflow: ellipsis;
         }
 
-        .s-priority-item.good b { color: #58a55c; }
-        .s-priority-item.warn b { color: var(--dmg-mid); }
-        .s-priority-item.bad b { color: var(--dmg-major); }
+        .s-priority-item.t-best b { color: var(--tac-best); }
+        .s-priority-item.t-good b { color: var(--tac-good); }
+        .s-priority-item.t-even b { color: var(--tac-even); }
+        .s-priority-item.t-warn b { color: var(--tac-warn); }
+        .s-priority-item.t-bad b { color: var(--tac-bad); }
+        .s-priority-item.t-none b { color: var(--dim); font-weight: 500; }
 
         .s-rank-row {
             display: grid;
@@ -4910,7 +4936,7 @@
         }
 
         .s-air-loss-head {
-            color: #dfb95f;
+            color: var(--brass);
             font-size: 8.5px;
             line-height: 1;
             text-align: center;
@@ -4926,8 +4952,8 @@
             line-height: 1;
         }
 
-        .s-air-kind.fighter { color: #58a55c; }
-        .s-air-kind.bomber { color: var(--dmg-major); }
+        .s-air-kind.fighter { color: var(--air-fighter); }
+        .s-air-kind.bomber { color: var(--air-bomber); }
 
         .s-air-loss-cell {
             display: flex;
@@ -4941,7 +4967,7 @@
         }
 
         .s-air-loss-cell b { color: var(--text); font-weight: 700; font-size: 10px; }
-        .s-air-loss-cell i { color: var(--dmg-major); font-size: 8px; font-style: normal; font-weight: 700; }
+        .s-air-loss-cell i { color: var(--tac-bad); font-size: 8px; font-style: normal; font-weight: 700; }
 
         .s-air-loss-cell.friendly b { color: var(--text); }
         .s-air-loss-cell.enemy b { color: var(--text); }
@@ -5008,7 +5034,7 @@
             margin-left: 2px;
             color: var(--dim);
             flex: 0 0 19px;
-            cursor: help;
+            cursor: default;
             outline: none;
         }
         /* 有完整戰果卡時錨定 .s-battle-row 全寬（342px），避免窄列裁切。 */
@@ -5027,35 +5053,11 @@
         .s-friendly-fleet.off img { opacity: .32; filter: grayscale(100%); }
         .s-friendly-fleet.on img { filter: drop-shadow(0 0 3px color-mix(in srgb, var(--sparkle) 65%, transparent)); }
 
-        /* 友軍提示沿用系統 tooltip，但把艦名拆成清單；每艘船各佔一行，避免
-           以斜線串接時被固定寬度裁切。title 仍保留作為原生提示的後備。 */
+        /* 友軍浮層只有戰術卡一種（僅名單或有戰果），外觀見 .s-tac-card。 */
         .s-friendly-hover {
             position: absolute;
-            left: 50%;
-            bottom: calc(100% + 4px);
-            z-index: 6;
             display: none;
-            min-width: max-content;
-            max-width: calc(100vw - 16px);
-            padding: 3px 6px;
-            transform: translateX(-50%);
-            border: 1px solid #9b9b9b;
-            border-radius: 3px;
-            background: #f4f4f4;
-            color: #171717;
-            box-shadow: 0 2px 6px rgba(0, 0, 0, .28);
-            font-size: 9px;
-            font-weight: 500;
-            line-height: 1.25;
-            white-space: normal;
-            overflow-wrap: anywhere;
-            pointer-events: none;
         }
-
-        .s-friendly-hover > span { display: block; }
-        .s-friendly-fleet:hover .s-friendly-hover,
-        .s-friendly-fleet:focus-visible .s-friendly-hover { display: block; }
-        .s-friendly-fleet:focus-visible { outline: 1px solid var(--sparkle); outline-offset: 1px; }
 
         .s-night-entry-group {
             display: inline-flex;
@@ -5247,51 +5249,63 @@
         .s-system-signal.aaci .s-system-val {
             overflow: visible;
             text-overflow: clip;
-            letter-spacing: -.06em;
-            font-size: 7.5px;
+            letter-spacing: -.02em;
+            font-size: 8px;
         }
+        /* 索敵失敗：雷達與「失敗」吃負面戰況色。 */
+        .s-system-signal.warn { color: var(--tac-bad); }
+        .s-system-signal.warn .s-system-val { color: var(--tac-bad); font-weight: 600; }
         .s-system-signal.off .s-system-glyph { opacity: .38; filter: grayscale(100%); }
         .s-system-signal.off .s-system-copy { color: var(--dim); }
         .s-system-signal:hover { z-index: 5; }
 
-        .s-system-hover {
+        /* 系統列的輕量浮層（對空 CI、觸接）與戰術卡同一套主題外觀，錨定整條系統列
+           （.s-action-rail，340px），不貼齊個別圖示，三語長裝備名在面板寬度內折行、不溢出右緣。
+           所在格與觸接圖示改為 static，讓 absolute 定位以系統列為準。 */
+        .s-system-signal.aaci,
+        .s-system-signal.contact { position: static; }
+        .s-system-hover,
+        .s-contact-hover {
             position: absolute;
-            left: 50%;
-            bottom: calc(100% + 4px);
+            left: 0;
+            right: 0;
+            bottom: calc(100% + 3px);
+            z-index: 20;
             display: none;
             flex-direction: column;
             align-items: flex-start;
             gap: 2px;
-            min-width: max-content;
-            padding: 3px 6px;
-            transform: translateX(-50%);
-            border: 1px solid #9b9b9b;
-            border-radius: 3px;
-            background: #f4f4f4;
-            color: #171717;
-            box-shadow: 0 2px 6px rgba(0, 0, 0, .28);
-            font-size: 9px;
-            line-height: 1.2;
-            white-space: nowrap;
-            pointer-events: none;
-        }
-
-        .s-system-hover b { color: #171717; font-weight: 700; }
-        .s-system-hover i { color: var(--dmg-major); font-style: normal; font-weight: 700; }
-        .s-system-signal:hover .s-system-hover,
-        .s-system-signal:focus-within .s-system-hover { display: flex; }
-
-        /* AACI 裝備逐項換行；長裝備名在面板寬度內折行，不讓整串內容被右緣裁掉。 */
-        .s-system-signal.aaci .s-system-hover {
-            min-width: 0;
-            width: max-content;
-            max-width: calc(100vw - 16px);
+            padding: 5px 8px;
+            border: 1px solid color-mix(in srgb, var(--brass) 58%, var(--line));
+            border-radius: 4px;
+            background: var(--menu);
+            color: var(--text);
+            box-shadow: 0 8px 22px rgba(0, 0, 0, .55);
+            font-size: 10px;
+            font-weight: 400;
+            line-height: 1.3;
             white-space: normal;
             overflow-wrap: anywhere;
-            line-height: 1.25;
+            pointer-events: none;
+        }
+        :root[data-theme="light"] .s-system-hover,
+        :root[data-theme="light"] .s-contact-hover {
+            border-color: color-mix(in srgb, var(--brass) 45%, var(--line));
+            box-shadow: 0 6px 18px rgba(16, 21, 29, .16);
         }
 
+        .s-system-hover b { color: var(--text); font-weight: 600; }
+        .s-system-signal:hover .s-system-hover,
+        .s-system-signal:focus-within .s-system-hover { display: flex; }
+        .s-system-signal[tabindex]:focus-visible {
+            outline: 1px solid var(--sparkle);
+            outline-offset: 1px;
+            border-radius: 3px;
+        }
+
+        /* AACI 裝備逐項換行。 */
         .s-system-signal.aaci .s-system-hover > span { display: block; }
+        .s-system-signal.aaci .s-aaci-equipment-label { color: var(--dim); font-size: 9px; }
         .s-system-signal.aaci .s-aaci-gear { padding-left: 4px; }
 
         /* ── 出擊戰術詳細浮層（陸航／支援／友軍共用）───────────────────────
@@ -5335,13 +5349,13 @@
             align-items: stretch;
             border: 1px solid color-mix(in srgb, var(--brass) 58%, var(--line));
             border-radius: 6px;
-            background: var(--panel);
+            background: var(--menu);
             color: var(--text);
             box-shadow: 0 8px 22px rgba(0, 0, 0, .55), inset 0 1px 0 color-mix(in srgb, var(--sparkle) 16%, transparent);
             white-space: normal;
-            font-size: 9px;
+            font-size: 10px;
             font-weight: 400;
-            line-height: 1.2;
+            line-height: 1.25;
             font-variant-numeric: tabular-nums;
             pointer-events: auto;
         }
@@ -5390,14 +5404,14 @@
         }
         .s-tac-head-l { display: inline-flex; align-items: center; gap: 5px; min-width: 0; }
         .s-tac-title {
-            font-size: 9.5px;
+            font-size: 10.5px;
             font-weight: 600;
             color: var(--text);
             letter-spacing: var(--track-label);
             white-space: nowrap;
         }
         .s-tac-subtitle {
-            font-size: 8.5px;
+            font-size: 10px;
             font-weight: 600;
             color: var(--text);
             white-space: nowrap;
@@ -5406,10 +5420,10 @@
             display: inline-flex;
             align-items: center;
             padding: 0 4px;
-            height: 13px;
+            height: 15px;
             border: 1px solid var(--line);
             border-radius: 3px;
-            font-size: 8px;
+            font-size: 9px;
             font-weight: 500;
             color: var(--dim);
             white-space: nowrap;
@@ -5419,11 +5433,11 @@
             color: var(--sparkle);
         }
         .s-tac-kpis { display: inline-flex; align-items: center; gap: 8px; flex: none; }
-        .s-tac-kpi { display: inline-flex; align-items: baseline; gap: 3px; font-size: 8.5px; color: var(--dim); }
+        .s-tac-kpi { display: inline-flex; align-items: baseline; gap: 3px; font-size: 9px; color: var(--dim); }
         .s-tac-kpi-l { color: var(--dim); }
-        .s-tac-kpi b.dmg { color: var(--sparkle); font-size: 9.5px; font-weight: 600; }
-        .s-tac-kpi b.zero { color: var(--dim); font-size: 9.5px; font-weight: 500; }
-        .s-tac-kpi i.loss { color: var(--dmg-major); font-size: 9.5px; font-style: normal; font-weight: 600; }
+        .s-tac-kpi b.dmg { color: var(--text); font-size: 10.5px; font-weight: 600; }
+        .s-tac-kpi b.zero { color: var(--dim); font-size: 10.5px; font-weight: 500; }
+        .s-tac-kpi i.loss { color: var(--tac-bad); font-size: 10.5px; font-style: normal; font-weight: 600; }
         .s-tac-close {
             display: none;
             align-items: center;
@@ -5470,10 +5484,10 @@
             display: flex;
             align-items: center;
             gap: 5px;
-            font-size: 8.5px;
+            font-size: 10px;
             color: var(--dim);
         }
-        .s-tac-meta i.loss { color: var(--dmg-major); font-style: normal; font-weight: 600; }
+        .s-tac-meta i.loss { color: var(--tac-bad); font-style: normal; font-weight: 600; }
         .s-tac-dot { opacity: .6; }
         .s-tac-roster {
             display: grid;
@@ -5485,8 +5499,8 @@
             overflow: hidden;
             text-overflow: ellipsis;
             white-space: nowrap;
-            font-size: 8.5px;
-            color: var(--dim);
+            font-size: 10px;
+            color: var(--text);
             padding: 1px 4px;
             border-radius: 3px;
             background: color-mix(in srgb, var(--bg) 42%, var(--panel));
@@ -5498,8 +5512,8 @@
             column-gap: 0;
             row-gap: 1px;
             align-items: baseline;
-            font-size: 8.5px;
-            line-height: 1.2;
+            font-size: 10px;
+            line-height: 1.25;
         }
         .s-lbas-wave { display: contents; }
         .s-lbas-wave > span { white-space: nowrap; padding-inline: 3px; color: var(--text); }
@@ -5509,7 +5523,7 @@
         .s-lbas-wave > .num { text-align: right; color: var(--text); }
         .s-lbas-wave > .air { text-align: center; }
         .s-lbas-wave.head > span {
-            font-size: 8px;
+            font-size: 9px;
             font-weight: 500;
             color: var(--dim);
             padding-bottom: 2px;
@@ -5517,24 +5531,22 @@
             border-bottom: 1px solid var(--line);
         }
         .s-lbas-wave .base { font-weight: 600; color: var(--text); }
-        /* 制空色與 .h-seiku 一致：確保綠、優勢藍、互角灰、劣勢／喪失 --dmg-major（不挪用 --hp-delta）。 */
-        .s-lbas-wave .air.sk-1 { color: #58a55c; font-weight: 600; }
-        .s-lbas-wave .air.sk-2 { color: #82ccdd; font-weight: 600; }
-        :root[data-theme="light"] .s-lbas-wave .air.sk-1 { color: #1f7a3d; }
-        :root[data-theme="light"] .s-lbas-wave .air.sk-2 { color: #1a6f8a; }
-        .s-lbas-wave .air.sk-3,
-        .s-lbas-wave .air.sk-4 { color: var(--dmg-major); font-weight: 600; }
-        .s-lbas-wave .air.sk-0 { color: var(--dim); }
+        /* 制空吃五階戰況色（與戰況列、情報總括 .sl-seiku 同一組）；互角是基準態，用一般字色。 */
+        .s-lbas-wave .air.sk-1 { color: var(--tac-best); font-weight: 600; }
+        .s-lbas-wave .air.sk-2 { color: var(--tac-good); font-weight: 600; }
+        .s-lbas-wave .air.sk-0 { color: var(--tac-even); }
+        .s-lbas-wave .air.sk-3 { color: var(--tac-warn); font-weight: 600; }
+        .s-lbas-wave .air.sk-4 { color: var(--tac-bad); font-weight: 600; }
         .s-lbas-wave .sd-hit { color: var(--text); }
         .s-lbas-wave .sd-tot { color: var(--dim); }
         .s-lbas-wave .num b { color: var(--text); font-weight: 600; }
         .s-lbas-wave .zero { color: var(--dim); }
-        .s-lbas-wave .lost i { color: var(--dmg-major); font-style: normal; font-weight: 600; }
+        .s-lbas-wave .lost i { color: var(--tac-bad); font-style: normal; font-weight: 600; }
 
         .s-tac-grid {
             display: grid;
-            font-size: 8.5px;
-            line-height: 1.2;
+            font-size: 10px;
+            line-height: 1.25;
         }
         .s-tac-body > .s-tac-grid:not(:first-child) {
             border-top: 1px solid var(--line);
@@ -5546,7 +5558,7 @@
         .s-tac-grid.two-col .s-tac-col:last-child { padding-left: 12px; border-left: 1px solid var(--line); }
         .s-tac-col { display: flex; flex-direction: column; gap: 1px; min-width: 0; }
         .s-tac-col-h {
-            font-size: 8px;
+            font-size: 9px;
             font-weight: 600;
             letter-spacing: var(--track-label);
             color: var(--brass);
@@ -5556,9 +5568,9 @@
         .s-tac-row { display: flex; align-items: baseline; gap: 4px; min-width: 0; }
         .s-tac-pos {
             flex: none;
-            width: 8px;
+            width: 10px;
             text-align: right;
-            font-size: 8px;
+            font-size: 9px;
             color: var(--dim);
             font-variant-numeric: tabular-nums;
         }
@@ -5576,16 +5588,16 @@
         .s-tac-val.zero { color: var(--dim); font-weight: 400; opacity: .72; }
         .s-tac-val.hit { color: var(--text); font-weight: 600; }
         .s-tac-val.crit { color: var(--sparkle); font-weight: 700; }
-        .s-tac-empty { font-size: 8.5px; color: var(--dim); padding: 2px 0; }
+        .s-tac-empty { font-size: 10px; color: var(--dim); padding: 2px 0; }
         .s-tac-note {
-            font-size: 8px;
+            font-size: 9px;
             color: var(--dim);
             padding-top: 2px;
             border-top: 1px dashed var(--line);
         }
         .s-efleet-body.hp-unconfirmed .s-echip-hp {
             opacity: .65;
-            outline: 1px dashed color-mix(in srgb, var(--warn) 60%, transparent);
+            outline: 1px dashed color-mix(in srgb, var(--brass) 70%, var(--line));
         }
 
         .s-system-glyph.contact-both {
@@ -5618,7 +5630,6 @@
         }
 
         .s-system-glyph.contact-single {
-            position: relative;
             width: 20px;
             height: 18px;
             overflow: visible;
@@ -5635,29 +5646,17 @@
 
         .s-contact-fallback { display: block; color: currentColor; font-size: 9px; line-height: 18px; text-align: center; }
 
-        .s-contact-hover {
-            position: absolute;
-            left: 50%;
-            bottom: calc(100% + 4px);
-            z-index: 20;
-            display: none;
-            min-width: max-content;
-            padding: 3px 6px;
-            transform: translateX(-50%);
-            border: 1px solid #9b9b9b;
-            border-radius: 3px;
-            background: #f4f4f4;
-            color: #171717;
-            box-shadow: 0 2px 6px rgba(0, 0, 0, .28);
-            font-size: 9px;
-            line-height: 1.2;
-            white-space: nowrap;
-            pointer-events: none;
-        }
-
-        .s-contact-hover.both { flex-direction: column; align-items: flex-start; gap: 2px; }
+        /* 觸接浮層外觀見 .s-system-hover／.s-contact-hover 共用規則；圖示可由鍵盤聚焦。 */
         .s-system-glyph.contact-single:hover .s-contact-hover,
-        .s-system-glyph.contact-both:hover .s-contact-hover { display: inline-flex; }
+        .s-system-glyph.contact-both:hover .s-contact-hover,
+        .s-system-glyph.contact-single:focus-visible .s-contact-hover,
+        .s-system-glyph.contact-both:focus-visible .s-contact-hover { display: flex; }
+        .s-system-glyph.contact-single:focus-visible,
+        .s-system-glyph.contact-both:focus-visible {
+            outline: 1px solid var(--sparkle);
+            outline-offset: 1px;
+            border-radius: 3px;
+        }
 
         .s-system-glyph.search .search-sweep { fill: currentColor; stroke: currentColor; stroke-width: .35; opacity: .34; }
         .s-system-glyph.search .search-ring.outer { stroke-width: 1.15; }
@@ -5701,8 +5700,8 @@
                 drop-shadow(0 0 13px rgba(236, 169, 42, .62));
         }
         .s-sakura-anchor.owned { opacity: .88; }
-        .sakura-drop-name { max-width: calc(100% - 29px); overflow: hidden; color: #e2bb67; font-size: 9.5px; font-weight: 600; line-height: 1; text-overflow: ellipsis; white-space: nowrap; }
-        .sakura-drop.owned .sakura-drop-name { color: #8ea0b0; }
+        .sakura-drop-name { max-width: calc(100% - 29px); overflow: hidden; color: var(--sparkle); font-size: 9.5px; font-weight: 600; line-height: 1; text-overflow: ellipsis; white-space: nowrap; }
+        .sakura-drop.owned .sakura-drop-name { color: var(--text); font-weight: 500; }
         /* 結算道具：名稱在上、持有數在下；與艦娘晶片並排時各自收縮，過長以省略號收尾（完整內容在 title）。 */
         .s-drop-item { display: inline-flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px; min-width: 0; max-width: 100%; }
         .s-drop-item-name { max-width: 100%; overflow: hidden; color: var(--text); font-size: 9.5px; font-weight: 600; line-height: 1; text-overflow: ellipsis; white-space: nowrap; }
@@ -5787,16 +5786,6 @@
         .h-rank.rank-b { color: #d35400; border-color: #d35400; }
         .h-rank.rank-c { color: #95a5a6; border-color: #7f8c8d; }
         .h-rank.rank-d, .h-rank.rank-e { color: #7f8c8d; border-color: #566060; }
-
-        .h-seiku {
-            font-size: 10px;
-            white-space: nowrap;
-        }
-
-        .h-seiku.sk-1 { color: #58a55c; }   /* 確保 */
-        .h-seiku.sk-2 { color: #82ccdd; }   /* 優勢 */
-        .h-seiku.sk-0 { color: var(--dim); } /* 互角 */
-        .h-seiku.sk-3, .h-seiku.sk-4 { color: var(--dmg-major); }  /* 劣勢/喪失 */
 
         .h-taiha {
             font-size: 10px;
@@ -6343,6 +6332,16 @@
                 background: color-mix(in srgb, var(--sparkle) 12%, var(--panel));
             }
 
+            .s-efleet-heads,
+            .s-efleet-body,
+            .s-drop-slot {
+                background: color-mix(in srgb, var(--panel) 30%, var(--bg));
+            }
+
+            .s-eside {
+                background: color-mix(in srgb, var(--panel) 32%, var(--bg));
+            }
+
             /* `.s-taiha.open` 自己就用不透明底（要遮住機數），但選擇器比 .taiha-alert
                specific，這裡若不一併列出，收縮／展開兩態會有一態吃不到覆寫。 */
             .taiha-alert,
@@ -6364,6 +6363,10 @@
                 --stub: #7f8a9e;
                 --hp-delta: #ff8a80;
                 --hp-loss: #b7c2d6;
+                --tac-best: #7ef09e;
+                --tac-good: #7cc9eb;
+                --tac-warn: #ebb067;
+                --tac-bad: #ff94a1;
             }
 
             :root[data-theme="light"] {
@@ -6372,6 +6375,10 @@
                 --stub: #7a8291;
                 --hp-delta: #8f1717;
                 --hp-loss: #546072;
+                --tac-best: #0d5424;
+                --tac-good: #14536e;
+                --tac-warn: #874305;
+                --tac-bad: #8a0f22;
             }
 
             /* 實心紅底：`.s-taiha.open` 的自帶底色選擇器較 specific，必須一併列出。 */
@@ -6416,8 +6423,8 @@
                 border-color: var(--sparkle);
             }
 
-            .s-system-signal.support .s-system-hover,
-            .s-system-signal.lbas .s-system-hover,
+            .s-system-hover,
+            .s-contact-hover,
             .s-friendly-hover.s-tac-card {
                 border-color: var(--sparkle);
             }

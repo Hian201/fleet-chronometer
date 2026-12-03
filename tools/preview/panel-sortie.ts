@@ -13,13 +13,14 @@ import { fileURLToPath } from 'node:url';
 import { esc, gearIconHtml, matIconHtml } from '../../utils/html-escape';
 import { writeMonthlySenkaPreview, writeOverviewSenkaPreview } from './panel-monthly-senka';
 import { formationRects } from '../../utils/formation-geometry';
-import { setLang, t } from '../../utils/ui-i18n';
+import { getLang, setLang, t } from '../../utils/ui-i18n';
 import { loadQuestCatalogLocale } from '../../utils/quest-catalog-localization';
 import { GameState, type ShipView } from '../../utils/state';
 import { condTier, fleetCondRecoveryEta } from '../../utils/cond';
 import { openingAswBadge } from '../../entrypoints/panel/opening-asw';
-import { sortieFriendlyHoverHtml, sortieLbasHoverHtml, sortieSupportAriaLabel, sortieSupportHoverHtml } from '../../entrypoints/panel/sortie-tactical-hover';
+import { sortieFriendlyHoverHtml, sortieFriendlyRosterHoverHtml, sortieLbasHoverHtml, sortieSupportAriaLabel, sortieSupportHoverHtml } from '../../entrypoints/panel/sortie-tactical-hover';
 import { analyzeBattle } from '../../utils/battle';
+import { NODE_KIND_KEYS } from '../../utils/map-node-kind';
 // 離線預覽也要顯示艦名與介面文案：安裝 state.ts 的顯示命名（見 utils/state-format.ts）。
 import '../../utils/state-display';
 
@@ -335,8 +336,8 @@ const compactShipRow = (s: Ship, fleetNo = 2) => {
     const pct = (v: number, max: number) => max ? Math.round(100 * v / max) : 100;
     const fp = pct(s.fuel, s.maxFuel), bp = pct(s.bull, s.maxBull);
     const supply = `<span class="c-sup" title="${esc(t('mat.fuel.full'))} ${fp}% ／ ${esc(t('mat.ammo.full'))} ${bp}%">` +
-        `<i style="background-image:linear-gradient(to right,#58a55c ${fp}%,transparent ${fp}%)"></i>` +
-        `<i style="background-image:linear-gradient(to left,#a8763e ${bp}%,transparent ${bp}%)"></i></span>`;
+        `<i style="background-image:linear-gradient(to right,var(--mat-fuel) ${fp}%,transparent ${fp}%)"></i>` +
+        `<i style="background-image:linear-gradient(to left,var(--mat-ammo-strong) ${bp}%,transparent ${bp}%)"></i></span>`;
     return `<div class="ship c ${st}">
       <div class="c-top"><div class="c-name"><span class="stype">${esc(s.stype)}</span><span class="grow" title="${esc(s.nameJa || s.name)}">${esc(s.name)}</span></div><span class="c-top-flags"></span>${s.aswShip ? openingAswBadge(s.aswShip, { combined: true, fleetNo }, true) : ''}${condDisplay(s)}</div>
       <div class="c-hp">${hp.bar}<span class="c-hp-value" title="${hp.title}">${hp.value}</span><span class="c-aux">${supply}</span></div>
@@ -480,16 +481,21 @@ const BOSS_NODE_SVG = `<svg class="s-boss-node-svg" viewBox="0 0 100 120" preser
   <text class="s-boss-letter" x="50" y="86" text-anchor="middle">Z</text>
 </svg>`;
 
+// 與正式面板同一規則：一般戰鬥節點的 title 只有字母，其餘附上種類（英文分隔用 ': '）。
+const nodeTitle = (letter: string, kindKey: string | null) =>
+    esc(kindKey ? `${letter}${getLang() === 'en' ? ': ' : '：'}${t(kindKey)}` : letter);
+
 const bossNodeHtml = (letter: string, visited = false, current = false) => {
     const svg = BOSS_NODE_SVG.replace('>Z<', `>${esc(letter)}<`);
-    return `<div class="s-node boss${visited ? ' visited' : ''}${current ? ' current' : ''}">${svg}</div>`;
+    return `<div class="s-node boss${visited ? ' visited' : ''}${current ? ' current' : ''}" title="${nodeTitle(letter, 'node.boss')}">${svg}</div>`;
 };
 
 type PreviewNodeKind = 'battle' | 'no-battle' | 'branch';
 const sortieNodeHtml = (letter: string, visited = false, isBoss = false, kind: PreviewNodeKind = 'battle', current = false) => {
     const stateClass = kind === 'no-battle' ? ' no-battle' : kind === 'branch' ? ' branch' : '';
     if (isBoss) return bossNodeHtml(letter, visited, current);
-    return `<div class="s-node${visited ? ' visited' : ''}${stateClass}${current ? ' current' : ''}">${esc(letter)}</div>`;
+    const kindKey = kind === 'no-battle' ? NODE_KIND_KEYS.noEnemy : kind === 'branch' ? NODE_KIND_KEYS.branch : null;
+    return `<div class="s-node${visited ? ' visited' : ''}${stateClass}${current ? ' current' : ''}" title="${nodeTitle(letter, kindKey)}">${esc(letter)}</div>`;
 };
 
 type TacticalSupportKind = 'air' | 'shell' | 'torpedo' | 'asw';
@@ -546,23 +552,22 @@ const searchRadarIconHtml = () =>
       <circle class="search-center" cx="12" cy="12" r="1.3" />
     </svg>`;
 
+// 觸接成立時圖示本身可聚焦、由 .s-contact-hover 浮層說明，不掛原生 title（與正式面板一致）。
 const contactIconHtml = (contact: string, equipment?: { icon: number; short: string; name: string } | null) => {
     const friendlyName = equipment?.name ?? '我方觸接飛機';
     const friendlyHover = `我方：${friendlyName}`;
     const enemyHover = '敵方：深海艦載機';
     if (contact === '我' && equipment) {
-        return `<span class="s-system-glyph contact-single friendly" role="img" aria-label="${esc(friendlyHover)}" title="${esc(friendlyHover)}">${gearIconHtml(equipment.icon, equipment.short)}<span class="s-contact-hover">${esc(friendlyHover)}</span></span>`;
+        return `<span class="s-system-glyph contact-single friendly" role="img" tabindex="0" aria-label="${esc(friendlyHover)}">${gearIconHtml(equipment.icon, equipment.short)}<span class="s-contact-hover">${esc(friendlyHover)}</span></span>`;
     }
     if (contact === '敵') {
-        return `<span class="s-system-glyph contact-single enemy" role="img" aria-label="${esc(enemyHover)}" title="${esc(enemyHover)}"><img class="deepsea-aircraft-raster" src="${tacticalIcon('deepsea-carrier-aircraft.png')}" alt="深海艦載機" /><span class="s-contact-hover">${esc(enemyHover)}</span></span>`;
+        return `<span class="s-system-glyph contact-single enemy" role="img" tabindex="0" aria-label="${esc(enemyHover)}"><img class="deepsea-aircraft-raster" src="${tacticalIcon('deepsea-carrier-aircraft.png')}" alt="深海艦載機" /><span class="s-contact-hover">${esc(enemyHover)}</span></span>`;
     }
     if (contact === '雙') {
         const friendGear = equipment ? gearIconHtml(equipment.icon, equipment.short) : gearIconHtml(9, '偵');
-        return `<span class="s-system-glyph contact-both" role="group" aria-label="敵我雙方觸接" title="敵我雙方觸接"><span class="contact-sub friendly" title="${esc(friendlyHover)}">${friendGear}</span><span class="contact-sub enemy" title="${esc(enemyHover)}"><img class="deepsea-aircraft-raster" src="${tacticalIcon('deepsea-carrier-aircraft.png')}" alt="深海艦載機" /></span><span class="s-contact-hover both" aria-hidden="true"><span>${esc(friendlyHover)}</span><span>${esc(enemyHover)}</span></span></span>`;
+        return `<span class="s-system-glyph contact-both" role="group" tabindex="0" aria-label="敵我雙方觸接"><span class="contact-sub friendly">${friendGear}</span><span class="contact-sub enemy"><img class="deepsea-aircraft-raster" src="${tacticalIcon('deepsea-carrier-aircraft.png')}" alt="深海艦載機" /></span><span class="s-contact-hover both"><span>${esc(friendlyHover)}</span><span>${esc(enemyHover)}</span></span></span>`;
     }
-    return `<svg class="s-system-glyph contact-recon" viewBox="0 0 24 24" role="img" aria-label="觸接機影" focusable="false">
-      <path class="recon-silhouette" d="M 12 2.2 C 12.8 2.2 13.5 3.1 13.5 4.3 L 13.7 9.1 L 22.8 13.1 C 23.3 13.3 23.6 13.8 23.4 14.3 C 23.2 14.8 22.7 15.1 22.2 14.9 L 13.7 12.8 L 13.7 18.2 L 16.4 20.4 C 16.8 20.7 16.9 21.2 16.7 21.6 C 16.5 22 16 22.2 15.6 22 L 12 20.6 L 8.4 22 C 8 22.2 7.5 22 7.3 21.6 C 7.1 21.2 7.2 20.7 7.6 20.4 L 10.3 18.2 L 10.3 12.8 L 1.8 14.9 C 1.3 15.1 0.8 14.8 0.6 14.3 C 0.4 13.8 0.7 13.3 1.2 13.1 L 10.3 9.1 L 10.5 4.3 C 10.5 3.1 11.2 2.2 12 2.2 Z" />
-    </svg>`;
+    return '<span class="s-system-glyph contact-none" aria-hidden="true">—</span>';
 };
 
 const friendlyFleetIconHtml = (variant: FriendlyFleetVariant = 'anchor') => {
@@ -630,11 +635,28 @@ const nightEntryHtml = (state: NightEntryState, title = '') => {
     </span>`;
 };
 
+// 友軍艦隊（與 entrypoints/panel/main.ts 同結構）：只有名單（api_friendly_info、尚無戰果）時走名單戰術卡，
+// 已有戰果的完整卡見 .preview/panel-lbas-hover-*.html；沒有友軍時只留原生 title 與 role=img，不可聚焦。
+let tacCardSeq = 0;
+const friendlyFleetHtml = (title: string, ships: string[]) => {
+    if (!ships.length) {
+        return `<span class="s-friendly-fleet off" role="img" aria-label="${esc(title)}" title="${esc(title)}">
+      <img src="${tacticalIcon('friendly-anchor.png')}" alt="" aria-hidden="true" />
+    </span>`;
+    }
+    const cardId = `s-tac-card-friendly-pv${tacCardSeq++}`;
+    return `<span class="s-friendly-fleet on">
+      <button type="button" class="s-tac-btn" data-tac-toggle="friendly" aria-expanded="false" aria-controls="${cardId}" aria-label="${esc(title)}">
+        <img src="${tacticalIcon('friendly-anchor.png')}" alt="" aria-hidden="true" />
+      </button>
+      <div id="${cardId}" class="s-friendly-hover s-tac-card" role="region" aria-label="${esc(t('sortie.tacHeadFriendly'))}">${sortieFriendlyRosterHoverHtml(ships)}</div>
+    </span>`;
+};
+
 const nightEffectsHtml = (
     effects: Record<NightEffectKind, NightEffectState>,
     entry: NightEntryState = 'none',
     title = '',
-    friendlyState: 'on' | 'off' | 'warn' | 'predicted' = 'off',
     friendlyTitle = '友軍艦隊狀態',
     friendlyShips: string[] = [],
 ) => `<div class="s-night-effects${entry === 'main' || entry === 'escort' ? ' combined' : ''}" aria-label="夜戰裝備與友軍狀態">
@@ -642,10 +664,7 @@ const nightEffectsHtml = (
     ${nightEffectBadge('searchlight', effects.searchlight)}
     ${nightEffectBadge('night-contact', effects['night-contact'])}
     ${nightEffectBadge('star-shell', effects['star-shell'])}
-    <span class="s-night-friendly ${friendlyState}" tabindex="0" role="img" aria-label="${esc(friendlyTitle)}" title="${esc(friendlyTitle)}">
-      ${friendlyFleetIconHtml('anchor')}
-      ${friendlyShips.length ? `<span class="s-friendly-hover" aria-hidden="true">${friendlyShips.map(ship => `<span>${esc(ship)}</span>`).join('')}</span>` : ''}
-    </span>
+    ${friendlyFleetHtml(friendlyTitle, friendlyShips)}
   </div>
   ${nightEntryHtml(entry, title)}
 </div>`;
@@ -662,6 +681,8 @@ const systemSignal = (
     aswSupportVariant: AswSupportVariant = 'ka2',
     friendlyVariant: FriendlyFleetVariant = 'anchor',
     hoverHtml = '',
+    /** 有自訂浮層時的無障礙名稱（對應正式面板 systemSignal 的 ariaLabel）。 */
+    ariaLabel = '',
 ) => {
     let glyph = '';
     if (kind === 'support') glyph = tacticalSupportIconHtml(supportKind ?? 'shell', supportShipVariant, aswSupportVariant);
@@ -671,14 +692,23 @@ const systemSignal = (
     else if (kind === 'aaci') glyph = aaciGunIconHtml();
     else if (kind === 'friendly') glyph = friendlyFleetIconHtml(friendlyVariant);
     const valueHtml = value ? `<b class="s-system-val">${esc(value)}</b>` : '';
-    const hoverBadge = hoverHtml ? `<span class="s-system-hover" aria-hidden="true">${hoverHtml}</span>` : '';
     const copyHtml = kind === 'contact' ? '' : `<span class="s-system-copy"><span class="s-system-label">${esc(label)}</span>${valueHtml}</span>`;
-    const signalTitle = kind === 'contact' || kind === 'aaci' ? '' : title;
-    const titleAttr = signalTitle ? ` title="${esc(signalTitle)}"` : '';
-    return `<div class="s-system-signal ${kind} ${state}"${titleAttr}>
+    // 有主題浮層時不掛原生 title（否則兩個提示同時出現）；浮層可由鍵盤焦點開啟。
+    const titleAttr = hoverHtml || !title ? '' : ` title="${esc(title)}"`;
+    const focusAttr = hoverHtml ? ` tabindex="0" role="group" aria-label="${esc(ariaLabel || title)}"` : '';
+    if (hoverHtml && (kind === 'support' || kind === 'lbas')) {
+        // 支援／陸航的戰術卡：觸發鈕＋卡片區，與正式面板同結構。
+        const cardId = `s-tac-card-${kind}-pv${tacCardSeq++}`;
+        const cardLabel = kind === 'lbas' ? t('sortie.tacHeadLbas') : t('sortie.supportFleetTitle');
+        return `<div class="s-system-signal ${kind} ${state}">
+      <button type="button" class="s-tac-btn" data-tac-toggle="${kind}" aria-expanded="false" aria-controls="${cardId}" aria-label="${esc(ariaLabel || cardLabel)}">${glyph}${copyHtml}</button>
+      <div id="${cardId}" class="s-system-hover s-tac-card" role="region" aria-label="${esc(cardLabel)}">${hoverHtml}</div>
+    </div>`;
+    }
+    return `<div class="s-system-signal ${kind} ${state}"${titleAttr}${focusAttr}>
       ${glyph}
       ${copyHtml}
-      ${hoverBadge}
+      ${hoverHtml ? `<span class="s-system-hover">${hoverHtml}</span>` : ''}
     </div>`;
 };
 
@@ -1095,16 +1125,11 @@ html, body {
   max-width: 100%;
   overflow: hidden;
   font-family: system-ui, -apple-system, "Hiragino Sans", sans-serif;
-  color: var(--text);
   font-size: 11.5px;
-  font-weight: 600;
   letter-spacing: 0;
   line-height: 1;
   text-overflow: ellipsis;
 }
-.pv-prop .s-priority-item.good b { color: #58a55c; }
-.pv-prop .s-priority-item.bad b { color: var(--dmg-major); }
-.pv-prop .s-priority-item.warn b { color: var(--dmg-mid); }
 
 .pv-prop .s-rank-row {
   display: grid;
@@ -1244,14 +1269,12 @@ html, body {
   min-width: 0;
 }
 .pv-prop .s-air-loss-head {
-  color: #dfb95f;
   font-size: 8.5px;
   line-height: 1;
   text-align: center;
 }
 .pv-prop .s-air-loss-head span { color: var(--dim); }
 .pv-prop .s-air-loss-head b { font-weight: 700; }
-.pv-prop .s-air-loss-head b:last-child { color: #dfb95f; }
 
 .pv-prop .s-air-kind {
   color: var(--dim);
@@ -1259,8 +1282,6 @@ html, body {
   text-align: center;
   line-height: 1;
 }
-.pv-prop .s-air-kind.fighter { color: #58a55c; }
-.pv-prop .s-air-kind.bomber { color: var(--dmg-major); }
 
 .pv-prop .s-air-loss-cell {
   display: flex;
@@ -1273,7 +1294,7 @@ html, body {
   justify-content: center;
 }
 .pv-prop .s-air-loss-cell b { color: var(--text); font-weight: 700; font-size: 10px; }
-.pv-prop .s-air-loss-cell i { color: var(--dmg-major); font-size: 8px; font-style: normal; font-weight: 700; }
+.pv-prop .s-air-loss-cell i { font-size: 8px; font-style: normal; font-weight: 700; }
 
 .pv-prop .s-taiha {
   position: absolute;
@@ -1334,53 +1355,6 @@ html, body {
   padding: 2px 0;
   box-sizing: border-box;
 }
-.pv-prop .s-night-friendly {
-  position: relative;
-  display: inline-flex;
-  align-items: center;
-  gap: 2px;
-  flex: 0 0 auto;
-  min-width: 20px;
-  height: 18px;
-  min-height: 18px;
-  margin-left: 3px;
-  color: var(--dim);
-  line-height: 1;
-  white-space: nowrap;
-  cursor: help;
-  outline: none;
-}
-.pv-prop .s-night-friendly.on { color: var(--sparkle); }
-.pv-prop .s-night-friendly.off .s-system-glyph { opacity: .38; }
-.pv-prop .s-night-friendly.warn { color: var(--dmg-mid); }
-.pv-prop .s-night-friendly.predicted { color: var(--text); }
-.pv-prop .s-night-friendly .s-system-glyph { width: 20px; height: 18px; flex: 0 0 20px; }
-.pv-prop .s-night-friendly .s-friendly-hover {
-  position: absolute;
-  left: 50%;
-  bottom: calc(100% + 4px);
-  z-index: 6;
-  display: none;
-  min-width: max-content;
-  max-width: calc(100vw - 16px);
-  padding: 3px 6px;
-  transform: translateX(-50%);
-  border: 1px solid #9b9b9b;
-  border-radius: 3px;
-  background: #f4f4f4;
-  color: #171717;
-  box-shadow: 0 2px 6px rgba(0,0,0,.28);
-  font-size: 9px;
-  font-weight: 500;
-  line-height: 1.25;
-  white-space: normal;
-  overflow-wrap: anywhere;
-  pointer-events: none;
-}
-.pv-prop .s-night-friendly .s-friendly-hover > span { display: block; }
-.pv-prop .s-night-friendly:hover .s-friendly-hover,
-.pv-prop .s-night-friendly:focus-visible .s-friendly-hover { display: block; }
-.pv-prop .s-night-friendly:focus-visible { outline: 1px solid var(--sparkle); outline-offset: 1px; }
 .pv-prop .s-night-equipment-list {
   display: flex;
   align-items: center;
@@ -1580,13 +1554,6 @@ html, body {
   text-overflow: clip;
   letter-spacing: -.04em;
 }
-.pv-prop .s-system-signal.aaci .s-system-label,
-.pv-prop .s-system-signal.aaci .s-system-val {
-  overflow: visible;
-  text-overflow: clip;
-  letter-spacing: -.06em;
-  font-size: 7.5px;
-}
 .pv-prop .s-system-copy b,
 .pv-prop .s-system-copy .s-system-val {
   color: currentColor;
@@ -1664,99 +1631,6 @@ html, body {
   font-weight: 500;
 }
 
-.pv-prop .s-system-signal.warn .s-system-label {
-  color: var(--dmg-mid);
-  font-weight: 500;
-  overflow: visible;
-  text-overflow: clip;
-  white-space: nowrap;
-}
-.pv-prop .s-system-signal.warn .s-system-copy b,
-.pv-prop .s-system-signal.warn .s-system-copy .s-system-val {
-  color: var(--dmg-mid);
-  font-weight: 500;
-}
-
-.pv-prop .s-system-signal:hover,
-.pv-prop .s-system-signal:focus-within { z-index: 5; overflow: visible; }
-.pv-prop .s-system-hover {
-  position: absolute;
-  left: 50%;
-  bottom: calc(100% + 4px);
-  display: none;
-  min-width: max-content;
-  padding: 3px 6px;
-  transform: translateX(-50%);
-  border: 1px solid #9b9b9b;
-  border-radius: 3px;
-  background: #f4f4f4;
-  color: #171717;
-  box-shadow: 0 2px 6px rgba(0,0,0,.28);
-  font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", "Hiragino Sans", "Hiragino Kaku Gothic ProN", "Noto Sans CJK TC", "Noto Sans TC", sans-serif;
-  font-size: 9px;
-  font-weight: 500;
-  line-height: 1;
-  white-space: nowrap;
-  pointer-events: none;
-  -webkit-font-smoothing: antialiased;
-}
-.pv-prop .s-system-signal:hover .s-system-hover,
-.pv-prop .s-system-signal:focus-within .s-system-hover { display: inline-flex; align-items: baseline; gap: 4px; }
-.pv-prop .s-system-signal.aaci .s-system-hover {
-  flex-direction: column;
-  align-items: flex-start;
-  gap: 2px;
-  white-space: nowrap;
-}
-.pv-prop .s-system-hover b { color: #171717; font-size: 9px; font-weight: 600; font-family: inherit; font-variant-numeric: tabular-nums; }
-.pv-prop .s-system-hover i { color: var(--dmg-major); font-size: 9px; font-style: normal; font-weight: 600; font-family: inherit; font-variant-numeric: tabular-nums; }
-.pv-prop .s-system-signal.aaci .s-system-hover {
-  min-width: 0;
-  width: max-content;
-  max-width: calc(100vw - 16px);
-  white-space: normal;
-  overflow-wrap: anywhere;
-  line-height: 1.25;
-}
-.pv-prop .s-system-signal.aaci .s-system-hover > span { display: block; }
-.pv-prop .s-system-signal.aaci .s-aaci-gear { padding-left: 4px; }
-.pv-prop .s-system-signal.support,
-.pv-prop .s-system-signal.lbas { position: static; }
-.pv-prop .s-system-signal.support .s-system-hover,
-.pv-prop .s-system-signal.lbas .s-system-hover {
-  left: 0;
-  right: 0;
-  bottom: calc(100% + 3px);
-  z-index: 15;
-  transform: none;
-  width: auto;
-  min-width: 0;
-  max-width: none;
-  padding: 0;
-  flex-direction: column;
-  align-items: stretch;
-  gap: 0;
-  border: 1px solid color-mix(in srgb, var(--brass) 58%, var(--line));
-  border-radius: 6px;
-  background: var(--panel);
-  color: var(--text);
-  box-shadow: 0 8px 22px rgba(0, 0, 0, .55);
-  white-space: normal;
-  font-size: 9px;
-  font-weight: 400;
-  line-height: 1.2;
-  font-variant-numeric: tabular-nums;
-  pointer-events: auto;
-}
-.pv-prop .s-system-signal.support:hover .s-system-hover,
-.pv-prop .s-system-signal.support:focus-within .s-system-hover,
-.pv-prop .s-system-signal.lbas:hover .s-system-hover,
-.pv-prop .s-system-signal.lbas:focus-within .s-system-hover {
-  display: flex;
-  align-items: stretch;
-  gap: 0;
-}
-
 .pv-prop .s-system-glyph .support-ship-raster,
 .pv-prop .s-system-glyph .support-torpedo-raster,
 .pv-prop .s-system-glyph .support-aircraft-raster,
@@ -1780,7 +1654,6 @@ html, body {
 
 /* 敵我觸接要保留兩個方向的圖示，並排而非互相覆蓋。 */
 .pv-prop .s-system-glyph.contact-both {
-  position: relative;
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -1801,7 +1674,6 @@ html, body {
   overflow: visible;
 }
 .pv-prop .s-system-glyph.contact-single {
-  position: relative;
   width: 20px;
   height: 18px;
   overflow: visible;
@@ -1813,37 +1685,6 @@ html, body {
   height: 16px;
   margin: 1px auto;
   object-fit: contain;
-}
-.pv-prop .s-contact-hover {
-  position: absolute;
-  left: 50%;
-  bottom: calc(100% + 4px);
-  z-index: 20;
-  display: none;
-  min-width: max-content;
-  padding: 3px 6px;
-  transform: translateX(-50%);
-  border: 1px solid #9b9b9b;
-  border-radius: 3px;
-  background: #f4f4f4;
-  color: #171717;
-  box-shadow: 0 2px 6px rgba(0,0,0,.28);
-  font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", "Hiragino Sans", "Noto Sans CJK TC", "Noto Sans TC", sans-serif;
-  font-size: 9px;
-  font-weight: 500;
-  line-height: 1.2;
-  white-space: nowrap;
-  pointer-events: none;
-  -webkit-font-smoothing: antialiased;
-}
-.pv-prop .s-contact-hover.both {
-  flex-direction: column;
-  align-items: flex-start;
-  gap: 2px;
-}
-.pv-prop .s-system-glyph.contact-single:hover .s-contact-hover,
-.pv-prop .s-system-glyph.contact-both:hover .s-contact-hover {
-  display: inline-flex;
 }
 .pv-prop .s-system-glyph.contact-both .contact-sub.friendly .g-icon {
   display: block;
@@ -1932,17 +1773,14 @@ html, body {
 .pv-prop .sakura-drop-name {
   min-width: 0;
   overflow: hidden;
-  color: #e2bb67;
   font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", "Hiragino Sans", "Hiragino Kaku Gothic ProN", "Noto Sans CJK TC", "Noto Sans TC", sans-serif;
   font-size: 9.5px;
-  font-weight: 550;
   line-height: 1;
   letter-spacing: .01em;
   text-overflow: ellipsis;
   white-space: nowrap;
   -webkit-font-smoothing: antialiased;
 }
-.pv-prop .sakura-drop.owned .sakura-drop-name { color: #8ea0b0; }
 .pv-prop .pv-sakura-anchor { display: block; width: 24px; height: 24px; object-fit: contain; }
 .pv-prop .sakura-drop.new .pv-sakura-anchor {
   filter:
@@ -1954,7 +1792,7 @@ html, body {
 .pv-prop .s-drop-slot.filled .s-drop-chip.sakura-drop.long-name { display: grid; grid-template-columns: 1fr; grid-template-rows: 21px 10px; justify-items: center; align-content: center; gap: 0; }
 .pv-prop .sakura-drop.long-name .sakura-drop-icon { width: 21px; height: 21px; flex-basis: 21px; }
 .pv-prop .sakura-drop.long-name .pv-sakura-anchor { width: 21px; height: 21px; }
-.pv-prop .sakura-drop.long-name .sakura-drop-name { max-width: 126px; font-size: 8.5px; line-height: 10px; font-weight: 550; }
+.pv-prop .sakura-drop.long-name .sakura-drop-name { max-width: 126px; font-size: 8.5px; line-height: 10px; }
 
 /* Drop 欄固定為「櫻錨在前、艦名在後」，長艦名也不改成上下堆疊。 */
 .pv-prop .s-action-rail.with-system .s-drop-slot.filled .s-drop-chip.sakura-drop.long-name {
@@ -2019,8 +1857,7 @@ html, body {
 .pv-drop-state.owned .pv-sakura-anchor { opacity: .88; }
 .pv-drop-copy { min-width: 0; }
 .pv-drop-copy b { display: block; overflow: hidden; font-size: 12px; font-weight: 750; line-height: 1.15; text-overflow: ellipsis; white-space: nowrap; }
-.pv-drop-state.new .pv-drop-copy b { color: #e2bb67; }
-.pv-drop-state.owned .pv-drop-copy b { color: #8ea0b0; }
+.pv-drop-state.new .pv-drop-copy b { color: var(--sparkle); }
 
 .pv-support-reference-items { display: flex; flex-wrap: wrap; gap: 6px 18px; }
 .pv-support-reference-item { display: inline-flex; flex-direction: column; align-items: center; gap: 3px; color: var(--dim); font-size: 10px; min-width: 76px; }
@@ -2130,8 +1967,10 @@ const normalGaugeHtml = (now: number, max: number, percent: number) => `<div cla
   <span class="pv-final-gauge-value"><strong>${now}</strong><small>/${max}</small></span>
 </div>`;
 
+// 戰況權重五階（--tac-*）：制空與航向共用；t-none 為沒有航空戰或航向不明。
+type TacTier = 't-best' | 't-good' | 't-even' | 't-warn' | 't-bad' | 't-none';
 type TacticalSideParams = {
-    air: string; airTone: 'good' | 'bad' | 'warn'; heading: string; headingTone: 'good' | 'bad' | 'warn';
+    air: string; airTone: TacTier; heading: string; headingTone: TacTier;
     rank: string; rankState: 'on' | 'off' | 'warn' | 'predicted'; rankResult: string; formationId: number; formation: string;
     support: string; supportKind?: TacticalSupportKind | null; supportShipVariant?: SupportShipVariant; aswSupportVariant?: AswSupportVariant; supportState: 'on' | 'off' | 'warn' | 'predicted';
     lbas: string; lbasLost?: string; lbasState: 'on' | 'off' | 'warn' | 'predicted';
@@ -2141,6 +1980,7 @@ type TacticalSideParams = {
     /** 預覽用的對空 CI 明細；正式面板由戰鬥封包與出擊快照填入同一欄位。 */
     aaciDetails?: { ship: string; type: number; gears: string[] }[];
     friendly: string; friendlyState: 'on' | 'off' | 'warn' | 'predicted'; friendlyFleetVariant?: FriendlyFleetVariant;
+
     fighterFriend: string; fighterFriendLost: string; fighterEnemy: string; fighterEnemyLost: string;
     bomberFriend: string; bomberFriendLost: string; bomberEnemy: string; bomberEnemyLost: string;
     nightEffects: Record<NightEffectKind, NightEffectState>; nightEntry: NightEntryState; nightTitle: string;
@@ -2238,14 +2078,9 @@ const tacticalSideHtml = (s: TacticalSideParams) => {
     const aaciHoverHtml = aaciDetails.map(detail => `<span class="s-aaci-header"><b>${esc(detail.ship)}</b>・Typ ${detail.type}</span>${aaciGearHoverHtml(detail)}`).join('');
     const aaciTitle = aaciFired
         ? [`對空 CI 發動 ${s.aaci}`, ...aaciDetails.flatMap(detail => [`${detail.ship}・Typ ${detail.type}`, `裝備：${detail.gears.join(' ＋ ')}`])].join('\n')
-        : '對空 CI 狀態';
-    const contactTitle = s.contact === '雙'
-        ? `觸接：我方${s.contactEquipment?.name ?? '裝備圖示'}與敵方深海艦載機同時成立`
-        : s.contact === '我'
-            ? `觸接：我方${s.contactEquipment?.name ?? '裝備圖示'}`
-            : s.contact === '敵'
-                ? '觸接：敵方深海艦載機'
-                : '觸接：未成立或無資料';
+        : `${t('sortie.aaciTitlePrefix')}: ${t('sortie.none')}`;
+    // 觸接成立時由圖示自己的浮層說明，外層不掛 title；未成立才留原生 title。
+    const contactTitle = s.contactState === 'on' ? '' : '觸接：未成立或無資料';
     const retreatText = s.retreatAvailable ? t('sortie.taihaRetreatHint') : t('sortie.taihaRetreatNoEscort');
     const warning = s.warning ? `<button type="button" class="taiha-alert s-taiha s-taiha-toggle open" aria-expanded="true" title="${esc(t('sortie.taihaWarning'))}\n${esc(retreatText)}">
       <span class="taiha-head">${esc(t('sortie.taihaWarning'))}</span><span class="taiha-hint">${esc(retreatText)}</span><span class="taiha-flip" aria-hidden="true"></span>
@@ -2273,10 +2108,10 @@ const tacticalSideHtml = (s: TacticalSideParams) => {
 <div class="s-air-wrap${s.warning ? ' covered' : ''}">
 ${airLossHtml}${warning}
 </div>
-${nightEffectsHtml(s.nightEffects, s.nightEntry, s.nightTitle, s.friendlyState, friendlyTitle, friendlyShips)}
+${nightEffectsHtml(s.nightEffects, s.nightEntry, s.nightTitle, friendlyTitle, friendlyShips)}
 <div class="s-system-rail" aria-label="支援、陸航、索敵、觸接與對空 CI 狀態">
-  ${systemSignal('support', supportLabel, supportValue, s.supportState, supportTitle, s.supportKind ?? null, null, s.supportShipVariant ?? 'yamato', s.aswSupportVariant ?? 'ka2', 'anchor', supportHoverHtml)}
-  ${systemSignal('lbas', lbasLabel, lbasValue, s.lbasState, lbasTitle, null, null, 'yamato', 'tracker', 'anchor', lbasHoverHtml)}
+  ${systemSignal('support', supportLabel, supportValue, s.supportState, supportTitle, s.supportKind ?? null, null, s.supportShipVariant ?? 'yamato', s.aswSupportVariant ?? 'ka2', 'anchor', supportHoverHtml, supportActive ? supportKindName : '')}
+  ${systemSignal('lbas', lbasLabel, lbasValue, s.lbasState, lbasTitle, null, null, 'yamato', 'tracker', 'anchor', lbasHoverHtml, lbasActive ? '基地航空隊已抵達' : '')}
   ${systemSignal('search', searchLabel, searchValue, s.searchState, searchTitle)}
   ${systemSignal('contact', '觸接', s.contact, s.contactState, contactTitle, null, s.contactEquipment ?? null)}
   ${systemSignal('aaci', aaciLabel, s.aaci, s.aaciState, aaciTitle, null, null, 'yamato', 'ka2', 'anchor', aaciHoverHtml)}
@@ -2284,10 +2119,10 @@ ${nightEffectsHtml(s.nightEffects, s.nightEntry, s.nightTitle, s.friendlyState, 
 };
 
 const NORMAL_SIDE_HTML = tacticalSideHtml({
-    air: '劣勢', airTone: 'bad', heading: 'T字不利', headingTone: 'bad',
+    air: '劣勢', airTone: 't-warn', heading: 'T字不利', headingTone: 't-bad',
     rank: 'C?', rankState: 'predicted', rankResult: '戰術的敗北', formationId: 1, formation: '單縱陣',
     support: '—', supportKind: null, supportState: 'off', lbas: '—', lbasLost: '', lbasState: 'off',
-    search: '失敗', searchState: 'warn', contact: '敵', contactState: 'warn',
+    search: '失敗', searchState: 'warn', contact: '敵', contactState: 'on',
     aaci: '—', aaciState: 'off', friendly: '—', friendlyState: 'off',
     fighterFriend: '142', fighterFriendLost: '−38', fighterEnemy: '220', fighterEnemyLost: '−12',
     bomberFriend: '78', bomberFriendLost: '−28', bomberEnemy: '110', bomberEnemyLost: '−8',
@@ -2296,7 +2131,7 @@ const NORMAL_SIDE_HTML = tacticalSideHtml({
 });
 
 const ADVANTAGE_SIDE_HTML = tacticalSideHtml({
-    air: '確保', airTone: 'good', heading: 'T字有利', headingTone: 'good',
+    air: '確保', airTone: 't-best', heading: 'T字有利', headingTone: 't-best',
     rank: 'S', rankState: 'on', rankResult: '完全勝利', formationId: 1, formation: '單縱陣',
     support: '有', supportKind: 'asw', aswSupportVariant: 'ka2', supportState: 'on', lbas: '—', lbasLost: '', lbasState: 'off',
     search: '成功', searchState: 'on', contact: '我', contactState: 'on',
@@ -2309,7 +2144,7 @@ const ADVANTAGE_SIDE_HTML = tacticalSideHtml({
 });
 
 const SHELL_SUPPORT_SIDE_HTML = tacticalSideHtml({
-    air: '確保', airTone: 'good', heading: 'T字有利', headingTone: 'good',
+    air: '確保', airTone: 't-best', heading: 'T字有利', headingTone: 't-best',
     rank: 'S', rankState: 'on', rankResult: '完全勝利', formationId: 1, formation: '單縱陣',
     support: '有', supportKind: 'shell', supportShipVariant: 'yamato', supportState: 'on', lbas: '—', lbasLost: '', lbasState: 'off',
     search: '成功', searchState: 'on', contact: '我', contactState: 'on',
@@ -2329,7 +2164,7 @@ const TORPEDO_SUPPORT_SIDE_HTML = SHELL_SUPPORT_SIDE_HTML
     .replace(/大和北卡風/g, 'Knox-class 護衛艦剪影');
 
 const COMBINED_SIDE_HTML = tacticalSideHtml({
-    air: '優勢', airTone: 'good', heading: '反航戰', headingTone: 'warn',
+    air: '優勢', airTone: 't-good', heading: '反航戰', headingTone: 't-warn',
     rank: 'A?', rankState: 'predicted', rankResult: '勝利', formationId: 14, formation: '第四警戒',
     support: '有', supportKind: 'air', supportState: 'on', lbas: '384', lbasLost: '−12', lbasState: 'on',
     search: '成功', searchState: 'on', contact: '雙', contactState: 'on',
@@ -2347,7 +2182,7 @@ const COMBINED_CLEAR_SIDE_HTML = COMBINED_SIDE_HTML
     .replace('s-air-wrap covered', 's-air-wrap');
 
 const STRIKING_FCF_SIDE_HTML = tacticalSideHtml({
-    air: '優勢', airTone: 'good', heading: '同航戰', headingTone: 'good',
+    air: '優勢', airTone: 't-good', heading: '同航戰', headingTone: 't-even',
     rank: 'S', rankState: 'on', rankResult: '勝利', formationId: 1, formation: '警戒陣',
     support: '有', supportKind: 'air', supportState: 'on', lbas: '240', lbasLost: '−6', lbasState: 'on',
     search: '成功', searchState: 'on', contact: '我', contactState: 'on',
@@ -2361,7 +2196,7 @@ const STRIKING_FCF_SIDE_HTML = tacticalSideHtml({
 });
 
 const TORPEDO_FCF_SIDE_HTML = tacticalSideHtml({
-    air: '劣勢', airTone: 'bad', heading: '反航戰', headingTone: 'warn',
+    air: '喪失', airTone: 't-bad', heading: '反航戰', headingTone: 't-warn',
     rank: 'A', rankState: 'on', rankResult: '勝利', formationId: 1, formation: '單縱陣',
     support: '—', supportState: 'off', lbas: '—', lbasState: 'off',
     search: '成功', searchState: 'on', contact: '—', contactState: 'off',
@@ -2374,7 +2209,7 @@ const TORPEDO_FCF_SIDE_HTML = tacticalSideHtml({
 });
 
 const NO_RETREAT_SIDE_HTML = tacticalSideHtml({
-    air: '優勢', airTone: 'good', heading: '反航戰', headingTone: 'warn',
+    air: '優勢', airTone: 't-good', heading: '反航戰', headingTone: 't-warn',
     rank: 'A?', rankState: 'predicted', rankResult: '勝利', formationId: 14, formation: '第四警戒',
     support: '有', supportKind: 'air', supportState: 'on', lbas: '384', lbasLost: '−12', lbasState: 'on',
     search: '成功', searchState: 'on', contact: '雙', contactState: 'on',
@@ -2389,9 +2224,12 @@ const NO_RETREAT_SIDE_HTML = tacticalSideHtml({
 
 // ── 預設參考畫面：E3 甲斬殺期、敵方連合艦隊 ─────────────────────────────
 // 這組資料只用來校對離線預覽的資訊層級與密度；不代表新的封包語意。
-const REFERENCE_SIDE_HTML = `<div class="s-priority-row">
-  <div class="s-priority-item good"><span>航空戰</span><b>互角</b></div>
-  <div class="s-priority-item bad"><span>航向</span><b>T字不利</b></div>
+const referenceSideHtml = (
+    air: { tier: TacTier; text: string } = { tier: 't-even', text: '互角' },
+    heading: { tier: TacTier; text: string } = { tier: 't-bad', text: 'T字不利' },
+) => `<div class="s-priority-row">
+  <div class="s-priority-item ${air.tier}"><span>航空戰</span><b>${esc(air.text)}</b></div>
+  <div class="s-priority-item ${heading.tier}"><span>航向</span><b>${esc(heading.text)}</b></div>
 </div>
 <div class="s-rank-row">
   ${rankResultHtml('A?', true, '戰鬥結果尚未結算；目前只顯示預測 rank', '勝利')}
@@ -2407,14 +2245,17 @@ const REFERENCE_SIDE_HTML = `<div class="s-priority-row">
     <span class="taiha-head">${esc(t('sortie.taihaWarning'))}</span><span class="taiha-hint">${esc(t('sortie.taihaRetreatNoEscort'))}</span><span class="taiha-flip" aria-hidden="true"></span>
   </button>
 </div>
-${nightEffectsHtml({ searchlight: 'unknown', 'night-contact': 'unknown', 'star-shell': 'unknown' }, 'main', '夜戰進入：主隊', 'off', '友軍艦隊未抵達')}
+${nightEffectsHtml({ searchlight: 'unknown', 'night-contact': 'unknown', 'star-shell': 'unknown' }, 'main', '夜戰進入：主隊', '友軍艦隊未抵達')}
 <div class="s-system-rail" aria-label="支援、陸航、索敵、觸接與對空 CI 狀態">
   ${systemSignal('support', '砲擊支援', '', 'on', '道中砲擊支援已抵達', 'shell', null, 'yamato')}
   ${systemSignal('lbas', '陸航抵達', '', 'on', '基地航空隊已抵達', null, null, 'yamato', 'tracker', 'anchor')}
   ${systemSignal('search', '成功', '', 'on', '索敵成功')}
-  ${systemSignal('contact', 'Type 48', '雙', 'on', '敵我雙方觸接', null, { icon: 9, short: '偵', name: '零式水上偵察機' })}
+  ${systemSignal('contact', 'Type 48', '雙', 'on', '', null, { icon: 9, short: '偵', name: '零式水上偵察機' })}
   ${systemSignal('aaci', 'Typ 48', '', 'on', '對空 CI：Typ 48 發動')}
 </div>`;
+const REFERENCE_SIDE_HTML = referenceSideHtml();
+// 制空與航向的 t-none 與 t-bad（喪失）：沒有航空戰、航向不明。
+const PRIORITY_NONE_SIDE_HTML = referenceSideHtml({ tier: 't-none', text: '無' }, { tier: 't-none', text: '不明' });
 
 const REFERENCE_ESCORT_ENEMY_NAMES = [
     '輕巡ツ級',
@@ -2437,7 +2278,7 @@ const referenceEnemyHtml = (names: string[], column: 'escort' | 'main') => names
     const flagship = column === 'main' && index === 0;
     const active = column === 'escort' && index === names.length - 1;
     const cls = `${flagship ? ' flagship' : ''}${active ? ' active' : ''}`;
-    const hpColor = flagship ? '#d9b84f' : active ? '#58a55c' : '#273246';
+    const hpColor = flagship ? '#d9b84f' : active ? 'var(--hp-ok)' : '#273246';
     const hpWidth = flagship ? '55%' : active ? '100%' : '0%';
     return `<div class="s-echip${cls}" title="${esc(name)}">
   <span class="s-echip-name">${esc(name)}</span>
@@ -2462,7 +2303,9 @@ const REFERENCE_SORTIE_HTML = `<div class="sortie-container">
   <div class="s-action-rail with-system"><div class="s-signal-line">${panelDropChip('Октябрьская революция')}</div></div>
 </div>`;
 
-// ── 完整出擊情境定義 ──────────────────────────────────────────────────────
+// 敵方 HP 未確認（info.unattributedEnemyDamage > 0）：血條淡化並加虛線外框。
+const HP_UNCONFIRMED_SORTIE_HTML = REFERENCE_SORTIE_HTML.replace('<div class="s-efleet-body">', '<div class="s-efleet-body hp-unconfirmed">');
+
 // ── 完整出擊情境定義 ──────────────────────────────────────────────────────
 const SCENES = [
     {
@@ -2487,6 +2330,13 @@ const SCENES = [
         note: '以參考畫面校正：E3 甲斬殺期、10 個節點（非戰鬥藍色／能動分歧白色／目前節點藍綠光暈）、敵方連合艦隊隨伴與主隊雙欄。',
         current: REFERENCE_SORTIE_HTML,
         proposed: REFERENCE_SORTIE_HTML,
+    },
+    {
+        id: 'hp-unconfirmed',
+        label: '敵 HP 未確認｜無航空戰與航向不明',
+        note: '敵方血條區加上 hp-unconfirmed（淡化＋虛線外框）；戰況列兩格都是 t-none（無航空戰、航向不明）。',
+        current: HP_UNCONFIRMED_SORTIE_HTML,
+        proposed: HP_UNCONFIRMED_SORTIE_HTML,
     },
     {
         id: 'combined-fleet',
@@ -2577,13 +2427,13 @@ const SCENES = [
             <div class="s-map-id">E3<i>甲</i></div>
             ${normalGaugeHtml(720, 5200, 14)}
             <div class="s-nodes">
-              <div class="s-node visited">A</div>
-              <div class="s-node visited">D</div>
-              <div class="s-node visited">F</div>
-              <div class="s-node visited">H</div>
-              <div class="s-node visited">J</div>
-              <div class="s-node visited">L</div>
-              <div class="s-node visited">O</div>
+              <div class="s-node visited" title="A">A</div>
+              <div class="s-node visited" title="D">D</div>
+              <div class="s-node visited" title="F">F</div>
+              <div class="s-node visited" title="H">H</div>
+              <div class="s-node visited" title="J">J</div>
+              <div class="s-node visited" title="L">L</div>
+              <div class="s-node visited" title="O">O</div>
               ${sortieNodeHtml('Z', true, true)}
             </div>
           </div>
@@ -2621,13 +2471,13 @@ const SCENES = [
             <div class="s-map-id">E3<i>甲</i></div>
             ${normalGaugeHtml(720, 5200, 14)}
             <div class="s-nodes">
-              <div class="s-node visited">A</div>
-              <div class="s-node visited">D</div>
-              <div class="s-node visited">F</div>
-              <div class="s-node visited">H</div>
-              <div class="s-node visited">J</div>
-              <div class="s-node visited">L</div>
-              <div class="s-node visited">O</div>
+              <div class="s-node visited" title="A">A</div>
+              <div class="s-node visited" title="D">D</div>
+              <div class="s-node visited" title="F">F</div>
+              <div class="s-node visited" title="H">H</div>
+              <div class="s-node visited" title="J">J</div>
+              <div class="s-node visited" title="L">L</div>
+              <div class="s-node visited" title="O">O</div>
               ${sortieNodeHtml('Z', true, true)}
             </div>
           </div>
@@ -2670,13 +2520,13 @@ const SCENES = [
             <div class="s-map-id">E3<i>甲</i></div>
             ${normalGaugeHtml(720, 5200, 14)}
             <div class="s-nodes">
-              <div class="s-node visited">A</div>
-              <div class="s-node visited">D</div>
-              <div class="s-node visited">F</div>
-              <div class="s-node visited">H</div>
-              <div class="s-node visited">J</div>
-              <div class="s-node visited">L</div>
-              <div class="s-node visited">O</div>
+              <div class="s-node visited" title="A">A</div>
+              <div class="s-node visited" title="D">D</div>
+              <div class="s-node visited" title="F">F</div>
+              <div class="s-node visited" title="H">H</div>
+              <div class="s-node visited" title="J">J</div>
+              <div class="s-node visited" title="L">L</div>
+              <div class="s-node visited" title="O">O</div>
               ${sortieNodeHtml('Z', true, true)}
             </div>
           </div>
@@ -2714,13 +2564,13 @@ const SCENES = [
             <div class="s-map-id">E3<i>甲</i></div>
             ${normalGaugeHtml(720, 5200, 14)}
             <div class="s-nodes">
-              <div class="s-node visited">A</div>
-              <div class="s-node visited">D</div>
-              <div class="s-node visited">F</div>
-              <div class="s-node visited">H</div>
-              <div class="s-node visited">J</div>
-              <div class="s-node visited">L</div>
-              <div class="s-node visited">O</div>
+              <div class="s-node visited" title="A">A</div>
+              <div class="s-node visited" title="D">D</div>
+              <div class="s-node visited" title="F">F</div>
+              <div class="s-node visited" title="H">H</div>
+              <div class="s-node visited" title="J">J</div>
+              <div class="s-node visited" title="L">L</div>
+              <div class="s-node visited" title="O">O</div>
               ${sortieNodeHtml('Z', true, true)}
             </div>
           </div>
@@ -2763,10 +2613,10 @@ const SCENES = [
             <div class="s-map-id">6-5</div>
             ${normalGaugeHtml(600, 4000, 15)}
             <div class="s-nodes">
-              <div class="s-node visited">A</div>
-              <div class="s-node visited">C</div>
-              <div class="s-node visited">D</div>
-              <div class="s-node visited">G</div>
+              <div class="s-node visited" title="A">A</div>
+              <div class="s-node visited" title="C">C</div>
+              <div class="s-node visited" title="D">D</div>
+              <div class="s-node visited" title="G">G</div>
               ${sortieNodeHtml('M', true, true)}
             </div>
           </div>
@@ -2793,10 +2643,10 @@ const SCENES = [
             <div class="s-map-id">6-5</div>
             ${normalGaugeHtml(600, 4000, 15)}
             <div class="s-nodes">
-              <div class="s-node visited">A</div>
-              <div class="s-node visited">C</div>
-              <div class="s-node visited">D</div>
-              <div class="s-node visited">G</div>
+              <div class="s-node visited" title="A">A</div>
+              <div class="s-node visited" title="C">C</div>
+              <div class="s-node visited" title="D">D</div>
+              <div class="s-node visited" title="G">G</div>
               ${sortieNodeHtml('M', true, true)}
             </div>
           </div>
@@ -2828,10 +2678,10 @@ const SCENES = [
             <div class="s-map-id">6-5</div>
             ${normalGaugeHtml(2400, 4800, 50)}
             <div class="s-nodes">
-              <div class="s-node visited">A</div>
-              <div class="s-node visited">C</div>
-              <div class="s-node visited">D</div>
-              <div class="s-node">G</div>
+              <div class="s-node visited" title="A">A</div>
+              <div class="s-node visited" title="C">C</div>
+              <div class="s-node visited" title="D">D</div>
+              <div class="s-node" title="G">G</div>
               ${sortieNodeHtml('M', false, true)}
             </div>
           </div>
@@ -2858,10 +2708,10 @@ const SCENES = [
             <div class="s-map-id">6-5</div>
             ${normalGaugeHtml(2400, 4800, 50)}
             <div class="s-nodes">
-              <div class="s-node visited">A</div>
-              <div class="s-node visited">C</div>
-              <div class="s-node visited">D</div>
-              <div class="s-node">G</div>
+              <div class="s-node visited" title="A">A</div>
+              <div class="s-node visited" title="C">C</div>
+              <div class="s-node visited" title="D">D</div>
+              <div class="s-node" title="G">G</div>
               ${sortieNodeHtml('M', false, true)}
             </div>
           </div>
@@ -2893,10 +2743,10 @@ const SCENES = [
             <div class="s-map-id">6-5</div>
             ${normalGaugeHtml(2400, 4800, 50)}
             <div class="s-nodes">
-              <div class="s-node visited">A</div>
-              <div class="s-node visited">C</div>
-              <div class="s-node visited">D</div>
-              <div class="s-node">G</div>
+              <div class="s-node visited" title="A">A</div>
+              <div class="s-node visited" title="C">C</div>
+              <div class="s-node visited" title="D">D</div>
+              <div class="s-node" title="G">G</div>
               ${sortieNodeHtml('M', false, true)}
             </div>
           </div>
@@ -2923,10 +2773,10 @@ const SCENES = [
             <div class="s-map-id">6-5</div>
             ${normalGaugeHtml(2400, 4800, 50)}
             <div class="s-nodes">
-              <div class="s-node visited">A</div>
-              <div class="s-node visited">C</div>
-              <div class="s-node visited">D</div>
-              <div class="s-node">G</div>
+              <div class="s-node visited" title="A">A</div>
+              <div class="s-node visited" title="C">C</div>
+              <div class="s-node visited" title="D">D</div>
+              <div class="s-node" title="G">G</div>
               ${sortieNodeHtml('M', false, true)}
             </div>
           </div>
@@ -2965,13 +2815,13 @@ const SCENES = [
             <div class="s-map-id">E3<i>甲</i></div>
             ${normalGaugeHtml(720, 5200, 14)}
             <div class="s-nodes">
-              <div class="s-node visited">A</div>
-              <div class="s-node visited">D</div>
-              <div class="s-node visited">F</div>
-              <div class="s-node visited">H</div>
-              <div class="s-node visited">J</div>
-              <div class="s-node visited">L</div>
-              <div class="s-node visited">O</div>
+              <div class="s-node visited" title="A">A</div>
+              <div class="s-node visited" title="D">D</div>
+              <div class="s-node visited" title="F">F</div>
+              <div class="s-node visited" title="H">H</div>
+              <div class="s-node visited" title="J">J</div>
+              <div class="s-node visited" title="L">L</div>
+              <div class="s-node visited" title="O">O</div>
               ${sortieNodeHtml('Z', true, true)}
             </div>
           </div>
@@ -3006,13 +2856,13 @@ const SCENES = [
             <div class="s-map-id">E3<i>甲</i></div>
             ${normalGaugeHtml(720, 5200, 14)}
             <div class="s-nodes">
-              <div class="s-node visited">A</div>
-              <div class="s-node visited">D</div>
-              <div class="s-node visited">F</div>
-              <div class="s-node visited">H</div>
-              <div class="s-node visited">J</div>
-              <div class="s-node visited">L</div>
-              <div class="s-node visited">O</div>
+              <div class="s-node visited" title="A">A</div>
+              <div class="s-node visited" title="D">D</div>
+              <div class="s-node visited" title="F">F</div>
+              <div class="s-node visited" title="H">H</div>
+              <div class="s-node visited" title="J">J</div>
+              <div class="s-node visited" title="L">L</div>
+              <div class="s-node visited" title="O">O</div>
               ${sortieNodeHtml('Z', true, true)}
             </div>
           </div>
@@ -3052,13 +2902,13 @@ const SCENES = [
             <div class="s-map-id">E3<i>甲</i></div>
             ${normalGaugeHtml(720, 5200, 14)}
             <div class="s-nodes">
-              <div class="s-node visited">A</div>
-              <div class="s-node visited">D</div>
-              <div class="s-node visited">F</div>
-              <div class="s-node visited">H</div>
-              <div class="s-node visited">J</div>
-              <div class="s-node visited">L</div>
-              <div class="s-node visited">O</div>
+              <div class="s-node visited" title="A">A</div>
+              <div class="s-node visited" title="D">D</div>
+              <div class="s-node visited" title="F">F</div>
+              <div class="s-node visited" title="H">H</div>
+              <div class="s-node visited" title="J">J</div>
+              <div class="s-node visited" title="L">L</div>
+              <div class="s-node visited" title="O">O</div>
               ${sortieNodeHtml('Z', true, true)}
             </div>
           </div>
@@ -3093,13 +2943,13 @@ const SCENES = [
             <div class="s-map-id">E3<i>甲</i></div>
             ${normalGaugeHtml(720, 5200, 14)}
             <div class="s-nodes">
-              <div class="s-node visited">A</div>
-              <div class="s-node visited">D</div>
-              <div class="s-node visited">F</div>
-              <div class="s-node visited">H</div>
-              <div class="s-node visited">J</div>
-              <div class="s-node visited">L</div>
-              <div class="s-node visited">O</div>
+              <div class="s-node visited" title="A">A</div>
+              <div class="s-node visited" title="D">D</div>
+              <div class="s-node visited" title="F">F</div>
+              <div class="s-node visited" title="H">H</div>
+              <div class="s-node visited" title="J">J</div>
+              <div class="s-node visited" title="L">L</div>
+              <div class="s-node visited" title="O">O</div>
               ${sortieNodeHtml('Z', true, true)}
             </div>
           </div>
@@ -3139,13 +2989,13 @@ const SCENES = [
             <div class="s-map-id">E3<i>甲</i></div>
             ${normalGaugeHtml(720, 5200, 14)}
             <div class="s-nodes">
-              <div class="s-node visited">A</div>
-              <div class="s-node visited">D</div>
-              <div class="s-node visited">F</div>
-              <div class="s-node visited">H</div>
-              <div class="s-node visited">J</div>
-              <div class="s-node visited">L</div>
-              <div class="s-node visited">O</div>
+              <div class="s-node visited" title="A">A</div>
+              <div class="s-node visited" title="D">D</div>
+              <div class="s-node visited" title="F">F</div>
+              <div class="s-node visited" title="H">H</div>
+              <div class="s-node visited" title="J">J</div>
+              <div class="s-node visited" title="L">L</div>
+              <div class="s-node visited" title="O">O</div>
               ${sortieNodeHtml('Z', true, true)}
             </div>
           </div>
@@ -3180,13 +3030,13 @@ const SCENES = [
             <div class="s-map-id">E3<i>甲</i></div>
             ${normalGaugeHtml(720, 5200, 14)}
             <div class="s-nodes">
-              <div class="s-node visited">A</div>
-              <div class="s-node visited">D</div>
-              <div class="s-node visited">F</div>
-              <div class="s-node visited">H</div>
-              <div class="s-node visited">J</div>
-              <div class="s-node visited">L</div>
-              <div class="s-node visited">O</div>
+              <div class="s-node visited" title="A">A</div>
+              <div class="s-node visited" title="D">D</div>
+              <div class="s-node visited" title="F">F</div>
+              <div class="s-node visited" title="H">H</div>
+              <div class="s-node visited" title="J">J</div>
+              <div class="s-node visited" title="L">L</div>
+              <div class="s-node visited" title="O">O</div>
               ${sortieNodeHtml('Z', true, true)}
             </div>
           </div>
@@ -3226,13 +3076,13 @@ const SCENES = [
             <div class="s-map-id">E3<i>甲</i></div>
             ${normalGaugeHtml(720, 5200, 14)}
             <div class="s-nodes">
-              <div class="s-node visited">A</div>
-              <div class="s-node visited">D</div>
-              <div class="s-node visited">F</div>
-              <div class="s-node visited">H</div>
-              <div class="s-node visited">J</div>
-              <div class="s-node visited">L</div>
-              <div class="s-node visited">O</div>
+              <div class="s-node visited" title="A">A</div>
+              <div class="s-node visited" title="D">D</div>
+              <div class="s-node visited" title="F">F</div>
+              <div class="s-node visited" title="H">H</div>
+              <div class="s-node visited" title="J">J</div>
+              <div class="s-node visited" title="L">L</div>
+              <div class="s-node visited" title="O">O</div>
               ${sortieNodeHtml('Z', true, true)}
             </div>
           </div>
@@ -3267,13 +3117,13 @@ const SCENES = [
             <div class="s-map-id">E3<i>甲</i></div>
             ${normalGaugeHtml(720, 5200, 14)}
             <div class="s-nodes">
-              <div class="s-node visited">A</div>
-              <div class="s-node visited">D</div>
-              <div class="s-node visited">F</div>
-              <div class="s-node visited">H</div>
-              <div class="s-node visited">J</div>
-              <div class="s-node visited">L</div>
-              <div class="s-node visited">O</div>
+              <div class="s-node visited" title="A">A</div>
+              <div class="s-node visited" title="D">D</div>
+              <div class="s-node visited" title="F">F</div>
+              <div class="s-node visited" title="H">H</div>
+              <div class="s-node visited" title="J">J</div>
+              <div class="s-node visited" title="L">L</div>
+              <div class="s-node visited" title="O">O</div>
               ${sortieNodeHtml('Z', true, true)}
             </div>
           </div>
@@ -3356,6 +3206,7 @@ const PROPOSED_SIDES: Record<string, string> = {
     'fcf-striking': STRIKING_FCF_SIDE_HTML,
     'fcf-torpedo': TORPEDO_FCF_SIDE_HTML,
     'fcf-none': NO_RETREAT_SIDE_HTML,
+    'hp-unconfirmed': PRIORITY_NONE_SIDE_HTML,
 };
 
 const CURRENT_SIDES: Record<string, string> = {
@@ -3979,8 +3830,8 @@ for (const lang of ['zh-TW', 'en', 'ja'] as const) {
                   <div class="s-efleet-body"><div class="s-ecol-body"></div><div class="s-ecol-body"></div></div>
                   <div class="s-eside">
                     <div class="s-priority-row">
-                      <div class="s-priority-item good"><span>${esc(t('sortie.airBattle'))}</span><b>${esc(t('seiku.superior'))}</b></div>
-                      <div class="s-priority-item warn"><span>${esc(t('sortie.heading'))}</span><b>${esc(t('eng.parallel'))}</b></div>
+                      <div class="s-priority-item t-good"><span>${esc(t('sortie.airBattle'))}</span><b>${esc(t('seiku.superior'))}</b></div>
+                      <div class="s-priority-item t-even"><span>${esc(t('sortie.heading'))}</span><b>${esc(t('eng.parallel'))}</b></div>
                     </div>
                     <div style="flex:1"></div>
                     <div class="s-night-effects">
@@ -3992,7 +3843,7 @@ for (const lang of ['zh-TW', 'en', 'ja'] as const) {
                                 </button>
                                 <div id="${cid('friendly')}" class="s-friendly-hover s-tac-card" role="region" aria-label="${esc(t('sortie.tacHeadFriendly'))}">${opts.hoverByKind.friendly}</div>
                               </span>`
-                            : `<span class="s-friendly-fleet off"><img src="../public/icons/tactical/friendly-anchor.png" alt="" /></span>`}
+                            : `<span class="s-friendly-fleet off" role="img" aria-label="${esc(t('sortie.friendlyFleetNone'))}" title="${esc(t('sortie.friendlyFleetNone'))}"><img src="../public/icons/tactical/friendly-anchor.png" alt="" aria-hidden="true" /></span>`}
                       </div>
                     </div>
                   </div>
@@ -4087,6 +3938,10 @@ for (const lang of ['zh-TW', 'en', 'ja'] as const) {
             [],
             mapTargets(battle615.enemyIds, battle615.friendly!.targets.main),
         );
+        // 只有 api_friendly_info 名單、尚無戰果：與完整卡同一元件，卡頭不列總傷。
+        const friendlyRosterOnlyHover = sortieFriendlyRosterHoverHtml(
+            battle615.friendly!.ships.map(s => st.shipName(s.mst)),
+        );
         const lbasJetSeikuHover = sortieLbasHoverHtml(
             {
                 sent: 84, lost: 9, damage: 280,
@@ -4121,6 +3976,8 @@ for (const lang of ['zh-TW', 'en', 'ja'] as const) {
             buildCard('Friendly · 61-5 Boss (Night · Star Shell)', { cardKey: 'friendly', pin: 'friendly', hoverByKind: { friendly: friendly615Hover } }),
             buildCard('Friendly · Target Fleet Unknown', { cardKey: 'friendly-unk-target', pin: 'friendly', hoverByKind: { friendly: friendlyUnknownTargetHover } }),
             buildCard('Friendly · Roster Unknown', { cardKey: 'friendly-unk-roster', pin: 'friendly', hoverByKind: { friendly: friendlyUnknownRosterHover } }),
+            buildCard('Friendly · Roster Only (names, no battle detail)', { cardKey: 'friendly-roster', pin: 'friendly', hoverByKind: { friendly: friendlyRosterOnlyHover } }),
+            buildCard('Friendly · None (not observed)', { cardKey: 'friendly-none', hoverByKind: {} }),
             buildCard('Interactive · Click / Hover / Esc (All 3 live)', {
                 cardKey: 'interactive',
                 hoverByKind: { support: support615Hover, lbas: lbas613Hover, friendly: friendly615Hover },
