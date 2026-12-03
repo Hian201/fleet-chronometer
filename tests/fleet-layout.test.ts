@@ -37,7 +37,8 @@ describe('編成版面', () => {
         expect(preview).toContain('used > FLEET_SAFE_HEIGHT');
         expect(preview).toContain("+ FLEET_SAFE_HEIGHT + 'px 安全線'");
         expect(preview).not.toContain('760px 安全線');
-        expect(expedPreview).toContain('const FLEET_LAYOUT_GOAL = 730;');
+        expect(expedPreview).toContain('export const FLEET_LAYOUT_GOAL = 730;');
+        expect(expedEditorialPreview).toContain('bottom>${FLEET_LAYOUT_GOAL}');
     });
 
     it('正式面板內容區固定 370px 寬、850px 高，資訊區仍固定 270px', () => {
@@ -136,7 +137,7 @@ describe('編成版面', () => {
         expect(css).toMatch(/\.check-row \.num\s*\{[^}]*text-align:\s*right/);
         expect(expedPreview).toContain("id: 'max-12'");
         expect(expedPreview).toContain('不截斷');
-        expect(expedPreview).toContain('370×850');
+        expect(expedEditorialPreview).toContain('370 × 850');
         expect(expedEditorialPreview).toContain('data-scene="max-12"');
         expect(expedEditorialPreview).toContain('class="exped-check-group"');
     });

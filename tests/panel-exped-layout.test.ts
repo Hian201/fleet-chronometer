@@ -61,9 +61,9 @@ describe('遠征收益與門檻版面', () => {
         expect(panelMain).toContain('[...unmet, ...unknown, ...met]');
     });
 
-    it('繁中最長艦種條件作為雙欄換行壓測', () => {
+    it('預覽以正式文案的最長艦種條件作為雙欄換行壓測', () => {
         const preview = readFileSync(new URL('../tools/preview/panel-exped-editorial.ts', import.meta.url), 'utf8');
-        expect(preview).toContain('輕空母/空母/水母/裝甲空母 2艘以上');
+        expect(preview).toContain('types([7, 11, 16, 18], 2)');
         expect(preview).toContain('高密度＋長華語');
     });
 
