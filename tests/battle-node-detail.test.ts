@@ -15,6 +15,9 @@ import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { analyzeBattle, predictRank } from '../utils/battle';
 import type { BattleShipView } from '../utils/battle-types';
+import { GameState } from '../utils/state';
+import { sortieFriendlyHoverHtml, sortieLbasHoverHtml, sortieSupportAriaLabel, sortieSupportHoverHtml } from '../entrypoints/panel/sortie-tactical-hover';
+import { setLang } from '../utils/ui-i18n';
 
 const load = (name: string) => JSON.parse(readFileSync(new URL(`../samples/${name}`, import.meta.url), 'utf8'));
 
@@ -79,6 +82,61 @@ describe('基地航空隊戰果彙總', () => {
         const ec = load('6-5-ec_battle.json');
         expect(analyze(ec).lbas!.waves.every(w => w.baseId === 0)).toBe(true);
     });
+
+    it('61-3 節點53：逐波敵機擊落與逐敵艦累計傷害／暴擊／擊沉與真封包一致', () => {
+        const sample613 = load('61-3.json');
+        const boss = sample613.battles.find((b: any) => b.node === 53);
+        const view = analyzeBattle([boss.data, boss.yasen], { main: [], escort: [] });
+        const lbas = view.lbas!;
+        expect(lbas.waves.map(w => [w.enemyLost, w.enemyPlanes])).toEqual([
+            [96, 466], [73, 370], [73, 297], [74, 224],
+        ]);
+        expect(lbas.targets.main).toEqual([
+            { damage: 0, crit: false, sunk: false },
+            { damage: 0, crit: false, sunk: false },
+            { damage: 90, crit: false, sunk: false },
+            { damage: 50, crit: false, sunk: false },
+            { damage: 0, crit: false, sunk: false },
+            { damage: 0, crit: false, sunk: false },
+        ]);
+        // 隨伴 1–4 號艦在陸航階段結束時 HP 均歸零，4 號艦另有 wave 1 api_ecl_flag=1 暴擊；
+        // 後續夜戰造成的擊沉不得混進陸航擊沉。
+        expect(lbas.targets.escort).toEqual([
+            { damage: 181, crit: false, sunk: true },
+            { damage: 162, crit: false, sunk: true },
+            { damage: 83, crit: false, sunk: true },
+            { damage: 106, crit: true, sunk: true },
+            { damage: 0, crit: false, sunk: false },
+            { damage: 0, crit: false, sunk: false },
+        ]);
+        const targetSum = [...lbas.targets.main, ...lbas.targets.escort].reduce((n, t) => n + t.damage, 0);
+        expect(targetSum).toBe(lbas.damage);
+    });
+
+    it('sortieLbasHoverHtml：輸出波次欄、艦位編號、敵艦雙欄與無基地編號回退文案', () => {
+        const ec = load('6-5-ec_battle.json');
+        const view = analyze(ec);
+        setLang('zh-TW');
+        const htmlZh = sortieLbasHoverHtml(view.lbas!, {
+            main: view.lbas!.targets.main.map((t, i) => ({ name: `主${i + 1}`, ...t })),
+            escort: view.lbas!.targets.escort.map((t, i) => ({ name: `隨${i + 1}`, ...t })),
+        });
+        expect(htmlZh).toContain('<span class="wave">1</span>');
+        expect(htmlZh).toContain('<span class="base zero">—</span>');
+        expect(htmlZh).toContain('<span class="sd-hit">68</span><span class="sd-tot">/277</span>');
+        expect(htmlZh).toContain('<span class="s-tac-pos">1</span>');
+        expect(htmlZh).toContain('title="隨1"');
+        expect(htmlZh).toContain('s-tac-grid two-col');
+        expect(htmlZh).toContain('−177');
+        setLang('en');
+        const htmlEn = sortieLbasHoverHtml(view.lbas!, {
+            main: view.lbas!.targets.main.map((t, i) => ({ name: `M${i + 1}`, ...t })),
+            escort: [],
+        });
+        expect(htmlEn).toContain('<span class="wave">1</span>');
+        expect(htmlEn).toContain('s-tac-grid one-col');
+        setLang('ja');
+    });
 });
 
 describe('支援艦隊戰果彙總', () => {
@@ -132,6 +190,268 @@ describe('支援艦隊戰果彙總', () => {
         const phase51 = analyze(node51.data).timeline!.phases.find(p => p.kind === 'supportShell')!;
         expect(phase51.events.map(event => [event.defenderIndex, event.damage])).toEqual([[1, 175], [2, 11]]);
     });
+
+    it('支援戰果彙總：砲擊聯合逐艦暴擊擊沉與航空對潛出擊損失與真封包一致', () => {
+        const s615 = load('61-5-jibun-rengou-node52.json');
+        const boss = s615.battles.find((b: any) => b.node === 55);
+        const bossSupport = analyze(boss.data).support!;
+        expect(bossSupport.air).toBeUndefined();
+        expect(bossSupport.targets.main.every(t => t.damage === 0)).toBe(true);
+        expect(bossSupport.targets.escort).toEqual([
+            { damage: 0, crit: false, sunk: false },
+            { damage: 123, crit: false, sunk: true },
+            { damage: 329, crit: true, sunk: true },
+            { damage: 0, crit: false, sunk: false },
+            { damage: 0, crit: false, sunk: false },
+            { damage: 0, crit: false, sunk: false },
+        ]);
+
+        const asw = s615.battles.find((b: any) => b.node === 1);
+        const aswSupport = analyze(asw.data).support!;
+        expect(aswSupport.air).toEqual({ sent: 260, lost: 2, enemyPlanes: 0, enemyLost: 0 });
+        expect(aswSupport.targets.main).toEqual([
+            { damage: 3, crit: false, sunk: false },
+            { damage: 0, crit: false, sunk: false },
+            { damage: 90, crit: true, sunk: true },
+            { damage: 42, crit: false, sunk: false },
+        ]);
+
+        setLang('zh-TW');
+        const html = sortieSupportHoverHtml(aswSupport, ['艦A', '艦B'], {
+            main: aswSupport.targets.main.map((t, i) => ({ name: `敵${i + 1}`, ...t })),
+            escort: [],
+        });
+        expect(html).toContain('對潛支援');
+        expect(html).toContain('出擊 260 機');
+        expect(html).toContain('−90★');
+        setLang('ja');
+    });
+
+    it('同節點日夜雙支援：各自歸屬所屬艦隊，且不把後續本隊砲擊擊沉誤算給支援', () => {
+        const view = analyzeBattle([
+            {
+                api_f_nowhps: [60, 60], api_f_maxhps: [60, 60],
+                api_e_nowhps: [20, 30], api_e_maxhps: [20, 30],
+                api_ship_ke: [1501, 1502],
+                api_support_flag: 2,
+                api_support_info: {
+                    api_support_airatack: null,
+                    api_support_hourai: {
+                        api_deck_id: 3, api_ship_id: [101, 102],
+                        api_cl_list: [1, 0], api_damage: [7, 0],
+                    },
+                },
+                api_hougeki1: {
+                    api_at_eflag: [0], api_at_list: [0], api_df_list: [[0]],
+                    api_damage: [[25]], api_cl_list: [[1]],
+                },
+            },
+            {
+                api_f_nowhps: [60, 60], api_f_maxhps: [60, 60],
+                api_e_nowhps: [0, 30], api_e_maxhps: [20, 30],
+                api_ship_ke: [1501, 1502],
+                api_n_support_flag: 2,
+                api_n_support_info: {
+                    api_support_airatack: null,
+                    api_support_hourai: {
+                        api_deck_id: 4, api_ship_id: [201, 202],
+                        api_cl_list: [0, 2], api_damage: [0, 9],
+                    },
+                },
+            },
+        ], { main: [], escort: [] });
+        const sup = view.support!;
+        expect(sup.damage).toBe(16);
+        // 敵 1 號艦是後續本隊砲擊擊沉，不是日間支援擊沉，兩處都不得標 sunk: true。
+        expect(sup.targets.main).toEqual([
+            { damage: 7, crit: false, sunk: false },
+            { damage: 9, crit: true, sunk: false },
+        ]);
+        expect(sup.waves).toHaveLength(2);
+        expect(sup.waves![0]).toMatchObject({
+            phase: 'day', deckId: 3, damage: 7, shipIds: [101, 102],
+            targets: { main: [{ damage: 7, crit: false, sunk: false }, { damage: 0, crit: false, sunk: false }], escort: [] },
+        });
+        expect(sup.waves![1]).toMatchObject({
+            phase: 'night', deckId: 4, damage: 9, shipIds: [201, 202],
+            targets: { main: [{ damage: 0, crit: false, sunk: false }, { damage: 9, crit: true, sunk: false }], escort: [] },
+        });
+
+        setLang('zh-TW');
+        const html = sortieSupportHoverHtml(
+            sup,
+            ['日艦1', '日艦2'],
+            { main: [{ name: '敵1', ...sup.targets.main[0] }, { name: '敵2', ...sup.targets.main[1] }], escort: [] },
+            sup.waves!.map(w => ({
+                phase: w.phase, kind: w.kind, deckId: w.deckId, damage: w.damage,
+                shipNames: w.deckId === 3 ? ['日艦1', '日艦2'] : ['夜艦1', '夜艦2'],
+                enemies: { main: w.targets.main.map((t, i) => ({ name: `敵${i + 1}`, ...t })), escort: [] },
+            })),
+        );
+        expect(html).toContain('日間・砲擊支援');
+        expect(html).toContain('第3艦隊');
+        expect(html).toContain('夜間・砲擊支援');
+        expect(html).toContain('第4艦隊');
+        expect(html).not.toContain('s-tac-row sunk');
+        // 多批支援的按鈕讀屏名稱只念總傷，不把兩批合計歸給第 3 艦隊。
+        expect(sortieSupportAriaLabel(sup, ['日艦1', '日艦2'])).toBe('支援艦隊，總傷 16');
+        setLang('en');
+        expect(sortieSupportAriaLabel(sup, ['Ship1'])).toBe('Support fleet, total damage 16');
+        setLang('ja');
+        expect(sortieSupportAriaLabel(sup, ['艦1'])).toBe('支援艦隊、合計与ダメージ 16');
+    });
+
+    it('友軍戰果彙總：61-5 Boss 夜戰的照明彈、逐艦輸出與敵艦傷害／暴擊與真封包一致', () => {
+        const s615 = load('61-5-jibun-rengou-node52.json');
+        const boss = s615.battles.find((b: any) => b.node === 55);
+        const view = analyzeBattle([boss.data, boss.yasen], { main: [], escort: [] });
+        const fr = view.friendly!;
+        expect(fr).not.toBeNull();
+        expect(fr.starShell).toBe(true);
+        expect(fr.targetFleet).toBe('main');
+        expect(fr.damage).toBe(995);
+        expect(fr.ships).toEqual([
+            { mst: 546, damage: 81, crit: false },
+            { mst: 955, damage: 283, crit: true },
+            { mst: 981, damage: 177, crit: true },
+            { mst: 688, damage: 115, crit: false },
+            { mst: 118, damage: 339, crit: false },
+        ]);
+        expect(fr.targets.main.map(t => ({ damage: t.damage, crit: t.crit }))).toEqual([
+            { damage: 0, crit: false },
+            { damage: 292, crit: true },
+            { damage: 0, crit: false },
+            { damage: 283, crit: true },
+            { damage: 0, crit: false },
+            { damage: 420, crit: false },
+        ]);
+        setLang('zh-TW');
+        const html = sortieFriendlyHoverHtml(
+            fr,
+            fr.ships.map(s => ({ name: `#${s.mst}`, damage: s.damage, crit: s.crit })),
+            fr.targets.main.map((t, i) => ({ name: `敵${i + 1}`, ...t })),
+        );
+        expect(html).toContain('照明彈');
+        expect(html).toContain('友軍輸出');
+        expect(html).toContain('敵主隊承傷');
+        expect(html).toContain('283★');
+        expect(html).toContain('−292★');
+        expect(html).toContain('data-tac-close');
+        setLang('ja');
+    });
+
+    it('友軍目標艦隊不明（敵聯合缺 api_active_deck）：保留總傷與友軍輸出，不把承傷硬歸給敵主隊', () => {
+        const s615 = load('61-5-jibun-rengou-node52.json');
+        const boss = s615.battles.find((b: any) => b.node === 55);
+        const yasenWithoutActive = { ...boss.yasen };
+        delete yasenWithoutActive.api_active_deck;
+        const view = analyzeBattle([boss.data, yasenWithoutActive], { main: [], escort: [] });
+        expect(view.nightTarget).toBe('unknown');
+        expect(view.rank).toBe('?');
+        expect(view.unattributedEnemyDamage).toBeGreaterThanOrEqual(995);
+        const frPhase = view.timeline!.phases.find(p => p.kind === 'friendlyShelling')!;
+        expect(frPhase.enemyDamage).toBe(995);
+        expect(frPhase.events.filter(e => e.attackerSide === 'friendly').every(
+            e => e.defenderIndex === null && e.beforeHp === null && e.afterHp === null && !e.sunk,
+        )).toBe(true);
+        const fr = view.friendly!;
+        expect(fr).not.toBeNull();
+        expect(fr.targetFleet).toBe('unknown');
+        expect(fr.damage).toBe(995);
+        expect(fr.ships.map(s => s.damage)).toEqual([81, 283, 177, 115, 339]);
+        expect(fr.targets.main.every(t => t.damage === 0 && !t.crit && !t.sunk)).toBe(true);
+        expect(fr.targets.escort.every(t => t.damage === 0 && !t.crit && !t.sunk)).toBe(true);
+
+        setLang('zh-TW');
+        const html = sortieFriendlyHoverHtml(
+            fr,
+            fr.ships.map(s => ({ name: `#${s.mst}`, damage: s.damage, crit: s.crit })),
+            fr.targets.main.map((t, i) => ({ name: `敵${i + 1}`, ...t })),
+        );
+        expect(html).toContain('s-tac-grid one-col');
+        expect(html).toContain('友軍輸出');
+        expect(html).toContain('敵方目標艦隊未明');
+        expect(html).not.toContain('敵主隊承傷');
+        expect(html).not.toContain('敵隨伴承傷');
+        setLang('ja');
+    });
+
+    it('友軍目標不明時不誤扣敵主隊 HP、保留未歸因傷害並將預測評級標為未確認', () => {
+        const makePacket = (activeDeck?: number[]) => ({
+            api_f_nowhps: [40], api_f_maxhps: [40],
+            api_e_nowhps: [11], api_e_maxhps: [11], api_ship_ke: [1501],
+            api_e_nowhps_combined: [15], api_e_maxhps_combined: [15], api_ship_ke_combined: [1502],
+            ...(activeDeck ? { api_active_deck: activeDeck } : {}),
+            api_friendly_info: { api_ship_id: [546] },
+            api_friendly_battle: {
+                api_hougeki: {
+                    api_at_eflag: [0], api_at_list: [0],
+                    api_df_list: [[0]], api_damage: [[12]], api_cl_list: [[1]],
+                },
+            },
+        });
+        // 有 api_active_deck=[1, 2] 確認打隨伴：敵主隊維持 11、隨伴降到 3、預測 B 勝。
+        const confirmed = analyzeBattle([makePacket([1, 2])], { main: [], escort: [] });
+        expect(confirmed.resultFleets!.enemyMain[0].hp).toBe(11);
+        expect(confirmed.resultFleets!.enemyEscort[0].hp).toBe(3);
+        expect(confirmed.rank).toBe('B');
+        expect(confirmed.unattributedEnemyDamage).toBeUndefined();
+
+        // 移除 api_active_deck：敵主隊與隨伴 HP 皆維持戰前值，保留 12 點未歸因傷害，評級標為 '?'。
+        const unknown = analyzeBattle([makePacket()], { main: [], escort: [] });
+        expect(unknown.resultFleets!.enemyMain[0].hp).toBe(11);
+        expect(unknown.resultFleets!.enemyEscort[0].hp).toBe(15);
+        expect(unknown.unattributedEnemyDamage).toBe(12);
+        expect(unknown.rank).toBe('?');
+        expect(unknown.friendly!.damage).toBe(12);
+        expect(unknown.friendly!.ships).toEqual([{ mst: 546, damage: 12, crit: false }]);
+        const phase = unknown.timeline!.phases.find(p => p.kind === 'friendlyShelling')!;
+        expect(phase.enemyDamage).toBe(12);
+        expect(phase.events[0]).toMatchObject({
+            attackerSide: 'friendly', attackerIndex: 0,
+            defenderSide: 'enemy', defenderIndex: null,
+            damage: 12, beforeHp: null, afterHp: null, sunk: false,
+        });
+    });
+
+    it('僅有 api_friendly_battle 而缺 api_friendly_info：仍判定友軍抵達、保留總傷並標示編成不可考', () => {
+        const s615 = load('61-5-jibun-rengou-node52.json');
+        const boss = s615.battles.find((b: any) => b.node === 55);
+        const yasenBattleOnly = { ...boss.yasen };
+        delete yasenBattleOnly.api_friendly_info;
+        const view = analyzeBattle([boss.data, yasenBattleOnly], { main: [], escort: [] });
+        expect(view.friendlyFleetIds).toBeNull();
+        const fr = view.friendly!;
+        expect(fr).not.toBeNull();
+        expect(fr.damage).toBe(995);
+        expect(fr.starShell).toBe(true);
+        expect(fr.ships).toEqual([]);
+        expect(fr.targetFleet).toBe('main');
+
+        setLang('zh-TW');
+        const htmlZh = sortieFriendlyHoverHtml(
+            fr,
+            [],
+            fr.targets.main.map((t, i) => ({ name: `敵${i + 1}`, ...t })),
+        );
+        expect(htmlZh).toContain('編成不可考');
+        expect(htmlZh).toContain('<b class="dmg">995</b>');
+        expect(htmlZh).toContain('敵主隊承傷');
+        setLang('en');
+        expect(sortieFriendlyHoverHtml(fr, [], [])).toContain('Roster unknown');
+        setLang('ja');
+        expect(sortieFriendlyHoverHtml(fr, [], [])).toContain('編成不明');
+    });
+
+    it('僅有 api_friendly_info 而缺 api_friendly_battle：保留友軍名單，不產出全員 0 傷的戰果卡', () => {
+        const s615 = load('61-5-jibun-rengou-node52.json');
+        const boss = s615.battles.find((b: any) => b.node === 55);
+        const yasenInfoOnly = { ...boss.yasen };
+        delete yasenInfoOnly.api_friendly_battle;
+        const view = analyzeBattle([boss.data, yasenInfoOnly], { main: [], escort: [] });
+        expect(view.friendlyFleetIds).toEqual([546, 955, 981, 688, 118]);
+        expect(view.friendly).toBeNull();
+    });
 });
 
 describe('交戰記錄時間線', () => {
@@ -139,6 +459,7 @@ describe('交戰記錄時間線', () => {
         const packet = {
             api_f_nowhps: [100], api_f_maxhps: [100],
             api_e_nowhps: [100], api_e_maxhps: [100],
+            api_ship_ke: [1501],
             api_air_base_injection: {
                 api_stage3: { api_edam: [11] },
             },
@@ -159,6 +480,94 @@ describe('交戰記錄時間線', () => {
             'landBase', 'air', 'landBase',
         ]);
         expect(view.timeline!.phases.map(phase => phase.enemyDamage)).toEqual([11, 13, 17]);
+        // 基地噴式強襲獨立列在陸航卡波次中並計入總傷與逐艦傷害（11 + 17 = 28）。
+        expect(view.lbas).not.toBeNull();
+        expect(view.lbas!.damage).toBe(28);
+        expect(view.lbas!.waves).toHaveLength(2);
+        expect(view.lbas!.waves[0]).toMatchObject({ jet: true, damage: 11 });
+        expect(view.lbas!.waves[1]).toMatchObject({ baseId: 1, sent: 18, damage: 17 });
+        expect(view.lbas!.targets.main[0]).toEqual({ damage: 28, crit: false, sunk: false });
+
+        setLang('zh-TW');
+        const htmlZh = sortieLbasHoverHtml(view.lbas!, {
+            main: [{ name: '敵1', ...view.lbas!.targets.main[0] }],
+            escort: [],
+        });
+        expect(htmlZh).toContain('<span class="wave">—</span>');
+        expect(htmlZh).toContain('>噴式</span>');
+        expect(htmlZh).toContain('<span class="wave">1</span>');
+        expect(htmlZh).toContain('<b class="dmg">28</b>');
+        setLang('en');
+        const htmlEn = sortieLbasHoverHtml(view.lbas!, {
+            main: [{ name: 'E1', ...view.lbas!.targets.main[0] }],
+            escort: [],
+        });
+        expect(htmlEn).toContain('>Jet</span>');
+        setLang('ja');
+    });
+
+    it('僅有基地噴式強襲（無一般波次）時仍輸出 BattleLbasView，不誤判為未出擊', () => {
+        const packet = {
+            api_f_nowhps: [100], api_f_maxhps: [100],
+            api_e_nowhps: [20], api_e_maxhps: [20],
+            api_ship_ke: [1501],
+            api_air_base_injection: {
+                api_stage1: { api_f_count: 12, api_f_lostcount: 1, api_e_count: 10, api_e_lostcount: 4 },
+                api_stage2: { api_f_lostcount: 2, api_e_lostcount: 0 },
+                api_stage3: { api_edam: [20], api_ecl_flag: [1] },
+            },
+        };
+        const view = analyzeBattle([packet], { main: [], escort: [] });
+        expect(view.lbas).not.toBeNull();
+        expect(view.lbas!.sent).toBe(12);
+        expect(view.lbas!.lost).toBe(3);
+        expect(view.lbas!.damage).toBe(20);
+        expect(view.lbas!.waves).toEqual([{
+            jet: true, baseId: 0, sent: 12, lost: 3, enemyPlanes: 10, enemyLost: 4, damage: 20, seiku: null,
+        }]);
+        expect(view.lbas!.targets.main).toEqual([{ damage: 20, crit: true, sunk: true }]);
+    });
+
+    it('GameState.battleEngagementId：同場夜戰接續與結算維持同一識別值，開幕夜戰／夜轉日／下一場換新識別值', () => {
+        const st = new GameState();
+        const baseBattle = {
+            api_deck_id: 1,
+            api_f_nowhps: [40], api_f_maxhps: [40],
+            api_e_nowhps: [50], api_e_maxhps: [50],
+            api_ship_ke: [1501],
+        };
+        expect(st.battleEngagementId()).toBeNull();
+        st.applyEvent('api_req_sortie/battle', baseBattle, undefined, 1);
+        const dayId = st.battleEngagementId();
+        expect(dayId).not.toBeNull();
+
+        // 同一節點的夜戰接續與結算必須沿用同一識別值，面板才不會關掉已展開的陸航卡。
+        st.applyEvent('api_req_battle_midnight/battle', baseBattle, undefined, 2);
+        expect(st.battleEngagementId()).toBe(dayId);
+        st.applyEvent('api_req_sortie/battleresult', { api_win_rank: 'S' }, undefined, 3);
+        expect(st.battleEngagementId()).toBe(dayId);
+
+        // 開幕夜戰點（sp_midnight）是新交戰，必須換新識別值。
+        st.applyEvent('api_req_battle_midnight/sp_midnight', baseBattle, undefined, 4);
+        const spNightId = st.battleEngagementId();
+        expect(spNightId).not.toBeNull();
+        expect(spNightId).not.toBe(dayId);
+
+        // 夜轉日也是新交戰。
+        st.applyEvent('api_req_combined_battle/night_to_day', baseBattle, undefined, 5);
+        const ntdId = st.battleEngagementId();
+        expect(ntdId).not.toBeNull();
+        expect(ntdId).not.toBe(spNightId);
+
+        // 換場（下一則晝戰）必須換新識別值，避免舊畫面的滑入預覽被帶到下一場。
+        st.applyEvent('api_req_sortie/battle', baseBattle, undefined, 6);
+        const nextDayId = st.battleEngagementId();
+        expect(nextDayId).not.toBeNull();
+        expect(nextDayId).not.toBe(ntdId);
+
+        // 新出擊開始（尚未開戰）時為 null。
+        st.applyEvent('api_req_map/start', { api_maparea_id: 1, api_mapinfo_no: 1, api_no: 1, api_event_id: 4 }, { api_deck_id: '1' }, 7);
+        expect(st.battleEngagementId()).toBeNull();
     });
 
     it('用開幕雷擊的攻擊者／目標陣列還原聯合艦隊隨伴艦，不再只顯示受擊總表', () => {

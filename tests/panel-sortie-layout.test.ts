@@ -51,9 +51,17 @@ describe('出擊面板的固定資訊密度', () => {
         expect(panelHtml).toMatch(/\.s-air-loss-cell i\s*\{[^}]*color:\s*var\(--dmg-major\)/);
     });
 
-    it('陸航抵達使用不裁字的專用標籤規則', () => {
+    it('陸航抵達使用不裁字的專用標籤規則，並與支援／友軍共用戰術詳細 hover', () => {
         expect(panelHtml).toMatch(/\.s-system-signal\.lbas \.s-system-label\s*\{[^}]*overflow:\s*visible/);
         expect(panelHtml).toMatch(/\.s-system-signal\.lbas \.s-system-label\s*\{[^}]*text-overflow:\s*clip/);
+        // 陸航／支援詳細 hover 錨定整條 .s-action-rail，避免寬表從左緣溢出被 370px 面板裁切。
+        expect(panelHtml).toMatch(/\.s-system-signal\.support,\s*\.s-system-signal\.lbas\s*\{[^}]*position:\s*static/);
+        expect(panelMain).toContain('sortieLbasHoverHtml(');
+        expect(panelMain).toContain('sortieSupportHoverHtml(');
+        expect(panelMain).toContain('sortieFriendlyHoverHtml(');
+        expect(preview).toContain('sortieLbasHoverHtml(');
+        expect(preview).toContain('sortieSupportHoverHtml(');
+        expect(preview).toContain('sortieFriendlyHoverHtml(');
     });
 
     it('夜戰裝備未發動或狀態未知時轉灰階，發動才顯示原色', () => {
@@ -111,10 +119,30 @@ describe('出擊面板的固定資訊密度', () => {
     });
 
     it('友軍 hover 以逐艦換行清單呈現，不用斜線串接', () => {
-        expect(panelMain).toContain('const friendlyFleetShipNames = friendlyFleet?.map(id => state.shipName(id)).filter(Boolean) ?? [];');
+        expect(panelMain).toContain('const friendlyFleetShipNames = friendlyFleet?.map(id => resolveShipOrFallback(id, id)).filter(Boolean) ?? [];');
+        expect(panelMain).toContain("name && name !== '?' ? name : (fallbackId > 0 ? `#${fallbackId}` : '?')");
         expect(panelMain).toContain('friendlyFleetShipNames.join(\'\\n\')');
-        expect(panelMain).toContain('class="s-friendly-hover"');
+        expect(panelMain).toContain('class="s-friendly-hover s-tac-card" role="region"');
         expect(panelMain).toContain('friendlyFleetShipNames.map(name => `<span>${esc(name)}</span>`).join(\'\')');
+        expect(panelMain).toContain('data-tac-toggle="friendly"');
+        expect(panelMain).toContain("e.key !== 'Escape'");
+        expect(panelMain).toContain('dismissHoveredTacticalHosts(');
+        expect(panelMain).toContain('patchSortieInPlace(');
+        expect(panelMain).toContain('renderedBattleEngagementId');
+        expect(panelMain).toContain('state.battleEngagementId()');
+        expect(panelMain).toContain("rankKey && rankStr.endsWith('?')");
+        expect(panelMain).toContain("setAttribute('tabindex', isOpen ? '0' : '-1')");
+        const tacHoverSrc = readFileSync(new URL('../entrypoints/panel/sortie-tactical-hover.ts', import.meta.url), 'utf8');
+        expect(tacHoverSrc).toContain('tabindex="-1"');
+        expect(tacHoverSrc).not.toMatch(/class="s-tac-body[^"]*"\s+tabindex="0"/);
+        expect(panelMain).toContain('sortieSupportAriaLabel(');
+        expect(panelHtml).toContain('pointer-events: auto');
+        expect(panelHtml).toContain('.s-tac-card::after');
+        expect(panelHtml).toContain('.tac-open .s-tac-name,');
+        expect(panelHtml).toContain('.s-lbas-wave .air.sk-2 { color: #82ccdd;');
+        expect(panelHtml).toMatch(/\.s-lbas-wave \.air\.sk-3,\s*\.s-lbas-wave \.air\.sk-4 \{ color: var\(--dmg-major\)/);
+        expect(panelHtml).toContain('.s-system-signal.lbas.tac-dismissed .s-system-hover');
+        expect(panelHtml).toContain('.sortie-container:has(.tac-open) .s-system-signal.lbas:not(.tac-open) .s-system-hover');
         expect(panelHtml).toContain('.s-friendly-hover > span { display: block; }');
         expect(preview).toContain('friendlyShips: string[] = [],');
         expect(preview).toContain('class="s-friendly-hover"');

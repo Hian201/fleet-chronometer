@@ -18,6 +18,8 @@ import { loadQuestCatalogLocale } from '../../utils/quest-catalog-localization';
 import { GameState, type ShipView } from '../../utils/state';
 import { condTier, fleetCondRecoveryEta } from '../../utils/cond';
 import { openingAswBadge } from '../../entrypoints/panel/opening-asw';
+import { sortieFriendlyHoverHtml, sortieLbasHoverHtml, sortieSupportAriaLabel, sortieSupportHoverHtml } from '../../entrypoints/panel/sortie-tactical-hover';
+import { analyzeBattle } from '../../utils/battle';
 // 離線預覽也要顯示艦名與介面文案：安裝 state.ts 的顯示命名（見 utils/state-format.ts）。
 import '../../utils/state-display';
 
@@ -527,7 +529,7 @@ const tacticalSupportIconHtml = (kind: TacticalSupportKind = 'shell', shipVarian
 };
 
 const lbasAircraftIconHtml = () =>
-    `<span class="s-system-glyph lbas" title="基地航空隊"><img class="lbas-aircraft-raster" src="${tacticalIcon('b25-lbas-support.png')}" alt="基地航空隊" /></span>`;
+    `<span class="s-system-glyph lbas"><img class="lbas-aircraft-raster" src="${tacticalIcon('b25-lbas-support.png')}" alt="基地航空隊" /></span>`;
 
 const aaciGunIconHtml = () =>
     `<span class="s-system-glyph aaci"><img class="aaci-gun-raster" src="${tacticalIcon('bofors-40mm-aaci-mirrored.png')}" alt="對空 CI" /></span>`;
@@ -1477,6 +1479,8 @@ html, body {
 
 /* ── 最下列系統圖示與 Drop 列（底部 A 等寬雙模組）── */
 .pv-prop .s-action-rail.with-system {
+  position: relative;
+  z-index: 6;
   display: grid;
   grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
   column-gap: 8px;
@@ -1716,6 +1720,42 @@ html, body {
 }
 .pv-prop .s-system-signal.aaci .s-system-hover > span { display: block; }
 .pv-prop .s-system-signal.aaci .s-aaci-gear { padding-left: 4px; }
+.pv-prop .s-system-signal.support,
+.pv-prop .s-system-signal.lbas { position: static; }
+.pv-prop .s-system-signal.support .s-system-hover,
+.pv-prop .s-system-signal.lbas .s-system-hover {
+  left: 0;
+  right: 0;
+  bottom: calc(100% + 3px);
+  z-index: 15;
+  transform: none;
+  width: auto;
+  min-width: 0;
+  max-width: none;
+  padding: 0;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 0;
+  border: 1px solid color-mix(in srgb, var(--brass) 58%, var(--line));
+  border-radius: 6px;
+  background: var(--panel);
+  color: var(--text);
+  box-shadow: 0 8px 22px rgba(0, 0, 0, .55);
+  white-space: normal;
+  font-size: 9px;
+  font-weight: 400;
+  line-height: 1.2;
+  font-variant-numeric: tabular-nums;
+  pointer-events: auto;
+}
+.pv-prop .s-system-signal.support:hover .s-system-hover,
+.pv-prop .s-system-signal.support:focus-within .s-system-hover,
+.pv-prop .s-system-signal.lbas:hover .s-system-hover,
+.pv-prop .s-system-signal.lbas:focus-within .s-system-hover {
+  display: flex;
+  align-items: stretch;
+  gap: 0;
+}
 
 .pv-prop .s-system-glyph .support-ship-raster,
 .pv-prop .s-system-glyph .support-torpedo-raster,
@@ -2112,14 +2152,74 @@ const tacticalSideHtml = (s: TacticalSideParams) => {
     const supportKindName = s.supportKind === 'air' ? '航空支援' : s.supportKind === 'asw' ? '對潛支援' : s.supportKind === 'torpedo' ? '雷擊支援' : '砲擊支援';
     const supportLabel = supportActive ? supportKindName : '支援';
     const supportValue = supportActive ? '' : s.support;
-    const supportTitle = supportActive
-        ? `支援艦隊已抵達：${s.supportKind === 'air' ? '彗星俯視剪影' : s.supportKind === 'asw' ? (s.aswSupportVariant === 'ka2' ? 'Ka-2 旋翼機' : 'Tracker S-2') : '大和北卡風'}`
-        : '支援狀態';
+    const supportTitle = supportActive ? '' : '支援狀態';
+    const supportHoverHtml = supportActive
+        ? sortieSupportHoverHtml(
+            {
+                kind: s.supportKind === 'air' ? 'air' : s.supportKind === 'asw' ? 'asw' : s.supportKind === 'torpedo' ? 'torpedo' : 'shelling',
+                deckId: 3,
+                damage: 452,
+                shipIds: [1, 2, 3, 4, 5, 6],
+                ...(s.supportKind === 'air' || s.supportKind === 'asw' ? { air: { sent: 260, lost: 2, enemyPlanes: 0, enemyLost: 0 } } : {}),
+                targets: { main: [], escort: [] },
+            },
+            ['霧島改二', '比叡改二', '飛龍改二', '蒼龍改二', '陽炎改二', '不知火改二'],
+            {
+                escort: [
+                    { name: '重巡ネ級改', damage: 0, crit: false, sunk: false },
+                    { name: '軽巡ツ級elite', damage: 123, crit: false, sunk: false },
+                    { name: '駆逐ナ級後期型', damage: 329, crit: true, sunk: true },
+                    { name: '駆逐ナ級後期型', damage: 0, crit: false, sunk: false },
+                    { name: '駆逐イ級後期型', damage: 0, crit: false, sunk: false },
+                    { name: '駆逐イ級後期型', damage: 0, crit: false, sunk: false },
+                ],
+                main: [
+                    { name: '空母棲姫改', damage: 0, crit: false, sunk: false },
+                    { name: '戦艦棲姫改', damage: 0, crit: false, sunk: false },
+                    { name: '駆逐ロ級後期型', damage: 0, crit: false, sunk: false },
+                    { name: '空母ヲ級改flagship', damage: 0, crit: false, sunk: false },
+                    { name: '軽巡ヘ級改flagship', damage: 0, crit: false, sunk: false },
+                    { name: '駆逐ハ級後期型', damage: 0, crit: false, sunk: false },
+                ],
+            },
+        )
+        : '';
     const lbasActive = s.lbasState === 'on' && s.lbas !== '—';
-    const lbasLabel = lbasActive ? '陸航' : '陸航';
+    const lbasLabel = lbasActive ? '陸航抵達' : '陸航';
     const lbasValue = lbasActive ? '' : s.lbas;
-    const lbasTitle = lbasActive ? `陸航抵達；傷害 ${s.lbas}${s.lbasLost ? `；戰損 ${s.lbasLost}` : ''}` : '陸航狀態';
-    const lbasHoverHtml = lbasActive ? `<b>${esc(s.lbas)}</b>${s.lbasLost ? `<i>${esc(s.lbasLost)}</i>` : ''}` : '';
+    const lbasTitle = lbasActive ? '' : '陸航狀態';
+    const lbasHoverHtml = lbasActive
+        ? sortieLbasHoverHtml(
+            {
+                sent: 288, lost: 70, damage: 681,
+                waves: [
+                    { baseId: 1, sent: 72, lost: 25, enemyPlanes: 277, enemyLost: 70, damage: 100, seiku: 0 },
+                    { baseId: 1, sent: 72, lost: 18, enemyPlanes: 207, enemyLost: 64, damage: 64, seiku: 0 },
+                    { baseId: 2, sent: 72, lost: 21, enemyPlanes: 143, enemyLost: 43, damage: 268, seiku: 0 },
+                    { baseId: 2, sent: 72, lost: 6, enemyPlanes: 34, enemyLost: 12, damage: 249, seiku: 2 },
+                ],
+                targets: { main: [], escort: [] },
+            },
+            {
+                escort: [
+                    { name: '重巡ネ級改', damage: 368, crit: true, sunk: true },
+                    { name: '軽巡ツ級elite', damage: 64, crit: false, sunk: false },
+                    { name: '駆逐ナ級後期型', damage: 0, crit: false, sunk: false },
+                    { name: '駆逐ナ級後期型', damage: 0, crit: false, sunk: false },
+                    { name: '駆逐イ級後期型', damage: 0, crit: false, sunk: false },
+                    { name: '駆逐イ級後期型', damage: 0, crit: false, sunk: false },
+                ],
+                main: [
+                    { name: '空母棲姫改', damage: 0, crit: false, sunk: false },
+                    { name: '戦艦棲姫改', damage: 102, crit: true, sunk: false },
+                    { name: '駆逐ロ級後期型', damage: 147, crit: true, sunk: true },
+                    { name: '空母ヲ級改flagship', damage: 0, crit: false, sunk: false },
+                    { name: '軽巡ヘ級改flagship', damage: 0, crit: false, sunk: false },
+                    { name: '駆逐ハ級後期型', damage: 0, crit: false, sunk: false },
+                ],
+            },
+        )
+        : '';
     const searchActive = s.searchState === 'on';
     const searchFailed = s.searchState === 'warn';
     const searchLabel = searchActive || searchFailed ? '' : '索敵';
@@ -2175,7 +2275,7 @@ ${airLossHtml}${warning}
 </div>
 ${nightEffectsHtml(s.nightEffects, s.nightEntry, s.nightTitle, s.friendlyState, friendlyTitle, friendlyShips)}
 <div class="s-system-rail" aria-label="支援、陸航、索敵、觸接與對空 CI 狀態">
-  ${systemSignal('support', supportLabel, supportValue, s.supportState, supportTitle, s.supportKind ?? null, null, s.supportShipVariant ?? 'yamato', s.aswSupportVariant ?? 'ka2')}
+  ${systemSignal('support', supportLabel, supportValue, s.supportState, supportTitle, s.supportKind ?? null, null, s.supportShipVariant ?? 'yamato', s.aswSupportVariant ?? 'ka2', 'anchor', supportHoverHtml)}
   ${systemSignal('lbas', lbasLabel, lbasValue, s.lbasState, lbasTitle, null, null, 'yamato', 'tracker', 'anchor', lbasHoverHtml)}
   ${systemSignal('search', searchLabel, searchValue, s.searchState, searchTitle)}
   ${systemSignal('contact', '觸接', s.contact, s.contactState, contactTitle, null, s.contactEquipment ?? null)}
@@ -3767,5 +3867,365 @@ for (const lang of ['zh-TW', 'en', 'ja'] as const) {
     const sortie = SCENES.find(scene => scene.id === 'fcf-none')!.current;
     writeMonthlySenkaPreview(root, lang, css, sortie, NO_RETREAT_SIDE_HTML, sevenFleetHtml(SEVEN_TAIHA_SHIPS));
     writeOverviewSenkaPreview(root, lang);
+}
+
+// 戰術詳細 hover 三語對照預覽（陸航／支援／友軍）：使用真實封包（4 波聯合、6 波聯合極限、
+// 一致化單艦隊、砲擊支援聯合、對潛航空支援、日夜雙支援批次、友軍夜戰），外加一組正式
+// 互動觸發卡片（未預設展開），可實測滑入銜接、點擊固定展開、Esc 關閉與焦點還原。
+{
+    const sampleMaster = JSON.parse(readFileSync(resolve(root, 'samples/start2-master.json'), 'utf8'));
+    const s613 = JSON.parse(readFileSync(resolve(root, 'samples/61-3.json'), 'utf8'));
+    const s615 = JSON.parse(readFileSync(resolve(root, 'samples/61-5-jibun-rengou-node52.json'), 'utf8'));
+    const s65 = JSON.parse(readFileSync(resolve(root, 'samples/6-5-ec_battle.json'), 'utf8'));
+    const node613 = s613.battles.find((b: any) => b.node === 53);
+    const node615Boss = s615.battles.find((b: any) => b.node === 55);
+    const node615Asw = s615.battles.find((b: any) => b.node === 1);
+    const battle613 = analyzeBattle([node613.data, node613.yasen], { main: [], escort: [] });
+    const battle615 = analyzeBattle([node615Boss.data, node615Boss.yasen], { main: [], escort: [] });
+    const battle615Asw = analyzeBattle([node615Asw.data], { main: [], escort: [] });
+    // 6-5 原始樣本的 363 傷害全在隨伴；建立單艦隊對照時將各波 stage3_combined 移到 stage3，
+    // 確保逐波總傷與敵主隊逐艦傷害加總一致（111 + 75 + 177 = 363）。
+    const singlePacket = {
+        ...s65,
+        api_ship_ke_combined: undefined,
+        api_e_nowhps_combined: undefined,
+        api_e_maxhps_combined: undefined,
+        api_air_base_attack: (s65.api_air_base_attack ?? []).map((w: any) => ({
+            ...w,
+            api_stage3: w.api_stage3_combined ?? w.api_stage3,
+            api_stage3_combined: undefined,
+        })),
+    };
+    const battleSingle = analyzeBattle([singlePacket], { main: [], escort: [] });
+    // 合成日夜雙支援場景：日間第 3 艦隊打敵 1 號艦 7 點（未沉）、本隊砲擊擊沉敵 1 號艦、
+    // 夜間第 4 艦隊打敵 2 號艦 9 點，用來驗證各批次歸因與不誤標擊沉。
+    const battleDualSupport = analyzeBattle([
+        {
+            api_f_nowhps: [60, 60], api_f_maxhps: [60, 60],
+            api_e_nowhps: [20, 30, 40], api_e_maxhps: [20, 30, 40],
+            api_ship_ke: [1586, 1615, 1527],
+            api_support_flag: 2,
+            api_support_info: {
+                api_support_airatack: null,
+                api_support_hourai: {
+                    api_deck_id: 3, api_ship_id: [1, 2, 3, 4, 5, 6],
+                    api_cl_list: [1, 0, 0], api_damage: [7, 0, 0],
+                },
+            },
+            api_hougeki1: {
+                api_at_eflag: [0], api_at_list: [0], api_df_list: [[0]],
+                api_damage: [[25]], api_cl_list: [[1]],
+            },
+        },
+        {
+            api_f_nowhps: [60, 60], api_f_maxhps: [60, 60],
+            api_e_nowhps: [0, 30, 40], api_e_maxhps: [20, 30, 40],
+            api_ship_ke: [1586, 1615, 1527],
+            api_n_support_flag: 2,
+            api_n_support_info: {
+                api_support_airatack: null,
+                api_support_hourai: {
+                    api_deck_id: 4, api_ship_id: [7, 8, 9, 10, 11, 12],
+                    api_cl_list: [0, 2, 0], api_damage: [0, 9, 0],
+                },
+            },
+        },
+    ], { main: [], escort: [] });
+
+    const supportRosterMsts = [152, 150, 196, 197, 566, 567];
+    const nightSupportRosterMsts = [148, 149, 142, 143, 557, 558];
+
+    for (const lang of ['zh-TW', 'en', 'ja'] as const) {
+        setLang(lang);
+        const st = new GameState();
+        st.applyEvent('api_start2/getData', sampleMaster);
+        const mapTargets = (ids: number[], targets?: readonly { damage: number; crit: boolean; sunk: boolean }[]) =>
+            ids.map((id, i) => ({
+                name: id > 0 ? st.shipName(id) : '?',
+                damage: targets?.[i]?.damage ?? 0,
+                crit: targets?.[i]?.crit ?? false,
+                sunk: targets?.[i]?.sunk ?? false,
+            }));
+        const supportNames = supportRosterMsts.map(mst => st.shipName(mst));
+        const nightSupportNames = nightSupportRosterMsts.map(mst => st.shipName(mst));
+
+        const buildCard = (
+            title: string,
+            opts: {
+                pin?: 'lbas' | 'support' | 'friendly';
+                hoverByKind: Partial<Record<'lbas' | 'support' | 'friendly', string>>;
+                ariaByKind?: Partial<Record<'lbas' | 'support' | 'friendly', string>>;
+                cardKey: string;
+            },
+        ) => {
+            const hasSupport = !!opts.hoverByKind.support;
+            const hasLbas = !!opts.hoverByKind.lbas;
+            const hasFriendly = !!opts.hoverByKind.friendly;
+            const supportOpen = opts.pin === 'support';
+            const lbasOpen = opts.pin === 'lbas';
+            const friendlyOpen = opts.pin === 'friendly';
+            const cid = (k: string) => `s-tac-card-${opts.cardKey}-${k}`;
+            const supportAria = opts.ariaByKind?.support ?? t('sortie.supportFleetTitle');
+            const lbasAria = opts.ariaByKind?.lbas ?? t('sortie.tacHeadLbas');
+            const friendlyAria = opts.ariaByKind?.friendly ?? t('sortie.tacHeadFriendly');
+            return `<div class="lbas-pv-item" data-pv-card="${esc(opts.cardKey)}">
+          <div class="lbas-pv-title">${esc(title)}</div>
+          <div class="lbas-pv-panel">
+            <div id="tabpanel" style="width:370px;box-sizing:border-box;">
+              <div class="sortie-container">
+                <div class="s-header"><span class="s-map-id">E-5</span></div>
+                <div class="s-battle-row">
+                  <div class="s-efleet-heads"><div class="s-ecol-h">${esc(t('sortie.escortFleet'))}</div><div class="s-ecol-h">${esc(t('sortie.mainFleet'))}</div></div>
+                  <div class="s-efleet-body"><div class="s-ecol-body"></div><div class="s-ecol-body"></div></div>
+                  <div class="s-eside">
+                    <div class="s-priority-row">
+                      <div class="s-priority-item good"><span>${esc(t('sortie.airBattle'))}</span><b>${esc(t('seiku.superior'))}</b></div>
+                      <div class="s-priority-item warn"><span>${esc(t('sortie.heading'))}</span><b>${esc(t('eng.parallel'))}</b></div>
+                    </div>
+                    <div style="flex:1"></div>
+                    <div class="s-night-effects">
+                      <div class="s-night-equipment-list">
+                        ${hasFriendly
+                            ? `<span class="s-friendly-fleet on${friendlyOpen ? ' tac-open' : ''}">
+                                <button type="button" class="s-tac-btn" data-tac-toggle="friendly" aria-expanded="${friendlyOpen}" aria-controls="${cid('friendly')}" aria-label="${esc(friendlyAria)}">
+                                  <img src="../public/icons/tactical/friendly-anchor.png" alt="" aria-hidden="true" />
+                                </button>
+                                <div id="${cid('friendly')}" class="s-friendly-hover s-tac-card" role="region" aria-label="${esc(t('sortie.tacHeadFriendly'))}">${opts.hoverByKind.friendly}</div>
+                              </span>`
+                            : `<span class="s-friendly-fleet off"><img src="../public/icons/tactical/friendly-anchor.png" alt="" /></span>`}
+                      </div>
+                    </div>
+                  </div>
+                </div>
+                <div class="s-action-rail with-system">
+                  <div class="s-system-rail">
+                    ${hasSupport
+                        ? `<div class="s-system-signal support on${supportOpen ? ' tac-open' : ''}">
+                            <button type="button" class="s-tac-btn" data-tac-toggle="support" aria-expanded="${supportOpen}" aria-controls="${cid('support')}" aria-label="${esc(supportAria)}">
+                              <span class="s-system-glyph support-shell"><img class="support-ship-raster" src="../public/icons/tactical/yamato-north-style.png" alt="" /></span>
+                              <span class="s-system-copy"><span class="s-system-label">${esc(t('sortie.supportRailShelling'))}</span></span>
+                            </button>
+                            <div id="${cid('support')}" class="s-system-hover s-tac-card" role="region" aria-label="${esc(t('sortie.supportFleetTitle'))}">${opts.hoverByKind.support}</div>
+                          </div>`
+                        : `<div class="s-system-signal support off">
+                            <span class="s-system-glyph support-shell"><img class="support-ship-raster" src="../public/icons/tactical/yamato-north-style.png" alt="" /></span>
+                            <span class="s-system-copy"><span class="s-system-label">${esc(t('sortie.supportRailNone'))}</span></span>
+                          </div>`}
+                    ${hasLbas
+                        ? `<div class="s-system-signal lbas on${lbasOpen ? ' tac-open' : ''}">
+                            <button type="button" class="s-tac-btn" data-tac-toggle="lbas" aria-expanded="${lbasOpen}" aria-controls="${cid('lbas')}" aria-label="${esc(lbasAria)}">
+                              <span class="s-system-glyph lbas"><img class="lbas-aircraft-raster" src="../public/icons/tactical/b25-lbas-support.png" alt="" /></span>
+                              <span class="s-system-copy"><span class="s-system-label">${esc(t('sortie.lbasArrived'))}</span></span>
+                            </button>
+                            <div id="${cid('lbas')}" class="s-system-hover s-tac-card" role="region" aria-label="${esc(t('sortie.tacHeadLbas'))}">${opts.hoverByKind.lbas}</div>
+                          </div>`
+                        : `<div class="s-system-signal lbas off">
+                            <span class="s-system-glyph lbas"><img class="lbas-aircraft-raster" src="../public/icons/tactical/b25-lbas-support.png" alt="" /></span>
+                            <span class="s-system-copy"><span class="s-system-label">${esc(t('sortie.lbas'))}</span></span>
+                          </div>`}
+                    <div class="s-system-signal search off"></div>
+                    <div class="s-system-signal contact off"></div>
+                    <div class="s-system-signal aaci off"></div>
+                  </div>
+                  <div class="s-drop-slot empty"><span class="s-drop-empty">No Drop</span></div>
+                </div>
+              </div>
+            </div>
+          </div>
+          <div class="lbas-pv-measure" data-measure></div>
+        </div>`;
+        };
+
+        const lbas613Hover = sortieLbasHoverHtml(battle613.lbas!, {
+            main: mapTargets(battle613.enemyIds, battle613.lbas!.targets.main),
+            escort: mapTargets(battle613.enemyIdsEscort, battle613.lbas!.targets.escort),
+        });
+        const lbas615Hover = sortieLbasHoverHtml(battle615.lbas!, {
+            main: mapTargets(battle615.enemyIds, battle615.lbas!.targets.main),
+            escort: mapTargets(battle615.enemyIdsEscort, battle615.lbas!.targets.escort),
+        });
+        const lbasSingleHover = sortieLbasHoverHtml(battleSingle.lbas!, {
+            main: mapTargets(battleSingle.enemyIds, battleSingle.lbas!.targets.main),
+            escort: [],
+        });
+        const support615Hover = sortieSupportHoverHtml(battle615.support!, supportNames, {
+            main: mapTargets(battle615.enemyIds, battle615.support!.targets.main),
+            escort: mapTargets(battle615.enemyIdsEscort, battle615.support!.targets.escort),
+        });
+        const supportAswHover = sortieSupportHoverHtml(battle615Asw.support!, supportNames, {
+            main: mapTargets(battle615Asw.enemyIds, battle615Asw.support!.targets.main),
+            escort: [],
+        });
+        const supportDualHover = sortieSupportHoverHtml(
+            battleDualSupport.support!,
+            supportNames,
+            { main: mapTargets(battleDualSupport.enemyIds, battleDualSupport.support!.targets.main), escort: [] },
+            battleDualSupport.support!.waves!.map(w => ({
+                phase: w.phase, kind: w.kind, deckId: w.deckId, damage: w.damage,
+                shipNames: w.deckId === 4 ? nightSupportNames : supportNames,
+                ...(w.air ? { air: w.air } : {}),
+                enemies: { main: mapTargets(battleDualSupport.enemyIds, w.targets.main), escort: [] },
+            })),
+        );
+        const friendly615Hover = sortieFriendlyHoverHtml(
+            battle615.friendly!,
+            battle615.friendly!.ships.map(s => ({ name: st.shipName(s.mst), damage: s.damage, crit: s.crit })),
+            battle615.friendly!.targetFleet === 'escort' && battle615.enemyIdsEscort.length
+                ? mapTargets(battle615.enemyIdsEscort, battle615.friendly!.targets.escort)
+                : battle615.friendly!.targetFleet === 'main'
+                    ? mapTargets(battle615.enemyIds, battle615.friendly!.targets.main)
+                    : [],
+        );
+
+        const friendlyUnknownTargetHover = sortieFriendlyHoverHtml(
+            { ...battle615.friendly!, targetFleet: 'unknown' },
+            battle615.friendly!.ships.map(s => ({ name: st.shipName(s.mst), damage: s.damage, crit: s.crit })),
+            [],
+        );
+        const friendlyUnknownRosterHover = sortieFriendlyHoverHtml(
+            { ...battle615.friendly!, ships: [] },
+            [],
+            mapTargets(battle615.enemyIds, battle615.friendly!.targets.main),
+        );
+        const lbasJetSeikuHover = sortieLbasHoverHtml(
+            {
+                sent: 84, lost: 9, damage: 280,
+                waves: [
+                    { jet: true, baseId: 0, sent: 12, lost: 1, enemyPlanes: 40, enemyLost: 12, damage: 75, seiku: null },
+                    { baseId: 1, sent: 18, lost: 2, enemyPlanes: 28, enemyLost: 10, damage: 65, seiku: 1 },
+                    { baseId: 1, sent: 18, lost: 2, enemyPlanes: 18, enemyLost: 6, damage: 55, seiku: 2 },
+                    { baseId: 2, sent: 18, lost: 2, enemyPlanes: 12, enemyLost: 3, damage: 45, seiku: 0 },
+                    { baseId: 2, sent: 18, lost: 2, enemyPlanes: 9, enemyLost: 1, damage: 40, seiku: 3 },
+                ],
+                targets: battle613.lbas!.targets,
+            },
+            {
+                main: mapTargets(battle613.enemyIds, battle613.lbas!.targets.main),
+                escort: [],
+            },
+        );
+
+        const cards = [
+            buildCard('LBAS · 61-3 Boss (4 waves · Combined)', { cardKey: 'lbas-4', pin: 'lbas', hoverByKind: { lbas: lbas613Hover } }),
+            buildCard('LBAS · 61-5 Boss (6 waves · Combined)', { cardKey: 'lbas-6', pin: 'lbas', hoverByKind: { lbas: lbas615Hover } }),
+            buildCard('LBAS · Jet + Seiku Palette (AS+/AS/AP/AD)', { cardKey: 'lbas-jet', pin: 'lbas', hoverByKind: { lbas: lbasJetSeikuHover } }),
+            buildCard('LBAS · Single Fleet (2 waves · 363 consistent)', { cardKey: 'lbas-single', pin: 'lbas', hoverByKind: { lbas: lbasSingleHover } }),
+            buildCard('Support · 61-5 Boss (Shelling · Combined)', { cardKey: 'sup-shell', pin: 'support', hoverByKind: { support: support615Hover } }),
+            buildCard('Support · 61-5 Node 1 (ASW Air · Single)', { cardKey: 'sup-asw', pin: 'support', hoverByKind: { support: supportAswHover } }),
+            buildCard('Support · Dual Day #3 + Night #4 (No false sink)', {
+                cardKey: 'sup-dual',
+                pin: 'support',
+                hoverByKind: { support: supportDualHover },
+                ariaByKind: { support: sortieSupportAriaLabel(battleDualSupport.support!, supportNames) },
+            }),
+            buildCard('Friendly · 61-5 Boss (Night · Star Shell)', { cardKey: 'friendly', pin: 'friendly', hoverByKind: { friendly: friendly615Hover } }),
+            buildCard('Friendly · Target Fleet Unknown', { cardKey: 'friendly-unk-target', pin: 'friendly', hoverByKind: { friendly: friendlyUnknownTargetHover } }),
+            buildCard('Friendly · Roster Unknown', { cardKey: 'friendly-unk-roster', pin: 'friendly', hoverByKind: { friendly: friendlyUnknownRosterHover } }),
+            buildCard('Interactive · Click / Hover / Esc (All 3 live)', {
+                cardKey: 'interactive',
+                hoverByKind: { support: support615Hover, lbas: lbas613Hover, friendly: friendly615Hover },
+            }),
+        ].join('');
+
+        const page = `<!doctype html><html lang="${lang}"><meta charset="utf-8"><title>Tactical Hover (${lang})</title><style>${css}
+          html,body{height:auto;overflow:auto}body{display:block;padding:16px;background:var(--bg);color:var(--text)}
+          .lbas-pv-grid{display:flex;flex-wrap:wrap;gap:20px;align-items:flex-start}
+          .lbas-pv-title{font-size:12px;color:var(--sparkle);margin-bottom:6px;font-weight:600}
+          .lbas-pv-panel{width:370px;background:var(--bg);border:1px solid var(--line);border-radius:6px;overflow:hidden}
+          .lbas-pv-measure{margin-top:6px;font-size:11px;font-family:monospace;color:var(--dim)}
+          .lbas-pv-measure.bad{color:var(--dmg-major);font-weight:700}
+        </style>
+        <div style="margin-bottom:12px;display:flex;gap:12px;align-items:center">
+          <b>Tactical Hover Preview · ${lang} · 370px</b>
+          <button id="theme" type="button">Light / Dark</button>
+        </div>
+        <div class="lbas-pv-grid">${cards}</div>
+        <script>
+          document.getElementById('theme').onclick = () => {
+            document.documentElement.dataset.theme = document.documentElement.dataset.theme === 'light' ? 'dark' : 'light';
+          };
+          // 正式面板同款互動：統一 Esc／再點一次／× 的關閉行為，一併抑止當下游標所停的任何圖示。
+          const dismissHost = (host) => {
+            if (!host || !host.matches(':hover')) return;
+            host.classList.add('tac-dismissed');
+            host.addEventListener('pointerleave', () => host.classList.remove('tac-dismissed'), { once: true });
+          };
+          const dismissHovered = (root) => {
+            if (!root) return;
+            for (const host of root.querySelectorAll('.s-system-signal:has(.s-tac-card):hover, .s-friendly-fleet:has(.s-tac-card):hover')) {
+              dismissHost(host);
+            }
+          };
+          const syncCard = (container, openKind, restoreTo) => {
+            container.dataset.openTac = openKind || '';
+            for (const btn of container.querySelectorAll('[data-tac-toggle]')) {
+              const isOpen = !!openKind && btn.dataset.tacToggle === openKind;
+              btn.setAttribute('aria-expanded', String(isOpen));
+              const host = btn.closest('.s-system-signal, .s-friendly-fleet');
+              host.classList.toggle('tac-open', isOpen);
+              host.querySelector('.s-tac-body')?.setAttribute('tabindex', isOpen ? '0' : '-1');
+            }
+            if (restoreTo) container.querySelector(\`[data-tac-toggle="\${restoreTo}"]\`)?.focus({ preventScroll: true });
+          };
+          for (const item of document.querySelectorAll('.lbas-pv-item')) {
+            const initiallyOpen = item.querySelector('.tac-open [data-tac-toggle]')?.dataset.tacToggle || '';
+            syncCard(item, initiallyOpen);
+            item.addEventListener('click', e => {
+              if (e.target.closest('[data-tac-close]')) {
+                const prev = item.dataset.openTac;
+                dismissHovered(item);
+                syncCard(item, '', prev);
+                return;
+              }
+              const btn = e.target.closest('[data-tac-toggle]');
+              if (!btn) return;
+              const host = btn.closest('.s-system-signal, .s-friendly-fleet');
+              const kind = btn.dataset.tacToggle;
+              if (item.dataset.openTac === kind) {
+                dismissHovered(item);
+                syncCard(item, '');
+              } else {
+                host?.classList.remove('tac-dismissed');
+                syncCard(item, kind);
+              }
+            });
+          }
+          document.addEventListener('click', e => {
+            if (e.target.closest('[data-tac-toggle], .s-tac-card')) return;
+            const inter = document.querySelector('[data-pv-card="interactive"]');
+            if (inter && inter.dataset.openTac) syncCard(inter, '');
+          });
+          document.addEventListener('keydown', e => {
+            if (e.key !== 'Escape') return;
+            const inter = document.querySelector('[data-pv-card="interactive"]');
+            if (inter && inter.dataset.openTac) {
+              const prev = inter.dataset.openTac;
+              dismissHovered(inter);
+              syncCard(inter, '', prev);
+              return;
+            }
+            const activeHost = document.activeElement?.closest?.('.s-tac-card')?.closest('.s-system-signal, .s-friendly-fleet');
+            dismissHovered(document);
+            activeHost?.querySelector('[data-tac-toggle]')?.focus({ preventScroll: true });
+          });
+          for (const item of document.querySelectorAll('.lbas-pv-item')) {
+            const box = item.querySelector('.sortie-container').getBoundingClientRect();
+            const tipEl = item.querySelector('.tac-open .s-tac-card');
+            const out = item.querySelector('[data-measure]');
+            if (!tipEl) {
+              out.textContent = 'interactive (click/hover/Esc to test)';
+              continue;
+            }
+            const tip = tipEl.getBoundingClientRect();
+            const topClip = Math.max(0, Math.round(box.top - tip.top));
+            const leftClip = Math.max(0, Math.round(box.left - tip.left));
+            const rightClip = Math.max(0, Math.round(tip.right - box.right));
+            const ok = topClip === 0 && leftClip === 0 && rightClip === 0;
+            out.textContent = \`tip=\${Math.round(tip.width)}x\${Math.round(tip.height)} box=\${Math.round(box.width)}x\${Math.round(box.height)} clip(T/L/R)=\${topClip}/\${leftClip}/\${rightClip} \${ok ? 'OK' : 'CLIPPED'}\`;
+            if (!ok) out.classList.add('bad');
+          }
+        </script></html>`;
+        writeFileSync(resolve(root, `.preview/panel-lbas-hover-${lang}.html`), page);
+    }
 }
 setLang('zh-TW');

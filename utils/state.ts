@@ -1024,7 +1024,14 @@ export class GameState {
     private lastDayDamecons: { main: number[]; escort: number[] } | null = null;
     // 面板開在夜戰畫面而缺少晝戰起點（孤立夜戰接續包）時為 true，不寫 flagshipDamage。
     private battleMissingDayStart = false;
+    // 每次進入新交戰（晝戰／開幕夜戰／夜轉日／無晝戰基準的夜戰）遞增；同一場的夜戰接續與
+    // 結算沿用同一個識別值，供面板區分「同場重繪」與「換場」。
+    private battleSeq = 0;
     battleInfo: BattleInfoView | null = null;
+    /** 目前交戰的識別值；不在交戰中（battleInfo 為 null）時回傳 null。 */
+    battleEngagementId(): number | null {
+        return this.battleInfo ? this.battleSeq : null;
+    }
     sortieInfo: SortieInfoView | null = null;
     currentSortieFleetId: number = 0;
     // 聯合艦隊旗標（api_port/port 的 api_combined_flag）：0=單艦隊, 1=機動, 2=水上, 3=輸送。
@@ -3056,6 +3063,7 @@ export class GameState {
             let analyzedPackets: any[] = [api];
             // Record daytime battle data for MVP prediction if needed
             if (isNightToDay) {
+                this.battleSeq++;
                 this.battleMissingDayStart = false;
                 analyzedPackets = [api];
                 this.battleInfo = analyzeBattle(analyzedPackets, usedDamecons, opts);
@@ -3063,6 +3071,7 @@ export class GameState {
                 this.lastDayBattle = null;
                 this.lastDayDamecons = null;
             } else if (!isNight) {
+                this.battleSeq++;
                 this.battleMissingDayStart = false;
                 this.lastDayBattle = api;
                 this.lastDayDamecons = playerDamecons;
@@ -3074,6 +3083,7 @@ export class GameState {
                 analyzedPackets = [this.lastDayBattle, api];
                 this.battleInfo = analyzeBattle(analyzedPackets, usedDamecons, opts);
             } else {
+                this.battleSeq++;
                 // 開幕夜戰點（sp_midnight）自帶整場起點；只有缺少晝戰的夜戰接續包才標記缺起點。
                 this.battleMissingDayStart = !isNightOnly;
                 analyzedPackets = [api];

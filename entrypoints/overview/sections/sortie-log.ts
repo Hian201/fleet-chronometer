@@ -888,7 +888,7 @@ type BattleAttackSeries = {
 
 type BattleTargetGroup = {
     side: Exclude<BattleDamageEvent['defenderSide'], null>;
-    index: number;
+    index: number | null;
     events: BattleDamageEvent[];
 };
 
@@ -943,8 +943,8 @@ function battleAttackSeries(events: BattleDamageEvent[]): BattleAttackSeries[] {
 function battleTargetGroups(events: BattleDamageEvent[]): BattleTargetGroup[] {
     const groups = new Map<string, BattleTargetGroup>();
     for (const event of events) {
-        if (!event.defenderSide || event.defenderIndex === null) continue;
-        const key = `${event.defenderSide}|${event.defenderIndex}`;
+        if (!event.defenderSide) continue;
+        const key = `${event.defenderSide}|${event.defenderIndex ?? 'unknown'}`;
         const group = groups.get(key);
         if (group) group.events.push(event);
         else groups.set(key, { side: event.defenderSide, index: event.defenderIndex, events: [event] });
@@ -959,7 +959,13 @@ function phaseTargetGroupHtml(
     battle: BattleInfoView,
     state: SectionContext['state'],
 ): string {
-    const defender = fleetShipLabel(targetGroup.side, targetGroup.index, detail, node, battle, state);
+    const defender = targetGroup.index === null
+        ? (targetGroup.side === 'enemy'
+            ? t('sortie.enemySide')
+            : targetGroup.side === 'player'
+                ? t('sortie.ourSide')
+                : t('ov.slBattleFriendlyFleet'))
+        : fleetShipLabel(targetGroup.side, targetGroup.index, detail, node, battle, state);
     const damages = targetGroup.events.map(event => {
         const damage = event.damage > 0 ? `−${event.damage.toLocaleString()}` : '0';
         return `<span class="sl-battle-hit-damage-token${event.critical ? ' critical' : ''}">${damage}${event.critical ? `<small>${esc(t('ov.slBattleCritical'))}</small>` : ''}</span>`;

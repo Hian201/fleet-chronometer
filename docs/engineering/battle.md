@@ -56,6 +56,16 @@
   `processFriendlyRaigeki`（僅讀 `api_edam`）尚無真封包樣本，屬防禦性預留。
   友軍砲擊欄位已用樣本驗證，不再列入 `wantedTag`（該函式只留渦潮表外與未知 sally key）。
 
+## 戰術明細（陸航／支援／友軍）與未歸因傷害
+
+`analyzeBattle()` 在同一趟傷害套用中同步彙整面板戰術卡與情報總括共用的結構化明細（型別見 `utils/battle-types.ts`），擊沉標記一律只記在「該次命中讓目標 HP 由 >0 降至 0」的階段，不將前序或後續階段的擊沉重複歸因：
+
+- **基地航空隊（`BattleLbasView`）**：同時納入 `api_air_base_injection`（基地噴式強襲，於 `waves` 標記 `jet: true`）與 `api_air_base_attack`（一般波次）。`sent`／`lost`（stage1＋stage2）／`enemyPlanes`／`enemyLost`／`damage` 與 `targets`（逐敵艦傷害、stage3 `api_ecl_flag === 1` 暴擊、擊沉）皆為兩者合計；兩者皆無時回 `null`。
+- **支援艦隊（`BattleSupportView`）**：每次支援出動（日間 `api_support_info`／夜間 `api_n_support_info`）各自保留在 `waves`（含 `phase`、`kind`、`deckId`、`shipIds`、航空／對潛支援的 `air` 機數與逐艦 `targets`），避免同節點不同支援艦隊混計；頂層 `damage` 與 `targets` 為合計。
+- **友軍艦隊（`BattleFriendlyView`）**：以是否實際觀測到 `api_friendly_battle` 決定建立與否——僅有 `api_friendly_info` 名單而缺戰鬥資料時維持 `null`（面板沿用名單預覽，不顯示全員 0 傷）；僅有 `api_friendly_battle` 而缺名單時仍建立明細（`ships: []`，保留總傷、照明彈 `api_flare_pos[0] >= 0` 與敵艦承傷，面板標示編成不可考）。
+- **敵目標半隊未明與 `unattributedEnemyDamage`**：敵聯合艦隊的夜戰／友軍封包缺少 `api_active_deck[1]` 時，`nightTarget` 與 `friendly.targetFleet` 標為 `'unknown'`。`processHougeki`／`processFriendlyHougeki`／`processFriendlyRaigeki` 不猜測偏移至敵主隊，事件寫為 `defenderIndex: null`（不扣減 `enemyMain`/`enemyEscort` HP，`beforeHp`/`afterHp`/`maxHp` 皆為 `null`），並將受影響的對敵傷害合計記於 `BattleInfoView.unattributedEnemyDamage`。只要 `unattributedEnemyDamage > 0`，`predictRank` 不再輸出可能失真的勝敗猜測，改回傳 `rank: '?'`（結算收到 `api_win_rank` 後照常覆蓋）。
+- **交戰識別值（`GameState.battleEngagementId()`）**：每次進入新交戰（晝戰、開幕夜戰 `sp_midnight`、夜轉日 `night_to_day` 或無晝戰基準的孤立夜戰）遞增 `battleSeq`；同一場的夜戰接續與 `battleresult` 沿用同一識別值。面板依此區分同場更新（原地修補戰術卡，保留展開、捲動與焦點）與換場重繪；面板呈現與互動規格見 `docs/design-guidelines.md` §7.8。
+
 ## 大破・損管・退避（`battle.ts` isTaiha／`state.ts` escapedShipIds）
 
 **三種大破訊號語意不同，面板必須分開講**（合成一句會讓人不知道到底能不能進擊）：

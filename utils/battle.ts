@@ -2,6 +2,7 @@
 import {
     type BattleShipView, type BattleFleetView, type BattleInfoView,
     type BattleEnemyShipView, type BattleSupportView, type BattleLbasView,
+    type BattleEnemyDamageView, type BattleSupportAirView, type BattleFriendlyView,
     type BattleHpSnapshot, type BattlePhaseKind, type BattlePhaseView,
     type BattleDamageEvent, type BattleDamageKind, type BattleEventSide,
 } from './battle-types';
@@ -285,8 +286,10 @@ export function analyzeBattle(
      * 則固定為主隊 0–5、隨伴 6–11。只對尚未帶全域偏移的局部位置補 6，避免
      * 一般主隊位置或已是全域位置的資料被重複偏移。
      */
-    const alignNightEnemyIndex = (index: number, enemyOffset: number): number =>
-        enemyOffset > 0 && index >= 0 && index < 6 ? index + enemyOffset : index;
+    const alignNightEnemyIndex = (index: number, enemyOffset: number | null): number | null => {
+        if (enemyOffset === null) return null;
+        return enemyOffset > 0 && index >= 0 && index < 6 ? index + enemyOffset : index;
+    };
 
     /** api_si_list 的一格通常是陣列，舊格式也可能直接給單一數字。 */
     const attackSlotIds = (value: unknown): number[] => {
@@ -525,7 +528,8 @@ export function analyzeBattle(
                 total += damage;
                 const alignedAttackerIndex = attackerSide === 'enemy'
                     ? alignNightEnemyIndex(attackerIndex, enemyOffset) : attackerIndex;
-                const attacker = sideShip(attackerSide, alignedAttackerIndex);
+                const attacker = alignedAttackerIndex !== null
+                    ? sideShip(attackerSide, alignedAttackerIndex) : null;
                 events.push(damageEvent(
                     'torpedo', attackerSide, alignedAttackerIndex, defenderSide, defenderIndex, damage,
                     criticalFromFlag(criticals[hitIndex]),
@@ -537,7 +541,7 @@ export function analyzeBattle(
     };
 
     // 砲擊戰／夜戰：api_at_eflag[i] 為攻擊方（0=我方,1=敵方）
-    const processHougeki = (phase: any, enemyOffset = 0): PhaseResult => {
+    const processHougeki = (phase: any, enemyOffset: number | null = 0): PhaseResult => {
         const damage = noDamage();
         const events: BattleDamageEvent[] = [];
         if (!phase || !Array.isArray(phase.api_at_list)) return { damage, events };
@@ -550,7 +554,8 @@ export function analyzeBattle(
             if (at < 0) continue;
             const atkPlayer = eflag ? eflag[i] === 0 : true;   // 無 eflag 時預設我方
             const alignedAttackerIndex = atkPlayer ? at : alignNightEnemyIndex(at, enemyOffset);
-            const attacker = sideShip(atkPlayer ? 'player' : 'enemy', alignedAttackerIndex);
+            const attacker = alignedAttackerIndex !== null
+                ? sideShip(atkPlayer ? 'player' : 'enemy', alignedAttackerIndex) : null;
             const defenders = dfList?.[i], damages = dmgList?.[i];
             const criticals = phase.api_cl_list?.[i];
             const recordCount = Math.max(
@@ -678,7 +683,7 @@ export function analyzeBattle(
     //   api_at_eflag[i]: 0=友軍攻擊（防御方=敵方）、1=敵方攻擊（防御方=友軍，不影響玩家）
     //   api_df_list[i]: 防御方局部索引（0-5 主隊、6-11 隨伴）
     // 已用真實 61-3 甲 boss 夜戰封包驗證（samples/61-3.json node53 yasen）。
-    const processFriendlyHougeki = (phase: any, enemyOffset = 0): PhaseResult => {
+    const processFriendlyHougeki = (phase: any, enemyOffset: number | null = 0): PhaseResult => {
         const damage = noDamage();
         const events: BattleDamageEvent[] = [];
         if (!phase || !Array.isArray(phase.api_at_list)) return { damage, events };
@@ -727,11 +732,23 @@ export function analyzeBattle(
         return { damage, events };
     };
     // 友軍艦隊雷擊（api_friendly_battle.api_raigeki）。
-    // api_edam = 友軍雷擊對敵方造成的傷害，索引為敵方位置。
-    const processFriendlyRaigeki = (phase: any, enemyOffset = 0): PhaseResult => {
+    // api_edam = 友軍雷擊對敵方造成的傷害，索引為敵方位置；目標半隊未明（enemyOffset === null）時
+    // 只記錄未歸因傷害事件，不猜測扣減敵主隊 HP。
+    const processFriendlyRaigeki = (phase: any, enemyOffset: number | null = 0): PhaseResult => {
         const damage = noDamage();
         const events: BattleDamageEvent[] = [];
         if (!phase) return { damage, events };
+        if (enemyOffset === null) {
+            if (Array.isArray(phase.api_edam)) {
+                for (const raw of phase.api_edam) {
+                    const dmg = Math.max(0, Math.floor(raw ?? 0));
+                    if (dmg <= 0) continue;
+                    damage.enemyDamage += dmg;
+                    events.push(damageEvent('torpedo', 'friendly', null, 'enemy', null, dmg));
+                }
+            }
+            return { damage, events };
+        }
         const enemy = targetDamage('torpedo', phase.api_edam, 'friendly', 'enemy', enemyOffset);
         damage.enemyDamage = enemy.total;
         events.push(...enemy.events);
@@ -739,15 +756,67 @@ export function analyzeBattle(
         return { damage, events };
     };
 
+    // 逐敵艦累計戰果追蹤器：陸航／支援／友軍共用同一套結構；擊沉只在「該次命中讓 HP
+    // 由 >0 降至 0」時記錄，避免後續本隊砲擊或前序階段的擊沉被誤歸到本階段。
+    const mkTargetTracker = () => ({
+        dmgMain: new Map<number, number>(),
+        dmgEscort: new Map<number, number>(),
+        critMain: new Set<number>(),
+        critEscort: new Set<number>(),
+        sunkMain: new Set<number>(),
+        sunkEscort: new Set<number>(),
+    });
+    type TargetTracker = ReturnType<typeof mkTargetTracker>;
+    const noteTargetHit = (tr: TargetTracker, enemyIdx: number, dmg: number, crit: boolean, sank: boolean) => {
+        if (dmg <= 0 || enemyIdx < 0) return;
+        const isEsc = enemyIdx >= 6;
+        const slot = isEsc ? enemyIdx - 6 : enemyIdx;
+        const dmgMap = isEsc ? tr.dmgEscort : tr.dmgMain;
+        dmgMap.set(slot, (dmgMap.get(slot) ?? 0) + dmg);
+        if (crit) (isEsc ? tr.critEscort : tr.critMain).add(slot);
+        if (sank) (isEsc ? tr.sunkEscort : tr.sunkMain).add(slot);
+    };
+    const buildTargets = (tr: TargetTracker, mainAt: number[], escortAt: number[]) => ({
+        main: mainAt.map((i): BattleEnemyDamageView => {
+            const d = tr.dmgMain.get(i) ?? 0;
+            return { damage: d, crit: d > 0 && tr.critMain.has(i), sunk: d > 0 && tr.sunkMain.has(i) };
+        }),
+        escort: escortAt.map((i): BattleEnemyDamageView => {
+            const d = tr.dmgEscort.get(i) ?? 0;
+            return { damage: d, crit: d > 0 && tr.critEscort.has(i), sunk: d > 0 && tr.sunkEscort.has(i) };
+        }),
+    });
+
     // 友軍艦隊編成：api_friendly_info 與 api_friendly_battle 同層出現在夜戰封包
     // （已用 samples/61-3.json node53 驗證）。api_ship_id 為 master id（非艦娘實例 id）。
     let friendlyFleetIds: number[] | null = null;
+    let friendlyRawSlots: { index: number; mst: number }[] | null = null;
+    let friendlyBattleObserved = false;
+    const friendlyShipDmg = new Map<number, number>();
+    const friendlyShipCrit = new Set<number>();
+    let friendlyTotalDamage = 0;
+    let friendlyStarShell = false;
+    let friendlyTargetFleet: 'main' | 'escort' | 'unknown' = 'unknown';
+    const friendlyTracker = mkTargetTracker();
+    let unattributedEnemyDamage = 0;
     // 基地航空隊逐波戰果（見 BattleLbasView）。夜戰封包不帶 api_air_base_attack，
     // 但 apiList 可能同時含晝夜兩則，故一律累積不覆寫。
     const lbasWaves: BattleLbasView['waves'] = [];
-    // 支援艦隊戰果（見 BattleSupportView）。
+    const lbasTracker = mkTargetTracker();
+    // 支援艦隊戰果（見 BattleSupportView）。每次支援出動（日／夜）各自留存一份 wave。
     let supportDamage = 0;
-    let supportSource: Omit<BattleSupportView, 'damage'> | null = null;
+    let supportSource: Pick<BattleSupportView, 'kind' | 'deckId' | 'shipIds'> | null = null;
+    let supportAir: BattleSupportAirView | undefined;
+    const supportTracker = mkTargetTracker();
+    const rawSupportWaves: {
+        phase: 'day' | 'night';
+        kind: BattleSupportView['kind'];
+        deckId: number;
+        damage: number;
+        shipIds: number[];
+        air?: BattleSupportAirView;
+        tracker: TargetTracker;
+    }[] = [];
     let supportFlag = Number(initialApi.api_support_flag)
         || Number(initialApi.api_support_info?.api_support_flag)
         || Number(initialApi.api_n_support_flag)
@@ -767,26 +836,76 @@ export function analyzeBattle(
     };
 
     /** 支援欄位在白天與夜戰封包只差一個 `api_n_` 前綴，傷害與編成語意相同。 */
-    const processSupport = (sup: any, flagValue: unknown, packet: number): void => {
+    const processSupport = (sup: any, flagValue: unknown, packet: number, phase: 'day' | 'night'): void => {
         if (!sup) return;
         const air = sup.api_support_airatack;
         const hourai = sup.api_support_hourai;
         const packetSupportFlag = Number(flagValue) || Number(sup.api_support_flag) || 0;
         if (packetSupportFlag) supportFlag = packetSupportFlag;
         const airEdam = air?.api_stage3?.api_edam;
+        const airEcl = air?.api_stage3?.api_ecl_flag;
+        const airOffset = supportTargetOffset(airEdam);
         const houraiDamageValues = hourai?.api_damage;
+        const houraiOffset = supportTargetOffset(houraiDamageValues);
         const airDamage = targetDamage(
-            'support', airEdam, 'player', 'enemy', supportTargetOffset(airEdam),
+            'support', airEdam, 'player', 'enemy', airOffset,
         );
         const houraiDamage = targetDamage(
-            'support', houraiDamageValues, 'player', 'enemy', supportTargetOffset(houraiDamageValues),
+            'support', houraiDamageValues, 'player', 'enemy', houraiOffset,
             hourai?.api_cl_list,
         );
         const src = air ?? hourai;
         if (!src) return;
+        const waveTracker = mkTargetTracker();
+        for (const ev of airDamage.events) {
+            if (ev.defenderIndex === null) continue;
+            const rawSlot = ev.defenderIndex - airOffset;
+            // 航空／對潛支援的 stage3 暴擊旗標為 api_ecl_flag === 1（samples/61-5 node 1/15）。
+            const crit = Array.isArray(airEcl) && Math.trunc(Number(airEcl[rawSlot])) === 1;
+            const sank = ev.sunk && (ev.beforeHp ?? 0) > 0;
+            noteTargetHit(waveTracker, ev.defenderIndex, ev.damage, crit, sank);
+            noteTargetHit(supportTracker, ev.defenderIndex, ev.damage, crit, sank);
+        }
+        for (const ev of houraiDamage.events) {
+            if (ev.defenderIndex === null) continue;
+            const sank = ev.sunk && (ev.beforeHp ?? 0) > 0;
+            noteTargetHit(waveTracker, ev.defenderIndex, ev.damage, ev.critical === true, sank);
+            noteTargetHit(supportTracker, ev.defenderIndex, ev.damage, ev.critical === true, sank);
+        }
+        let waveAir: BattleSupportAirView | undefined;
+        if (air) {
+            const s1 = air.api_stage1;
+            const s2 = air.api_stage2;
+            waveAir = {
+                sent: Math.max(0, Math.floor(s1?.api_f_count ?? 0)),
+                lost: Math.max(0, Math.floor(s1?.api_f_lostcount ?? 0))
+                    + Math.max(0, Math.floor(s2?.api_f_lostcount ?? 0)),
+                enemyPlanes: Math.max(0, Math.floor(s1?.api_e_count ?? 0)),
+                enemyLost: Math.max(0, Math.floor(s1?.api_e_lostcount ?? 0))
+                    + Math.max(0, Math.floor(s2?.api_e_lostcount ?? 0)),
+            };
+            supportAir = {
+                sent: (supportAir?.sent ?? 0) + waveAir.sent,
+                lost: (supportAir?.lost ?? 0) + waveAir.lost,
+                enemyPlanes: (supportAir?.enemyPlanes ?? 0) + waveAir.enemyPlanes,
+                enemyLost: (supportAir?.enemyLost ?? 0) + waveAir.enemyLost,
+            };
+        }
         const supportKind = supportKindFromFlag(packetSupportFlag, Boolean(air));
         const phaseDamage = airDamage.total + houraiDamage.total;
+        const deckId = Number.isSafeInteger(src.api_deck_id) ? src.api_deck_id : 0;
+        const shipIds = Array.isArray(src.api_ship_id)
+            ? src.api_ship_id.filter((v: number) => Number.isSafeInteger(v) && v > 0) : [];
         supportDamage += phaseDamage;
+        rawSupportWaves.push({
+            phase,
+            kind: supportKind,
+            deckId,
+            damage: phaseDamage,
+            shipIds,
+            ...(waveAir ? { air: waveAir } : {}),
+            tracker: waveTracker,
+        });
         recordPhase(
             supportKind === 'asw' ? 'supportAsw'
                 : supportKind === 'torpedo' ? 'supportTorpedo'
@@ -797,14 +916,8 @@ export function analyzeBattle(
                 events: [...airDamage.events, ...houraiDamage.events],
             },
         );
-        // 同一節點即使先有白天支援、再有夜戰支援，也只保留第一份編成摘要，
-        // 避免面板把同一類支援重複畫成兩個系統欄位。
-        supportSource ??= {
-            kind: supportKind,
-            deckId: Number.isSafeInteger(src.api_deck_id) ? src.api_deck_id : 0,
-            shipIds: Array.isArray(src.api_ship_id)
-                ? src.api_ship_id.filter((v: number) => Number.isSafeInteger(v) && v > 0) : [],
-        };
+        // 面板底部維持單一支援入口（摘要取第一份編成），完整日／夜與不同艦隊歸因見 waves。
+        supportSource ??= { kind: supportKind, deckId, shipIds };
     };
 
     // 依序走訪所有戰鬥封包與階段。除了產生最終結果，也在每個已存在的階段後留快照，
@@ -829,26 +942,79 @@ export function analyzeBattle(
                 nightTarget = 'unknown';
             }
         }
-        const nightEnemyOffset = nightTarget === 'escort' ? 6 : 0;
+        const nightEnemyOffset = nightTarget === 'escort'
+            ? 6
+            : nightTarget === 'unknown'
+                ? null
+                : 0;
         const runNight = () => {
             if (hasNightPayload(api)) noteNightEffects(api);
-            for (const phase of nightHougekiPhases(api))
-                recordPhase('nightShelling', packet, processHougeki(phase, nightEnemyOffset));
+            for (const phase of nightHougekiPhases(api)) {
+                const res = processHougeki(phase, nightEnemyOffset);
+                if (nightEnemyOffset === null && res.damage.enemyDamage > 0) {
+                    unattributedEnemyDamage += res.damage.enemyDamage;
+                }
+                recordPhase('nightShelling', packet, res);
+            }
         };
         // 夜轉日（api_n_hougeki*）：夜戰支援與夜戰砲擊都在全部日戰階段之前。
         const nightFirst = !!(api.api_n_hougeki1 || api.api_n_hougeki2 || api.api_n_hougeki3);
         if (nightFirst) {
-            processSupport(api.api_n_support_info, api.api_n_support_flag, packet);
+            processSupport(api.api_n_support_info, api.api_n_support_flag, packet, 'night');
             runNight();
         }
+        const recordLbasEvents = (evs: BattleDamageEvent[], ecl: any, offset: number) => {
+            for (const ev of evs) {
+                if (ev.defenderSide !== 'enemy' || ev.defenderIndex === null || ev.damage <= 0) continue;
+                const slot = ev.defenderIndex - offset;
+                // 航空戰／陸航 api_stage3.api_ecl_flag：1＝暴擊（與砲擊 api_cl_list 的 2 不同）；
+                // 已用 samples/61-3.json 與 61-4.json 真封包驗證。
+                const crit = Array.isArray(ecl) && Math.trunc(Number(ecl[slot])) === 1;
+                const sank = ev.sunk && (ev.beforeHp ?? 0) > 0;
+                noteTargetHit(lbasTracker, ev.defenderIndex, ev.damage, crit, sank);
+            }
+        };
+        const pushLbasWave = (ph: any, waveDamage: number, jet = false) => {
+            const s1 = ph?.api_stage1;
+            const s2 = ph?.api_stage2;
+            // 制空狀態只在「這一波真的有制空戰」時才有意義：雙方都沒出動艦載機時
+            // 遊戲照樣送 api_disp_seiku=1（真封包實證 samples/61-4.json），照抄會誤報
+            // 「確保」。判準與主隊航空戰同一條——兩軍機數合計為 0 就是沒有制空戰。
+            const hasAir = (Number(s1?.api_f_count) || 0) + (Number(s1?.api_e_count) || 0) > 0;
+            lbasWaves.push({
+                ...(jet ? { jet: true } : {}),
+                baseId: Number.isSafeInteger(ph?.api_base_id) ? ph.api_base_id : 0,
+                sent: Math.max(0, Math.floor(s1?.api_f_count ?? 0)),
+                // 制空戰（stage1）＋對空砲火（stage2）兩段損失都要算。
+                lost: Math.max(0, Math.floor(s1?.api_f_lostcount ?? 0))
+                    + Math.max(0, Math.floor(s2?.api_f_lostcount ?? 0)),
+                enemyPlanes: Math.max(0, Math.floor(s1?.api_e_count ?? 0)),
+                enemyLost: Math.max(0, Math.floor(s1?.api_e_lostcount ?? 0))
+                    + Math.max(0, Math.floor(s2?.api_e_lostcount ?? 0)),
+                damage: waveDamage,
+                seiku: hasAir && Number.isSafeInteger(s1?.api_disp_seiku) ? s1.api_disp_seiku : null,
+            });
+        };
         // 遊戲順序：基地航空隊噴式強襲 → 空母噴式強襲 → 基地航空隊一般波次 → 航空戰。
         // `api_air_base_injection` 是基地噴式強襲（KC3Kai／七四式均單獨解析），
         // `api_injection_kouku` 是空母噴式強襲；兩者不應合併成一個「未辨識航空隊」來源。
+        // 基地噴式同樣歸屬基地航空隊戰果（BattleLbasView），以 `jet: true` 與一般波次區分。
         if (api.api_air_base_injection) {
             const injections = Array.isArray(api.api_air_base_injection)
                 ? api.api_air_base_injection : [api.api_air_base_injection];
             const result = injections.reduce((acc: PhaseResult, injection: any) => {
                 const next = processKouku(injection, 'landBase');
+                recordLbasEvents(
+                    next.events.filter(ev => ev.defenderSide === 'enemy' && (ev.defenderIndex ?? -1) < 6),
+                    injection?.api_stage3?.api_ecl_flag,
+                    0,
+                );
+                recordLbasEvents(
+                    next.events.filter(ev => ev.defenderSide === 'enemy' && (ev.defenderIndex ?? -1) >= 6),
+                    injection?.api_stage3_combined?.api_ecl_flag,
+                    6,
+                );
+                pushLbasWave(injection, next.damage.enemyDamage, true);
                 return {
                     damage: {
                         ownDamage: acc.damage.ownDamage + next.damage.ownDamage,
@@ -861,7 +1027,7 @@ export function analyzeBattle(
         }
         if (api.api_injection_kouku) recordPhase('jet', packet, processKouku(api.api_injection_kouku));
 
-        // 基地航空隊（主隊 + 隨伴）。順便彙總出擊／損失機數與對敵傷害（BattleLbasView）——
+        // 基地航空隊（主隊 + 隨伴）。順便彙總出擊／損失／擊落機數與逐艦傷害（BattleLbasView）——
         // 傷害本來就要逐格套用，這裡只是同一趟把數字加起來，不另外重掃封包。
         if (Array.isArray(api.api_air_base_attack)) {
             const damage = noDamage();
@@ -869,22 +1035,11 @@ export function analyzeBattle(
             for (const ph of api.api_air_base_attack) {
                 const main = targetDamage('landBase', ph?.api_stage3?.api_edam, 'player', 'enemy');
                 const escort = targetDamage('landBase', ph?.api_stage3_combined?.api_edam, 'player', 'enemy', 6);
+                recordLbasEvents(main.events, ph?.api_stage3?.api_ecl_flag, 0);
+                recordLbasEvents(escort.events, ph?.api_stage3_combined?.api_ecl_flag, 6);
                 damage.enemyDamage += main.total + escort.total;
                 events.push(...main.events, ...escort.events);
-                const s1 = ph?.api_stage1;
-                // 制空狀態只在「這一波真的有制空戰」時才有意義：雙方都沒出動艦載機時
-                // 遊戲照樣送 api_disp_seiku=1（真封包實證 samples/61-4.json），照抄會誤報
-                // 「確保」。判準與主隊航空戰同一條——兩軍機數合計為 0 就是沒有制空戰。
-                const hasAir = (Number(s1?.api_f_count) || 0) + (Number(s1?.api_e_count) || 0) > 0;
-                lbasWaves.push({
-                    baseId: Number.isSafeInteger(ph?.api_base_id) ? ph.api_base_id : 0,
-                    sent: Math.max(0, Math.floor(s1?.api_f_count ?? 0)),
-                    // 制空戰（stage1）＋對空砲火（stage2）兩段損失都要算。
-                    lost: Math.max(0, Math.floor(s1?.api_f_lostcount ?? 0))
-                        + Math.max(0, Math.floor(ph?.api_stage2?.api_f_lostcount ?? 0)),
-                    damage: sumDamage(ph?.api_stage3?.api_edam) + sumDamage(ph?.api_stage3_combined?.api_edam),
-                    seiku: hasAir && Number.isSafeInteger(s1?.api_disp_seiku) ? s1.api_disp_seiku : null,
-                });
+                pushLbasWave(ph, sumDamage(ph?.api_stage3?.api_edam) + sumDamage(ph?.api_stage3_combined?.api_edam));
             }
             if (api.api_air_base_attack.length) recordPhase('landBase', packet, { damage, events });
         }
@@ -892,8 +1047,8 @@ export function analyzeBattle(
         if (api.api_kouku) recordPhase('air', packet, processKouku(api.api_kouku));
         if (api.api_kouku2) recordPhase('airSecond', packet, processKouku(api.api_kouku2));
         // 支援艦隊（對敵）。彙總與套用讀同一批欄位，數字不會兩套（見 BattleSupportView）。
-        processSupport(api.api_support_info, api.api_support_flag, packet);
-        if (!nightFirst) processSupport(api.api_n_support_info, api.api_n_support_flag, packet);
+        processSupport(api.api_support_info, api.api_support_flag, packet, 'day');
+        if (!nightFirst) processSupport(api.api_n_support_info, api.api_n_support_flag, packet, 'night');
         // 開幕
         if (api.api_opening_taisen) {
             recordPhase('openingAntiSub', packet, processHougeki(api.api_opening_taisen));
@@ -914,12 +1069,61 @@ export function analyzeBattle(
         // 友軍艦隊（活動海域 boss 夜戰，api_friendly_battle 在夜戰封包中）
         const fb = api.api_friendly_battle;
         if (fb) {
-            if (fb.api_hougeki) recordPhase('friendlyShelling', packet, processFriendlyHougeki(fb.api_hougeki, nightEnemyOffset));
-            if (fb.api_raigeki) recordPhase('friendlyTorpedo', packet, processFriendlyRaigeki(fb.api_raigeki, nightEnemyOffset));
+            friendlyBattleObserved = true;
+            const hasEnemyCombined = eEsc.length > 0
+                || Array.isArray(api.api_ship_ke_combined)
+                || Array.isArray(api.api_e_nowhps_combined)
+                || Array.isArray(api.api_e_maxhps_combined);
+            // 敵聯合且夜戰目標未由 api_active_deck[1] 確認時標為 unknown，不把傷害硬歸給敵主隊。
+            friendlyTargetFleet = nightTarget === 'escort'
+                ? 'escort'
+                : nightTarget === 'main' || !hasEnemyCombined
+                    ? 'main'
+                    : 'unknown';
+            const flarePos = Array.isArray(fb.api_flare_pos) ? Number(fb.api_flare_pos[0]) : -1;
+            if (Number.isSafeInteger(flarePos) && flarePos >= 0) friendlyStarShell = true;
+            const collectFriendlyEvents = (res: PhaseResult) => {
+                for (const ev of res.events) {
+                    if (ev.attackerSide !== 'friendly' || ev.defenderSide !== 'enemy' || ev.damage <= 0) continue;
+                    friendlyTotalDamage += ev.damage;
+                    if (ev.attackerIndex !== null && ev.attackerIndex >= 0) {
+                        friendlyShipDmg.set(ev.attackerIndex, (friendlyShipDmg.get(ev.attackerIndex) ?? 0) + ev.damage);
+                        if (ev.critical === true) friendlyShipCrit.add(ev.attackerIndex);
+                    }
+                    if (friendlyTargetFleet !== 'unknown' && ev.defenderIndex !== null) {
+                        const sank = ev.sunk && (ev.beforeHp ?? 0) > 0;
+                        noteTargetHit(friendlyTracker, ev.defenderIndex, ev.damage, ev.critical === true, sank);
+                    }
+                }
+            };
+            const friendlyEnemyOffset = friendlyTargetFleet === 'unknown'
+                ? null
+                : friendlyTargetFleet === 'escort' ? 6 : 0;
+            if (fb.api_hougeki) {
+                const res = processFriendlyHougeki(fb.api_hougeki, friendlyEnemyOffset);
+                collectFriendlyEvents(res);
+                if (friendlyEnemyOffset === null && res.damage.enemyDamage > 0) {
+                    unattributedEnemyDamage += res.damage.enemyDamage;
+                }
+                recordPhase('friendlyShelling', packet, res);
+            }
+            if (fb.api_raigeki) {
+                const res = processFriendlyRaigeki(fb.api_raigeki, friendlyEnemyOffset);
+                collectFriendlyEvents(res);
+                if (friendlyEnemyOffset === null && res.damage.enemyDamage > 0) {
+                    unattributedEnemyDamage += res.damage.enemyDamage;
+                }
+                recordPhase('friendlyTorpedo', packet, res);
+            }
         }
         const fi = api.api_friendly_info;
         if (fi && Array.isArray(fi.api_ship_id)) {
-            friendlyFleetIds = fi.api_ship_id.filter((id: number) => id > 0);
+            const slots: { index: number; mst: number }[] = [];
+            fi.api_ship_id.forEach((id: number, idx: number) => {
+                if (id > 0) slots.push({ index: idx, mst: id });
+            });
+            friendlyRawSlots = slots;
+            friendlyFleetIds = slots.map(s => s.mst);
         }
         // 夜戰：一般延續與夜轉日的 api_n_hougeki* 都是同一套攻擊資料。
         if (!nightFirst) runNight();
@@ -950,11 +1154,14 @@ export function analyzeBattle(
         return name.includes('ld_airbattle') || name.includes('ld_shooting');
     };
     const airRaid = opts.airRaid ?? apiList.some(isAirRaidPacket);
-    const rank = predictRank(
-        [...fleets.playerMain, ...fleets.playerEscort].filter(s => !s.escaped),
-        [...fleets.enemyMain, ...fleets.enemyEscort],
-        { airRaid },
-    );
+    // 敵目標半隊未明導致傷害無法歸因到具體敵艦時，勝敗預測不可靠，回傳 '?' 標示未確認。
+    const rank = unattributedEnemyDamage > 0
+        ? '?'
+        : predictRank(
+            [...fleets.playerMain, ...fleets.playerEscort].filter(s => !s.escaped),
+            [...fleets.enemyMain, ...fleets.enemyEscort],
+            { airRaid },
+        );
 
     // ── 大破警告 ──
     const { isTaiha, flagshipTaiha, flagshipDamecon } = taihaFlags(fleets);
@@ -1144,7 +1351,21 @@ export function analyzeBattle(
         setTouchPlane(api?.api_kouku2?.api_stage1?.api_touch_plane);
     }
 
-    const finalSupportSource = supportSource as Omit<BattleSupportView, 'damage'> | null;
+    const finalSupportSource = supportSource as Pick<BattleSupportView, 'kind' | 'deckId' | 'shipIds'> | null;
+    // 只要實際觀測到 api_friendly_battle 就建立戰果明細（缺 api_friendly_info 名單時 ships 為空陣列，
+    // 仍保留總傷與敵方承傷）；僅有 api_friendly_info 名單而無戰鬥資料時維持 null，沿用名單預覽。
+    const friendly: BattleFriendlyView | null = friendlyBattleObserved
+        ? {
+            ships: (friendlyRawSlots ?? []).map(({ index, mst }) => {
+                const d = friendlyShipDmg.get(index) ?? 0;
+                return { mst, damage: d, crit: d > 0 && friendlyShipCrit.has(index) };
+            }),
+            damage: friendlyTotalDamage,
+            starShell: friendlyStarShell,
+            targetFleet: friendlyTargetFleet,
+            targets: buildTargets(friendlyTracker, mainPick.at, escortPick.at),
+        }
+        : null;
     return {
         resultFleets: fleets,
         rank,
@@ -1176,7 +1397,9 @@ export function analyzeBattle(
         ...(nightTouchPlane === undefined ? {} : { nightTouchPlane }),
         nightTarget: nightObserved ? (nightTarget ?? 'unknown') : nightTarget,
         ...(nightObserved || !nightTargetEstimated ? {} : { nightTargetEstimated: true }),
+        ...(unattributedEnemyDamage > 0 ? { unattributedEnemyDamage } : {}),
         friendlyFleetIds,
+        friendly,
         // 沒有任何一波＝這節點基地航空隊沒出動，回 null 讓面板整段不顯示
         // （0/0/0 會被讀成「出擊了但毫無戰果」，那是另一回事）。
         lbas: lbasWaves.length ? {
@@ -1184,12 +1407,24 @@ export function analyzeBattle(
             lost: lbasWaves.reduce((n, w) => n + w.lost, 0),
             damage: lbasWaves.reduce((n, w) => n + w.damage, 0),
             waves: lbasWaves,
+            targets: buildTargets(lbasTracker, mainPick.at, escortPick.at),
         } : null,
         support: finalSupportSource ? {
             kind: finalSupportSource.kind,
             deckId: finalSupportSource.deckId,
             shipIds: finalSupportSource.shipIds,
             damage: supportDamage,
+            ...(supportAir ? { air: supportAir } : {}),
+            targets: buildTargets(supportTracker, mainPick.at, escortPick.at),
+            waves: rawSupportWaves.map(w => ({
+                phase: w.phase,
+                kind: w.kind,
+                deckId: w.deckId,
+                damage: w.damage,
+                shipIds: w.shipIds,
+                ...(w.air ? { air: w.air } : {}),
+                targets: buildTargets(w.tracker, mainPick.at, escortPick.at),
+            })),
         } : null,
         hasResult: false,
         timeline: { initial: initialSnapshot, phases },

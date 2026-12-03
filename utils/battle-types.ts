@@ -171,6 +171,8 @@ export interface BattleInfoView {
     nightTarget?: 'main' | 'escort' | 'unknown';
     /** `true` 表示只有日戰結果推測，收到夜戰封包後改為 `false`。 */
     nightTargetEstimated?: boolean;
+    /** 敵方目標半隊未明（例如敵聯合夜戰缺 `api_active_deck`）而無法歸因到具體敵艦的傷害合計；>0 時敵方剩餘 HP 與勝敗預測無法確認。 */
+    unattributedEnemyDamage?: number;
     /** `enemyIds` 中每個 master id 在封包 `api_ship_ke` 的原始位置；供逐筆事件反查名稱。 */
     enemyPositions?: number[];
     /** `enemyIdsEscort` 對應 `api_ship_ke_combined` 的原始位置。 */
@@ -178,7 +180,9 @@ export interface BattleInfoView {
     // 友軍艦隊編成（master id）；活動海域 boss 夜戰才可能出現，其餘一律 null。
     // 已用 samples/61-3.json 驗證 api_friendly_info/api_friendly_battle 同層出現。
     friendlyFleetIds: number[] | null;
-    // 基地航空隊這一節點的戰果；沒有出擊（無 api_air_base_attack）時為 null。
+    // 友軍艦隊這一節點的戰果明細；沒有友軍（無 api_friendly_info）時為 null。
+    friendly?: BattleFriendlyView | null;
+    // 基地航空隊這一節點的戰果；沒有出擊（無 api_air_base_injection／api_air_base_attack）時為 null。
     lbas: BattleLbasView | null;
     // 支援艦隊這一節點的戰果；沒有支援出動（無 api_support_info）時為 null。
     support: BattleSupportView | null;
@@ -199,6 +203,41 @@ export interface BattleEnemyShipView {
     slots: number[];
 }
 /**
+ * 單一敵艦在特定戰術階段（陸航／支援／友軍）受到的累計戰果，與 `enemyIds`／`enemyIdsEscort` 同序。
+ *   · `damage`＝該階段對該艦造成的所有傷害（切捨後加總）。
+ *   · `crit`＝該階段任一次命中傷害 >0 且封包標記為暴擊（stage3 `api_ecl_flag === 1` 或砲擊 `api_cl_list === 2`）。
+ *   · `sunk`＝該階段任一次命中將該艦 HP 由 >0 降至 0（不含前序或後續階段造成的擊沉）。
+ */
+export interface BattleEnemyDamageView {
+    damage: number;
+    crit: boolean;
+    sunk: boolean;
+}
+
+/** 航空支援／對潛支援的機數戰損（`api_support_airatack.api_stage1`／`api_stage2`）。 */
+export interface BattleSupportAirView {
+    sent: number;
+    lost: number;
+    enemyPlanes: number;
+    enemyLost: number;
+}
+
+/** 單次支援出動（日間或夜間支援）的獨立戰果，避免同節點不同支援艦隊混計。 */
+export interface BattleSupportWaveView {
+    /** 'day'＝日間支援（`api_support_info`）、'night'＝夜間支援（`api_n_support_info`）。 */
+    phase: 'day' | 'night';
+    kind: 'air' | 'shelling' | 'torpedo' | 'asw';
+    deckId: number;
+    damage: number;
+    shipIds: number[];
+    air?: BattleSupportAirView;
+    targets: {
+        main: BattleEnemyDamageView[];
+        escort: BattleEnemyDamageView[];
+    };
+}
+
+/**
  * 支援艦隊在單一節點的戰果。`api_support_info` 底下 `api_support_airatack`（航空支援類）
  * 與 `api_support_hourai`（砲擊支援類）擇一非 null，兩者都帶 `api_deck_id` 與
  * `api_ship_id[]`（**艦實例 id 不是 master id**）——已用 samples/61-3.json（砲擊）與
@@ -206,7 +245,8 @@ export interface BattleEnemyShipView {
  *
  * `api_damage`／`api_cl_list` 逐格對應敵艦位置：敵單艦隊封包會在第 0 格保留一個
  * 佔位，敵聯合艦隊則直接使用主隊 0–5、隨伴 6–11；analyzeBattle 會先正規化成同一套
- * 0-based 位置，再套用 HP 並交給 UI 顯示艦名。`damage` 仍保留整場支援傷害合計供摘要使用。
+ * 0-based 位置，再套用 HP 並交給 UI 顯示艦名。`damage` 仍保留整場支援傷害合計供摘要使用；
+ * 同節點同時觸發日／夜支援時，各批次各自保留在 `waves`，避免把不同艦隊的傷害與擊沉混計。
  */
 export interface BattleSupportView {
     /** 'air'＝航空支援／'shelling'＝砲擊支援／'torpedo'＝雷擊支援／'asw'＝對潛支援。 */
@@ -217,7 +257,64 @@ export interface BattleSupportView {
     damage: number;
     /** 支援艦隊成員的**艦實例 id**（呼叫端負責反查名稱）。 */
     shipIds: number[];
+    /** 航空／對潛支援的出擊與損失機數；砲擊／雷擊支援為 undefined。 */
+    air?: BattleSupportAirView;
+    /** 逐敵艦累計支援戰果（與 `enemyIds`／`enemyIdsEscort` 同序）。 */
+    targets: {
+        main: BattleEnemyDamageView[];
+        escort: BattleEnemyDamageView[];
+    };
+    /** 逐次支援出動明細（依封包執行順序，區分日／夜與不同支援艦隊）。 */
+    waves?: BattleSupportWaveView[];
 }
+
+/** 友軍艦隊單艦的對敵戰果，依 `api_friendly_info.api_ship_id` 原序。 */
+export interface BattleFriendlyShipView {
+    /** 友軍艦 master id。 */
+    mst: number;
+    /** 該艦在友軍階段對敵造成的累計傷害（切捨後加總）。 */
+    damage: number;
+    /** 該艦任一次命中傷害 >0 且暴擊（`api_cl_list === 2`）。 */
+    crit: boolean;
+}
+
+/**
+ * 友軍艦隊在單一節點的戰果彙總（`api_friendly_info` ＋ `api_friendly_battle`）。
+ * 已用 samples/61-3.json（node 53）與 samples/61-5-jibun-rengou-node52.json（node 55）核對。
+ */
+export interface BattleFriendlyView {
+    ships: BattleFriendlyShipView[];
+    damage: number;
+    /** `api_friendly_battle.api_flare_pos[0] >= 0`（友軍照明彈發動）。 */
+    starShell: boolean;
+    /** 友軍交戰的敵方半隊（敵單艦隊固定 `main`，敵聯合依 `api_active_deck[1]`，缺席時為 `unknown`）。 */
+    targetFleet: 'main' | 'escort' | 'unknown';
+    targets: {
+        main: BattleEnemyDamageView[];
+        escort: BattleEnemyDamageView[];
+    };
+}
+
+/**
+ * 基地航空隊單一波次的戰果明細（對應 `api_air_base_injection` 基地噴式強襲或 `api_air_base_attack` 一般波次）。
+ *   · `jet`＝`true` 表示來自 `api_air_base_injection`（基地噴式強襲），排在一般波次前。
+ *   · `seiku`＝該波制空狀態（`api_stage1.api_disp_seiku`，0互角/1確保/2優勢/3劣勢/4喪失）；
+ *     `null`＝這一波沒有制空戰（兩軍機數合計為 0，不照抄封包固定值）。
+ *   · `enemyPlanes`／`enemyLost`＝`api_stage1.api_e_count` 與 `stage1 + stage2` 的 `api_e_lostcount`。
+ */
+export interface BattleLbasWaveView {
+    jet?: boolean;
+    baseId: number;
+    sent: number;
+    lost: number;
+    enemyPlanes: number;
+    enemyLost: number;
+    damage: number;
+    seiku: number | null;
+}
+
+export type BattleLbasTargetView = BattleEnemyDamageView;
+
 /**
  * 基地航空隊在單一節點的戰果彙總。欄位皆為封包事實，已用真封包核對
  * （samples/61-3.json、61-4.json、61-5-jibun-rengou-node52.json、6-5-ec_battle.json）：
@@ -236,11 +333,11 @@ export interface BattleLbasView {
     lost: number;
     /** 對敵造成的傷害合計。 */
     damage: number;
-    /**
-     * 逐波明細（順序即封包順序），供面板 tooltip 展開。
-     * `seiku`＝該波的制空狀態（`api_stage1.api_disp_seiku`，0互角/1確保/2優勢/3劣勢/4喪失）；
-     * `null`＝這一波沒有制空戰（雙方都沒出動艦載機時遊戲照樣送 `api_disp_seiku: 1`，
-     * 直接照抄會誤報「確保」，判準與主隊航空戰一致：兩軍機數合計為 0 就是沒有航空戰）。
-     */
-    waves: { baseId: number; sent: number; lost: number; damage: number; seiku: number | null }[];
+    /** 逐波明細（順序即封包順序），供面板 hover 展開。 */
+    waves: BattleLbasWaveView[];
+    /** 逐敵艦累計陸航戰果（與 `enemyIds`／`enemyIdsEscort` 同序）。 */
+    targets: {
+        main: BattleEnemyDamageView[];
+        escort: BattleEnemyDamageView[];
+    };
 }
