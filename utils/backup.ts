@@ -432,6 +432,9 @@ function validateSortie(value: unknown, index: number, schemaVersion: number): S
         ...(row.baseExp === undefined ? {} : { baseExp: integer(row.baseExp, `${where}.baseExp`, 0) }),
         ...(row.nodeEventId === undefined ? {} : { nodeEventId: integer(row.nodeEventId, `${where}.nodeEventId`, 0) }),
         ...(row.nodeEventKind === undefined ? {} : { nodeEventKind: integer(row.nodeEventKind, `${where}.nodeEventKind`, 0) }),
+        // 節點遭遇預覽用的選填欄位：舊備份缺席即維持缺席。
+        ...(row.enemyFormation === undefined ? {} : { enemyFormation: integer(row.enemyFormation, `${where}.enemyFormation`, 1) }),
+        ...(row.gaugeNum === undefined ? {} : { gaugeNum: integer(row.gaugeNum, `${where}.gaugeNum`, 1) }),
         // CSV 匯入的來源標記（utils/drop-log-import.ts）。本機擷取的列一律缺席，不是 false。
         ...(row.imported === undefined ? {} : { imported: booleanValue(row.imported, `${where}.imported`) }),
     };

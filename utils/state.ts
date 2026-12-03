@@ -316,14 +316,37 @@ export interface SortieNode {
     // 語意對照見 utils/map-node-kind.ts。舊的出擊紀錄沒有這兩欄 → 一律當不可考。
     eventId?: number;
     eventKind?: number;
+    /**
+     * 能動分歧的候選節點（`api_select_route.api_select_cells`，edge id 陣列，長度照封包、不假設兩個）。
+     * 讀法交叉比對 KC3Kai `library/objects.js` `KC3Node.defineAsSelector` 與 ElectronicObserver
+     * `ElectronicObserver/Data/CompassData.cs` `RouteChoices`；本專案尚無樣本。
+     */
+    selectCells?: number[];
+    /**
+     * 遊戲在海圖上公開的本次敵艦（`api_e_deck_info`）。`kind` 是 `api_kind` 原始值，語意未解讀。
+     * 樣本：samples/base-air-raid-2.json、-3.json；KC3Kai `KC3Node` 的 `enemyPreview` 與
+     * ElectronicObserver `CompassData.cs` `EnemyFleetPreview` 讀同一欄。
+     */
+    enemyPreview?: { kind: number; shipIds: number[] }[];
 }
-/** map/start・map/next 的節點欄位（`api_event_id`／`api_event_kind` 缺席就不寫，不補預設值）。 */
+const positiveIntArray = (raw: unknown): number[] | undefined =>
+    Array.isArray(raw) && raw.length > 0 && raw.every(v => Number.isSafeInteger(v) && v > 0) ? [...raw as number[]] : undefined;
+/** map/start・map/next 的節點欄位（`api_event_id`／`api_event_kind` 等缺席就不寫，不補預設值）。 */
 export function sortieNodeOf(api: any): SortieNode {
+    const selectCells = positiveIntArray(api?.api_select_route?.api_select_cells);
+    const enemyPreview = Array.isArray(api?.api_e_deck_info)
+        ? (api.api_e_deck_info as any[]).flatMap(d => {
+            const shipIds = positiveIntArray(d?.api_ship_ids);
+            return shipIds && Number.isSafeInteger(d?.api_kind) ? [{ kind: d.api_kind as number, shipIds }] : [];
+        })
+        : [];
     return {
         id: api?.api_no,
         color: api?.api_color_no,
         ...(Number.isSafeInteger(api?.api_event_id) ? { eventId: api.api_event_id } : {}),
         ...(Number.isSafeInteger(api?.api_event_kind) ? { eventKind: api.api_event_kind } : {}),
+        ...(selectCells ? { selectCells } : {}),
+        ...(enemyPreview.length ? { enemyPreview } : {}),
     };
 }
 
@@ -857,6 +880,9 @@ export class GameState {
         taik0: number;
         // 運的初期／上限／改修總量（api_luck[0]／api_luck[1]／差值）與耐久上限 api_taik[1]。
         luck0: number; luckMax: number; luckMod: number; taikMax: number;
+        // 深海棲艦的階級（api_yomi 為 'elite'／'flagship' 時；samples/start2-master.json 驗證值域，
+        // 其餘為 '-' 或空字串，不存）。中日文艦名不含階級，顯示時要另外補上。
+        enemyTier?: 'elite' | 'flagship';
     }>();
     // 改造形態 → 基礎形態的反解來源（皆由 api_start2/getData 建立，見 baseShipId()）：
     //   upgradeOriginal：api_mst_shipupgrade 的 api_id → api_original_ship_id，**主要解法**
@@ -1824,6 +1850,7 @@ export class GameState {
                 // start2-master.json 核對：金剛改二丙 1017 < 比叡改二丙 1027 < … < 長門改二 1096，
                 // 與遊戲畫面次序一致）。0／缺視為不可考。
                 sortId: Number(s.api_sort_id) > 0 ? Number(s.api_sort_id) : undefined,
+                ...(s.api_yomi === 'elite' || s.api_yomi === 'flagship' ? { enemyTier: s.api_yomi } : {}),
                 taik0: Number(s.api_taik?.[0]) || 0,
                 // samples/slot_to_port.json 427 艘（含結婚艦）皆符合
                 // api_lucky[0]＝api_luck[0]＋api_kyouka[4]、api_lucky[1]＝api_luck[1]，
@@ -2518,6 +2545,8 @@ export class GameState {
 
     private onReqMapNext(path: string, api: any, req: Record<string, string> | undefined, ts: number) {
         this.clearBattleHpDelta();
+        // 駛入下一點：前一戰已結算完畢，面板改顯示這一點的遭遇預覽，不留前戰畫面。
+        this.battleInfo = null;
         if (this.sortieInfo) {
             const node = sortieNodeOf(api);
             this.sortieInfo.nodes.push(node);
@@ -4477,6 +4506,14 @@ export class GameState {
     // 面板亦一律透過這兩個方法取名（含敵艦名），確保翻譯只有一個掛鉤點。
     shipName(masterId: number | undefined): string {
         return localizeShip(masterId, masterId == null ? undefined : this.master.get(masterId)?.name);
+    }
+    /** 深海棲艦的階級（elite／flagship）；一般艦或未載入時為空字串。 */
+    enemyTier(masterId: number | undefined): '' | 'elite' | 'flagship' {
+        return (masterId == null ? undefined : this.master.get(masterId)?.enemyTier) ?? '';
+    }
+    /** 艦種 id（api_stype）；master 未載入時為 0。 */
+    shipStype(masterId: number | undefined): number {
+        return (masterId == null ? undefined : this.master.get(masterId)?.stype) ?? 0;
     }
     /** 艦種徽章文字（與編成艦列同一套）；master 未載入時為空字串。 */
     shipStypeLabel(masterId: number | undefined): string {

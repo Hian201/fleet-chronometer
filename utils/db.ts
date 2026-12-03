@@ -111,6 +111,13 @@ export interface SortieLogRow {
     // 歷史紀錄才能套用新解讀；存標籤會固化擷取當下的理解。缺欄時維持不可考。
     nodeEventId?: number;
     nodeEventKind?: number;
+    /** 敵陣形（戰鬥封包 `api_formation[1]` 原始值）。舊列缺席＝不可考，不推測。 */
+    enemyFormation?: number;
+    /**
+     * 活動海域出擊當下的量表段數（`api_req_map/start` 的 gauge num）。每場戰鬥列都寫，
+     * 與只寫在目標量表 Boss 戰的 `gaugeAtStart` 不同；舊列缺席時讀取端退回 `gaugeAtStart?.gaugeNum`。
+     */
+    gaugeNum?: number;
     // CSV 匯入（utils/drop-log-import.ts）產生的列一律標記，UI 顯示徽章區分
     // 「本機擷取」與「外部謄寫」。本機擷取的紀錄一律不帶此欄位（不是 false，是缺席）。
     imported?: boolean;

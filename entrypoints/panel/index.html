@@ -2760,14 +2760,6 @@
             font-variant-numeric: tabular-nums;
         }
 
-        .vit-sup .sup-f {
-            color: #58a55c;
-        }
-
-        .vit-sup .sup-a {
-            color: #a8763e;
-        }
-
         .vit-sup .m-icon {
             width: 10px;
             height: 10px;
@@ -3764,21 +3756,6 @@
             margin: 0;
         }
 
-        .s-header {
-            display: flex;
-            align-items: center;
-            gap: 8px;
-            flex-wrap: wrap;
-        }
-
-        .s-map-id {
-            color: var(--sparkle);
-            font-size: 13px;
-            font-weight: 900;
-            text-shadow: 0 1px 2px rgba(0,0,0,0.8);
-            white-space: nowrap;
-        }
-
         /* 活動難度徽章（甲乙丙丁）：貼在 E{n} 後面，字級小一階、不搶海域代號的視覺重量 */
         .s-map-id > i {
             margin-left: 3px;
@@ -3859,11 +3836,6 @@
         .pr-need-none { overflow: hidden; text-overflow: ellipsis; font-size: 10.5px; color: var(--dim); white-space: nowrap; }
 
         /* 關卡進度：緊湊量表（擊破數式／HP量表式），或已攻略/未攻略/鎖定小標記 */
-        .s-gauge {
-            display: flex;
-            align-items: center;
-            gap: 4px;
-        }
 
         /* 圓矩 pill：殘量條當背景，剩餘實數（2760/4600）直接寫在條子裡。
            軌道色刻意固定為深色調（亮色主題也不轉淺）——條子裡是白字，軌道一淺
@@ -3956,18 +3928,6 @@
             text-shadow: 0 1px 2px rgba(0, 0, 0, 0.9);
         }
 
-        .s-gauge.zansatsu .s-gauge-bar {
-            box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--sparkle) 72%, transparent);
-        }
-
-        .s-gauge.zansatsu .s-gauge-bar > i {
-            background: repeating-linear-gradient(
-                135deg,
-                color-mix(in srgb, var(--sparkle) 76%, var(--gauge-track)) 0 5px,
-                color-mix(in srgb, var(--sparkle) 52%, var(--gauge-track)) 5px 10px
-            );
-        }
-
         .s-gauge.cleared,
         .s-gauge.uncleared,
         .s-gauge.locked {
@@ -3997,13 +3957,6 @@
         }
 
         /* 節點軌跡：緊湊、不撐滿，避免擠壓戰鬥資訊。 */
-        .s-nodes {
-            display: flex;
-            gap: 3px;
-            align-items: center;
-            flex: 0 1 auto;
-            flex-wrap: wrap;
-        }
 
         .s-node {
             width: 16px;
@@ -4036,97 +3989,6 @@
             transform: scaleX(1.5);
         }
 
-        .s-enemies {
-            display: flex;
-            gap: 4px;
-            align-items: center;
-        }
-
-        .s-enemy-wrap {
-            display: flex;
-            flex-direction: column;
-            align-items: center;
-            width: 26px;
-            gap: 2px;
-        }
-
-        .s-enemy-icon {
-            width: 26px;
-            height: 26px;
-            border-radius: 50%;
-            background: #333;
-            border: 1px solid #777;
-            display: flex;
-            align-items: center;
-            justify-content: center;
-            font-size: 10px;
-            font-weight: bold;
-            color: white;
-            background-size: cover;
-            background-position: center;
-        }
-
-        .s-enemy-hp {
-            width: 100%;
-            height: 3px;
-            background: #222;
-        }
-        .s-enemy-hp i {
-            display: block;
-            height: 100%;
-            background: #58a55c;
-        }
-
-        /* 出擊戰鬥資訊：左側敵艦晶片（隨伴／主隊）、右側索敵與戰爆固定並排在同一個
-           165px 高的 row（=6 艘晶片的高度），不論敵艦是 1 艘還是連合艦隊 12 艘，
-           索敵/戰爆/下面的陣形支援列都不會跟著移動。s-eside 用 space-between，
-           上緣＝索敵區接晶片頂、下緣＝戰爆區接晶片底（不是跟「主隊/隨伴」文字對齊）。
-           **不准改成隨內容收縮**——陣型／支援／友軍列必須釘死（docs/design-guidelines.md §7）。 */
-        .s-battle-row {
-            display: grid;
-            grid-template-columns: 1.35fr 1fr;
-            grid-template-rows: auto 165px;
-            column-gap: 8px;
-        }
-
-        .s-efleet-heads {
-            grid-column: 1;
-            grid-row: 1;
-            display: grid;
-            grid-template-columns: 1fr 1fr;
-            gap: 0 6px;
-        }
-
-        /* 敵方只有單一艦隊（無隨伴）時橫向填滿，不留一半空白 */
-        .s-efleet-heads.single {
-            grid-template-columns: 1fr;
-        }
-
-        .s-efleet-body {
-            grid-column: 1;
-            grid-row: 2;
-            display: grid;
-            grid-template-columns: 1fr 1fr;
-            grid-template-rows: minmax(0, 1fr);
-            gap: 4px 6px;
-            align-content: stretch;
-            /* 欄體固定填滿敵方資訊列；每個 chip 由欄高平均分配，避免底部留下空白 */
-            overflow: hidden;
-        }
-
-        .s-efleet-body.single {
-            grid-template-columns: 1fr;
-        }
-
-        .s-ecol-h {
-            font-size: 10px;
-            letter-spacing: var(--track-label);
-            color: var(--brass);
-            border-bottom: 1px solid var(--line);
-            padding-bottom: 2px;
-            margin-bottom: 2px;
-        }
-
         .s-ecol-body {
             display: flex;
             flex-direction: column;
@@ -4137,33 +3999,8 @@
             min-width: 0;
         }
 
-        .s-echip {
-            display: flex;
-            flex: 0 0 25px;
-            flex-direction: column;
-            justify-content: space-between;
-            background: var(--panel);
-            border: .5px solid var(--line);
-            border-radius: 4px;
-            box-sizing: border-box;
-            padding: 3px 5px 2px;
-            min-width: 0;
-            min-height: 25px;
-            height: 25px;
-        }
-
         .s-echip.sunk {
             opacity: .5;
-        }
-
-        .s-echip-name {
-            display: block;
-            font-size: 10.5px;
-            line-height: 1.2;
-            color: var(--text);
-            white-space: nowrap;
-            overflow: hidden;
-            text-overflow: ellipsis;
         }
 
         .s-echip.sunk .s-echip-name {
@@ -4171,63 +4008,9 @@
             color: var(--dim);
         }
 
-        .s-echip-hp {
-            display: block;
-            flex: 0 0 4px;
-            height: 4px;
-            background: var(--line);
-            border-radius: 2px;
-            overflow: hidden;
-            margin-top: 2px;
-        }
-
         .s-echip-hp>i {
             display: block;
             height: 100%;
-        }
-
-        /* 右側：索敵/航向/觸接/航空戰（置中、橘色 --stat-mini）＋我方/敵方戰爆
-           （置中，戰綠/爆紅配色與「我方/敵方」金色標題維持不變）。 */
-        .s-eside {
-            grid-column: 2;
-            grid-row: 2;
-            display: flex;
-            flex-direction: column;
-            justify-content: space-between;
-            min-width: 0;
-        }
-
-        .s-stats-mini {
-            display: flex;
-            flex-direction: column;
-            gap: 3px;
-            font-size: 11px;
-        }
-
-        .s-stats-mini .s-stat-row {
-            display: flex;
-            align-items: center;
-            justify-content: center;
-            gap: 6px;
-        }
-
-        .s-stats-mini .lbl {
-            color: var(--dim);
-        }
-
-        .s-stats-mini .val {
-            color: var(--stat-mini);
-        }
-
-        .s-stats-mini .val.bad {
-            color: var(--dmg-major);
-        }
-
-        /* 敵我方機數的定位容器：大破警告靠它做 absolute 定位（見 .s-taiha）。
-           容器本身不設任何尺寸，高度完全由 .s-air-mini 撐出——警告展開時要「剛好蓋住
-           機數表格」，靠的就是這個等高關係。 */
-        .s-air-wrap {
-            position: relative;
         }
 
         /* 警告展開時把機數藏起來（保留佔位，容器高度不變＝上方的索敵/航向列不會位移）。
@@ -4235,49 +4018,6 @@
            不受日後底色調整影響。 */
         .s-air-wrap.covered .s-air-loss-grid {
             visibility: hidden;
-        }
-
-        .s-air-mini {
-            display: grid;
-            grid-template-columns: auto 1fr 1fr;
-            gap: 2px 10px;
-            font-size: 10.5px;
-            align-items: center;
-        }
-
-        .s-air-mini .hd {
-            color: var(--sparkle);
-            font-weight: 700;
-            text-align: center;
-            font-size: 11px;
-        }
-
-        .s-air-mini .rowlbl {
-            display: flex;
-            align-items: center;
-            justify-content: center;
-        }
-
-        .s-air-mini>span:not(.rowlbl) {
-            text-align: center;
-        }
-
-        .s-air-icon {
-            width: 14px;
-            height: 14px;
-            border-radius: 50%;
-            background: #333;
-            display: inline-block;
-            text-align: center;
-            line-height: 14px;
-            font-size: 9px;
-        }
-
-        .s-air-lost {
-            color: #ff6b6b;
-            font-weight: 700;
-            font-variant-numeric: tabular-nums;
-            margin-left: 2px;
         }
 
         /* 艦種縮寫（編成艦名前綴）：單隊是 .ship-body 直屬莖，聯合檢視則是 .c-top，
@@ -4353,100 +4093,6 @@
             font-variant-numeric: tabular-nums;
         }
 
-        /* 陣形/支援/対空CI/夜戰/rank/友軍 一列＋Drop（掉落艦名）：放大圖示、
-           位置固定在敵艦晶片區下方，不隨敵艦數量位移。 */
-        .s-icons-full {
-            display: flex;
-            align-items: center;
-            justify-content: space-between;
-            gap: 8px;
-        }
-
-        .s-icon-cluster {
-            display: flex;
-            align-items: center;
-            gap: 6px;
-        }
-
-        .s-icon {
-            width: 30px;
-            height: 30px;
-            border-radius: 50%;
-            background: #222;
-            border: 1px solid #555;
-            display: flex;
-            align-items: center;
-            justify-content: center;
-            font-size: 9.5px;
-            line-height: 1.05;
-            color: #aaa;
-            text-align: center;
-        }
-
-        /* 基地航空隊戰果圈：上排對敵傷害、下排損失機數，兩行塞進同一顆 30px 圈
-           （line-height 1.05 × 兩行 ≈ 20px，放得下）。逐波明細在 title。 */
-        .s-icon.lbas {
-            flex-direction: column;
-            font-variant-numeric: tabular-nums;
-        }
-
-        .s-icon.lbas .s-lbas-dmg {
-            font-weight: 700;
-        }
-
-        .s-icon.active { color: #82ccdd; border-color: #82ccdd; }
-        .s-icon.predicted { border-style: dashed; }
-        .s-icon.rank-ss { color: #ffe066; border-color: #ffe066; font-size: 14px; font-weight: bold; text-shadow: 0 0 4px rgba(255,224,102,0.6); }
-        .s-icon.rank-s { color: #f1c40f; border-color: #f1c40f; font-size: 15px; font-weight: bold; }
-        .s-icon.rank-a { color: #e74c3c; border-color: #e74c3c; font-size: 15px; font-weight: bold; }
-        .s-icon.rank-b { color: #d35400; border-color: #d35400; font-size: 15px; font-weight: bold; }
-        .s-icon.rank-c { color: #95a5a6; border-color: #7f8c8d; font-size: 15px; font-weight: bold; }
-        .s-icon.rank-d { color: #7f8c8d; border-color: #566060; font-size: 15px; font-weight: bold; }
-
-        /* 打撈晶片：**金色只留給「本鎮守府還沒有的船」**。每一場都上色的話，看到金色
-           的第一反應會是「又是同一批」，真正的新船就淹沒在裡面了；已持有的改用一般
-           文字色與中性框，資訊照給、不搶注意力。 */
-        .s-drop {
-            display: inline-flex;
-            align-items: center;
-            gap: 4px;
-            background: color-mix(in srgb, var(--line) 30%, var(--panel));
-            border: 1px solid var(--line);
-            border-radius: 12px;
-            padding: 2px 8px 2px 4px;
-        }
-
-        .s-drop.new {
-            background: color-mix(in srgb, var(--sparkle) 12%, var(--panel));
-            border-color: var(--sparkle);
-        }
-
-        .s-drop-tag {
-            font-size: 8px;
-            font-weight: 700;
-            letter-spacing: var(--track-tag);
-            color: #10151d;
-            background: var(--dim);
-            border-radius: 8px;
-        /* 右內距扣掉一個字距，避免窄徽章文字視覺偏左。 */
-            padding: 1px calc(5px - var(--track-tag)) 1px 5px;
-        }
-
-        .s-drop.new .s-drop-tag {
-            background: var(--sparkle);
-        }
-
-        .s-drop-name {
-            font-size: 11px;
-            font-weight: 600;
-            color: var(--text);
-            white-space: nowrap;
-        }
-
-        .s-drop.new .s-drop-name {
-            color: var(--sparkle);
-        }
-
         /* ── 出擊定版覆寫 ───────────────────────────────────────────────
            正式 panel 與離線 panel-sortie 預覽共用這個 370×270 出擊資訊比例：左側是
            戰況卡，右側是敵方主隊／隨伴晶片；最下方固定為五項系統訊號＋掉落格。
@@ -4461,6 +4107,8 @@
         }
 
         .s-header {
+            display: flex;
+            align-items: center;
             height: 21px;
             min-height: 21px;
             flex: none;
@@ -4470,12 +4118,20 @@
         }
 
         .s-map-id {
+            color: var(--sparkle);
+            font-size: 13px;
+            font-weight: 900;
+            text-shadow: 0 1px 2px rgba(0,0,0,0.8);
+            white-space: nowrap;
             padding: 2px 4px;
             border-radius: 2px;
             line-height: 14px;
         }
 
         .s-gauge {
+            display: flex;
+            align-items: center;
+            gap: 4px;
             min-width: 0;
             flex: 0 0 auto;
         }
@@ -4491,6 +4147,8 @@
         }
 
         .s-nodes {
+            display: flex;
+            align-items: center;
             gap: 2px;
             min-width: 0;
             overflow: hidden;
@@ -4622,6 +4280,8 @@
                 drop-shadow(0 0 8px rgba(69, 188, 199, .58));
         }
 
+        /* 戰況區：左側戰況卡、右側敵艦晶片（隨伴／主隊），高度釘死——敵艦 1 艘或連合 12 艘、
+           選陣形前改顯示節點曾遇敵編成，下方系統列都不移動。不准改成隨內容收縮（design-guidelines §7）。 */
         .s-battle-row {
             position: relative;
             flex: none;
@@ -4635,7 +4295,286 @@
             row-gap: 2px;
         }
 
+        /* 節點曾遇敵編成：駛入下一點、選陣形前占戰況區的位置，與 .s-battle-row 同高（181px），
+           內容超出時清單自捲，不撐高面板。語意色只用 brass／sparkle（節點標示），不借戰況五階色。 */
+        .s-encounters {
+            flex: none;
+            height: 181px;
+            min-height: 181px;
+            margin-top: 1px;
+            padding: 5px 7px;
+            border-radius: 5px;
+            background: color-mix(in srgb, var(--panel) 32%, transparent);
+            display: flex;
+            flex-direction: column;
+            gap: 4px;
+            box-sizing: border-box;
+            overflow: hidden;
+        }
+
+        .s-enc-head {
+            display: flex;
+            align-items: center;
+            gap: 6px;
+            flex: none;
+            min-height: 18px;
+            padding-bottom: 3px;
+            border-bottom: 1px solid var(--line);
+        }
+
+        .s-enc-node {
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            flex: none;
+            min-width: 20px;
+            height: 16px;
+            padding: 0 5px;
+            border-radius: 3px;
+            border: 1px solid color-mix(in srgb, var(--brass) 65%, var(--line));
+            background: color-mix(in srgb, var(--brass) 16%, transparent);
+            color: var(--sparkle);
+            font-size: 10px;
+            font-weight: 700;
+            line-height: 1;
+        }
+
+        .s-enc-title {
+            min-width: 0;
+            overflow: hidden;
+            color: var(--text);
+            font-size: 10.5px;
+            font-weight: 600;
+            text-overflow: ellipsis;
+            white-space: nowrap;
+        }
+
+        .s-enc-tags {
+            display: inline-flex;
+            flex: none;
+            gap: 4px;
+            margin-left: auto;
+        }
+
+        .s-enc-tag,
+        .s-enc-scope {
+            display: inline-flex;
+            align-items: center;
+            flex: none;
+            height: 15px;
+            padding: 0 5px;
+            border-radius: 3px;
+            border: 1px solid color-mix(in srgb, var(--brass) 55%, var(--line));
+            background: color-mix(in srgb, var(--brass) 12%, transparent);
+            color: var(--sparkle);
+            font-size: 9.5px;
+            font-weight: 600;
+            white-space: nowrap;
+        }
+
+        .s-enc-scope {
+            border-color: var(--line);
+            background: var(--panel);
+            color: var(--dim);
+            font-weight: 500;
+        }
+
+        .s-enc-branch-tabs {
+            display: inline-flex;
+            flex: 0 1 auto;
+            gap: 4px;
+            min-width: 0;
+        }
+
+        .s-enc-tab {
+            appearance: none;
+            flex: 0 1 auto;
+            padding: 2px 8px;
+            border: 1px solid var(--line);
+            border-radius: 4px;
+            background: var(--bg);
+            color: var(--dim);
+            font: inherit;
+            font-size: 10px;
+            font-weight: 500;
+            overflow: hidden;
+            text-overflow: ellipsis;
+            white-space: nowrap;
+            cursor: pointer;
+        }
+
+        .s-enc-tab.on {
+            border-color: var(--brass);
+            background: color-mix(in srgb, var(--brass) 15%, var(--panel));
+            color: var(--sparkle);
+            font-weight: 600;
+        }
+
+        .s-enc-tab:focus-visible {
+            outline: 2px solid var(--sparkle);
+            outline-offset: -2px;
+        }
+
+        .s-enc-list {
+            display: flex;
+            flex: 1 1 auto;
+            flex-direction: column;
+            gap: 4px;
+            min-height: 0;
+            padding-right: 1px;
+            overflow-y: auto;
+        }
+
+        .s-enc-tags[hidden],
+        .s-enc-list[hidden] {
+            display: none;
+        }
+
+        .s-enc-card {
+            display: flex;
+            flex: none;
+            flex-direction: column;
+            gap: 3px;
+            padding: 3px 5px 4px;
+            border-radius: 4px;
+            border: 1px solid var(--line);
+            background: var(--panel);
+        }
+
+        /* 本點敵編成預告（api_e_deck_info）：與歷史卡同結構，以 sparkle 邊界區分。 */
+        .s-enc-card.now {
+            border-color: color-mix(in srgb, var(--sparkle) 55%, var(--line));
+        }
+
+        .s-enc-card-h {
+            display: flex;
+            align-items: center;
+            gap: 6px;
+            min-width: 0;
+            line-height: 1;
+        }
+
+        .s-enc-form {
+            display: inline-flex;
+            align-items: center;
+            flex: none;
+            gap: 4px;
+            color: var(--text);
+            font-size: 10px;
+        }
+
+        .s-enc-form b {
+            font-weight: 600;
+        }
+
+        .s-enc-form .s-formation-icon {
+            width: 14px;
+            height: 14px;
+            flex-basis: 14px;
+        }
+
+        .s-enc-now {
+            color: var(--sparkle);
+            font-size: 10px;
+            font-weight: 600;
+        }
+
+        .s-enc-variant {
+            flex: none;
+            padding: 0 4px;
+            border-radius: 3px;
+            border: 1px solid var(--line);
+            color: var(--dim);
+            font-size: 9px;
+            line-height: 13px;
+            font-variant-numeric: tabular-nums;
+        }
+
+        .s-enc-deck {
+            min-width: 0;
+            overflow: hidden;
+            color: var(--dim);
+            font-size: 9.5px;
+            text-overflow: ellipsis;
+            white-space: nowrap;
+        }
+
+        .s-enc-meta {
+            display: inline-flex;
+            align-items: baseline;
+            flex: none;
+            gap: 5px;
+            margin-left: auto;
+            font-variant-numeric: tabular-nums;
+        }
+
+        .s-enc-date {
+            color: var(--dim);
+            font-size: 9px;
+        }
+
+        .s-enc-cnt {
+            color: var(--text);
+            font-size: 10px;
+            font-weight: 600;
+        }
+
+        .s-enc-ships {
+            display: grid;
+            grid-template-columns: repeat(2, minmax(0, 1fr));
+            gap: 2px 4px;
+        }
+
+        .s-enc-sub {
+            color: var(--dim);
+            font-size: 9px;
+            line-height: 1;
+        }
+
+        .s-enc-ship {
+            display: inline-flex;
+            align-items: center;
+            min-width: 0;
+            padding: 1px 4px;
+            border-radius: 3px;
+            border: 1px solid color-mix(in srgb, var(--line) 75%, transparent);
+            background: color-mix(in srgb, var(--bg) 48%, var(--panel));
+            font-size: 9.5px;
+            line-height: 1.25;
+        }
+
+        .s-enc-sn {
+            min-width: 0;
+            overflow: hidden;
+            color: var(--text);
+            text-overflow: ellipsis;
+            white-space: nowrap;
+        }
+
+        .s-enc-tier {
+            flex: none;
+            margin-left: 3px;
+            color: var(--dim);
+            font-size: 9px;
+            font-style: normal;
+            white-space: nowrap;
+        }
+
+        .s-enc-empty-msg {
+            margin: auto 4px;
+            color: var(--dim);
+            font-size: 10.5px;
+            line-height: 1.5;
+        }
+
+        .s-enc-empty-msg b {
+            display: block;
+            color: var(--text);
+            font-weight: 600;
+        }
+
         .s-efleet-heads {
+            display: grid;
             grid-column: 2;
             grid-row: 1;
             padding-inline: 7px;
@@ -4647,11 +4586,14 @@
             border-radius: 4px 4px 0 0;
         }
 
+        /* 敵方只有單一艦隊（無隨伴）時橫向填滿，不留一半空白。 */
         .s-efleet-heads.single {
             grid-template-columns: 1fr;
         }
 
         .s-efleet-body {
+            display: grid;
+            overflow: hidden;
             grid-column: 2;
             grid-row: 2;
             padding-inline: 7px;
@@ -4669,6 +4611,10 @@
         }
 
         .s-ecol-h {
+            letter-spacing: var(--track-label);
+            color: var(--brass);
+            border-bottom: 1px solid var(--line);
+            margin-bottom: 2px;
             min-height: 15px;
             box-sizing: border-box;
             padding-bottom: 2px;
@@ -4678,6 +4624,9 @@
         }
 
         .s-echip {
+            border: .5px solid var(--line);
+            border-radius: 4px;
+            min-width: 0;
             display: flex;
             flex: 0 0 25px;
             flex-direction: column;
@@ -4691,6 +4640,11 @@
         }
 
         .s-echip-name {
+            display: block;
+            color: var(--text);
+            white-space: nowrap;
+            overflow: hidden;
+            text-overflow: ellipsis;
             font-size: 10.5px;
             line-height: 1.1;
         }
@@ -4713,6 +4667,9 @@
         }
 
         .s-eside {
+            display: flex;
+            flex-direction: column;
+            min-width: 0;
             grid-column: 1;
             grid-row: 1 / span 2;
             height: 181px;
@@ -4908,6 +4865,8 @@
             fill: currentColor;
         }
 
+        /* 敵我方機數的定位容器：大破警告靠它做 absolute 定位（見 .s-taiha），
+           固定 44px 讓警告展開時剛好蓋住機數表格。 */
         .s-air-wrap {
             position: relative;
             height: 44px;
@@ -6324,14 +6283,6 @@
                 background: color-mix(in srgb, var(--brass) 14%, var(--panel));
             }
 
-            .s-drop {
-                background: color-mix(in srgb, var(--line) 30%, var(--panel));
-            }
-
-            .s-drop.new {
-                background: color-mix(in srgb, var(--sparkle) 12%, var(--panel));
-            }
-
             .s-efleet-heads,
             .s-efleet-body,
             .s-drop-slot {
@@ -6340,6 +6291,22 @@
 
             .s-eside {
                 background: color-mix(in srgb, var(--panel) 32%, var(--bg));
+            }
+
+            .s-encounters {
+                background: color-mix(in srgb, var(--panel) 32%, var(--bg));
+            }
+
+            .s-enc-node {
+                background: color-mix(in srgb, var(--brass) 16%, var(--panel));
+            }
+
+            .s-enc-tag {
+                background: color-mix(in srgb, var(--brass) 12%, var(--panel));
+            }
+
+            .s-enc-ship {
+                border-color: var(--line);
             }
 
             /* `.s-taiha.open` 自己就用不透明底（要遮住機數），但選擇器比 .taiha-alert
@@ -6427,6 +6394,15 @@
             .s-contact-hover,
             .s-friendly-hover.s-tac-card {
                 border-color: var(--sparkle);
+            }
+
+            .s-enc-ship {
+                border-color: var(--line);
+            }
+
+            .s-enc-tab.on {
+                border-width: 1px;
+                box-shadow: inset 0 0 0 1px var(--sparkle);
             }
         }
 

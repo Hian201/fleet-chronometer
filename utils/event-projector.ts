@@ -211,6 +211,12 @@ export class EventProjector {
             if (info.flagshipSunk !== undefined) row.flagshipSunk = info.flagshipSunk;
             if (info.flagshipDamage !== undefined) row.flagshipDamage = info.flagshipDamage;
             if (info.gaugeAtStart) row.gaugeAtStart = { ...info.gaugeAtStart };
+            // 節點遭遇預覽用：敵陣形（api_formation[1]）與活動海域出擊當下的量表段數。
+            // gaugeAtStart 只寫在目標量表 Boss 戰，道中列要靠 gaugeNum 才能依段數過濾。
+            const enemyFormation = info.formation?.[1];
+            if (Number.isSafeInteger(enemyFormation) && enemyFormation > 0) row.enemyFormation = enemyFormation;
+            const gaugeNum = sortie.gaugeAtStart?.gaugeNum;
+            if (Number.isSafeInteger(gaugeNum) && gaugeNum! > 0) row.gaugeNum = gaugeNum;
             if (info.exmapRate !== undefined) row.exmapRate = info.exmapRate;
             if (info.firstClear !== undefined) row.firstClear = info.firstClear;
             if (info.landing) row.landing = { ...info.landing };

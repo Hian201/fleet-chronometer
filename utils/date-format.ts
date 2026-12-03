@@ -34,3 +34,11 @@ export function formatShortDateTime(ts: number): string {
     const d = new Date(ts);
     return `${d.getMonth() + 1}/${d.getDate()} ${formatTime(ts, false)}`;
 }
+
+/** 與 `now` 同年時為 `9/28`，跨年為 `2025/09/28`（卡面上的簡短日期；完整日期放 title）。 */
+export function formatShortDate(ts: number, now: number): string {
+    const d = new Date(ts);
+    return d.getFullYear() === new Date(now).getFullYear()
+        ? `${d.getMonth() + 1}/${d.getDate()}`
+        : formatDate(ts);
+}

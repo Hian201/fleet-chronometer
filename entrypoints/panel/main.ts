@@ -44,6 +44,8 @@ import { isDefeatCountTpGauge, isGaugeZeroed } from '@/utils/gauge-clear';
 import { practiceBattleHeadHtml, practiceListHtml, practiceNightHtml, type PracticeRow } from './practice';
 import { sortieDropSlotHtml } from './sortie-drop';
 import { patchSortieInPlace } from './sortie-patch';
+import { encounterScopeLabel, encounterVisibleKey, encountersBodyHtml, encountersNodeOnlyHtml, type EncounterNames } from './sortie-encounters';
+import { summarizeEncounters } from '@/utils/node-encounters';
 import { sortieFriendlyHoverHtml, sortieFriendlyRosterHoverHtml, sortieLbasHoverHtml, sortieSupportAriaLabel, sortieSupportHoverHtml } from './sortie-tactical-hover';
 import { useItemDisplayName } from '@/utils/item-catalog';
 import { bossHpReplaySpecificity, observedBossHp } from '@/utils/boss-hp';
@@ -558,6 +560,17 @@ document.getElementById('battle-content')!.addEventListener('click', e => {
             openTacticalCard = kind;
         }
         syncOpenTacticalCardDom();
+        return;
+    }
+    const encTab = target.closest<HTMLButtonElement>('[data-enc-tab]');
+    if (encTab) {
+        const box = encTab.closest('.s-encounters');
+        const pane = encTab.dataset.encTab;
+        box?.querySelectorAll<HTMLElement>('[data-enc-tab]').forEach(b => {
+            b.classList.toggle('on', b === encTab);
+            b.setAttribute('aria-selected', String(b === encTab));
+        });
+        box?.querySelectorAll<HTMLElement>('[data-enc-pane]').forEach(p => { p.hidden = p.dataset.encPane !== pane; });
         return;
     }
     const warning = target.closest<HTMLButtonElement>('#taiha-toggle');
@@ -1428,6 +1441,130 @@ function practiceRows(now: number): PracticeRow[] | null {
         current: i === current,
     }));
 }
+const FORMATION_KEYS: Record<number, string> = {
+    1: 'form.single', 2: 'form.double', 3: 'form.ring', 4: 'form.ladder', 5: 'form.abreast', 6: 'form.vigilant',
+    11: 'form.cruise1', 12: 'form.cruise2', 13: 'form.cruise3', 14: 'form.cruise4',
+};
+
+// ── 節點曾遇敵編成（駛入下一點、戰鬥封包未到時取代戰況區）──────────────────────
+// 先畫殼（讀取中），再非同步讀 db.sorties；同一個 key 已讀過就直接沿用快取，重繪時保留既有
+// DOM（分歧分頁選擇與捲動位置）。key 含出擊識別、節點序號、候選節點、難度、段數與語言。
+interface EncounterPlan {
+    key: string;
+    map: string;
+    event: boolean;
+    difficulty: number;
+    gaugeNum?: number;
+    nodes: { id: number; letter: string }[];
+    kindLabel: string;
+    preview: { shipIds: number[] }[];
+}
+const sortieIds = new WeakMap<object, number>();
+let sortieIdSeq = 0;
+let encounterCache: { key: string; html: string } | null = null;
+let encounterLoadingKey: string | null = null;
+const encounterNames = (): EncounterNames => ({
+    shipName: mst => state.shipName(mst),
+    shipStype: mst => state.shipStype(mst),
+    shipStypeLabel: mst => state.shipStypeLabel(mst),
+    enemyTier: mst => state.enemyTier(mst),
+    formationLabel: id => t(FORMATION_KEYS[id] || 'form.unknown'),
+    formationSvg: id => formationSvgHtml(id),
+});
+/** 戰鬥點或能動分歧回 plan；非戰鬥點回節點說明 HTML。 */
+function encounterPlan(sortie: SortieInfoView): EncounterPlan | string | null {
+    const last = sortie.nodes[sortie.nodes.length - 1];
+    if (!last) return null;
+    const letterOf = (id: number) => String(getEdgeLetter(sortie.mapArea, sortie.mapNo, id));
+    const kindKey = isBossNode(last) ? 'node.boss' : nodeKindKey(last.eventId, last.eventKind);
+    const kindLabel = t(kindKey ?? 'node.battle');
+    const ids = last.selectCells?.length ? last.selectCells : [last.id];
+    if (!last.selectCells?.length && kindKey && (kindKey === NODE_KIND_KEYS.branch || NON_BATTLE_NODE_KINDS.has(kindKey))) {
+        return encountersNodeOnlyHtml(letterOf(last.id), kindLabel, t('sortie.encNonBattleBody'));
+    }
+    if (!sortieIds.has(sortie)) sortieIds.set(sortie, ++sortieIdSeq);
+    const map = `${sortie.mapArea}-${sortie.mapNo}`;
+    const event = isEventWorld(sortie.mapArea);
+    const difficulty = event ? state.currentMapGauge()?.selectedRank ?? 0 : 0;
+    const gaugeNum = event ? sortie.gaugeAtStart?.gaugeNum : undefined;
+    return {
+        key: [sortieIds.get(sortie), sortie.nodes.length, map, ids.join(','), difficulty, gaugeNum ?? '', getLang()].join('|'),
+        map, event, difficulty, gaugeNum,
+        nodes: ids.map(id => ({ id, letter: letterOf(id) })),
+        kindLabel,
+        preview: last.selectCells?.length ? [] : last.enemyPreview ?? [],
+    };
+}
+async function loadEncounterHtml(plan: EncounterPlan): Promise<string> {
+    const [rows, bills] = await Promise.all([
+        db.sorties.filter(r => r.map === plan.map && plan.nodes.some(n => n.id === r.node)).toArray(),
+        plan.event ? db.sortieBills.where('map').equals(plan.map).toArray() : Promise.resolve([]),
+    ]);
+    const difficultyOf = new Map(bills.map(b => [b.sortieKey, b.difficulty]));
+    const names = encounterNames();
+    const diffText = plan.difficulty > 0 ? diffLabel(plan.difficulty) : '';
+    return encountersBodyHtml({
+        targets: plan.nodes.map(n => ({
+            nodeId: n.id,
+            letter: n.letter,
+            summary: summarizeEncounters(rows, {
+                map: plan.map, node: n.id, event: plan.event, difficulty: plan.difficulty,
+                ...(plan.gaugeNum === undefined ? {} : { gaugeNum: plan.gaugeNum }),
+            }, key => difficultyOf.get(key), p => encounterVisibleKey(p, names)),
+        })),
+        kindLabel: plan.kindLabel,
+        preview: plan.preview,
+        scope: summary => encounterScopeLabel(summary, diffText, plan.gaugeNum),
+        names,
+        now: Date.now(),
+    });
+}
+function encounterSectionHtml(sortie: SortieInfoView): string {
+    const plan = encounterPlan(sortie);
+    const body = typeof plan === 'string' ? plan
+        : !plan ? ''
+            : encounterCache?.key === plan.key ? encounterCache.html
+                : `<p class="s-enc-empty-msg">${esc(t('sortie.encLoading'))}</p>`;
+    const keyAttr = plan && typeof plan !== 'string' ? ` data-enc-key="${esc(plan.key)}"` : '';
+    // 選陣形前沒有任何系統訊號：系統列整排以未發動狀態占位，維持 258px 版面不跳動。
+    return `<div class="s-encounters"${keyAttr}>${body}</div>
+        <div class="s-action-rail with-system">
+          <div class="s-system-rail" aria-hidden="true">
+            <div class="s-system-signal support off">${supportAircraftHtml('none')}<span class="s-system-copy"><span class="s-system-label">${esc(t('sortie.supportRailNone'))}</span></span></div>
+            <div class="s-system-signal lbas off">${lbasAircraftHtml()}<span class="s-system-copy"><span class="s-system-label">${esc(t('sortie.lbas'))}</span></span></div>
+            <div class="s-system-signal search off">${searchRadarHtml()}<span class="s-system-copy"></span></div>
+            <div class="s-system-signal contact off"><span class="s-system-glyph contact-none">—</span></div>
+            <div class="s-system-signal aaci off">${aaciGunHtml()}<span class="s-system-copy"><span class="s-system-label">${esc(t('sortie.aaciRail'))}</span></span></div>
+          </div>
+          ${sortieDropSlotHtml('', [])}
+        </div>`;
+}
+/** 重繪後：同一個 key 沿用舊節點（保留分頁與捲動）；尚未讀過就非同步讀取後填入。 */
+function syncEncounterDom(sortieEl: HTMLElement, previous: HTMLElement | null) {
+    const el = sortieEl.querySelector<HTMLElement>('.s-encounters[data-enc-key]');
+    if (!el) return;
+    const key = el.dataset.encKey!;
+    if (previous && previous.dataset.encKey === key && encounterCache?.key === key) {
+        el.replaceWith(previous);
+        return;
+    }
+    if (encounterCache?.key === key || encounterLoadingKey === key) return;
+    const plan = state.sortieInfo ? encounterPlan(state.sortieInfo) : null;
+    if (!plan || typeof plan === 'string' || plan.key !== key) return;
+    encounterLoadingKey = key;
+    loadEncounterHtml(plan)
+        .then(html => { encounterCache = { key, html }; })
+        .catch(e => {
+            console.warn('[Fleet Chronometer] 節點曾遇敵編成讀取失敗', e);
+            encounterCache = { key, html: `<p class="s-enc-empty-msg">${esc(t('sortie.encError'))}</p>` };
+        })
+        .finally(() => {
+            if (encounterLoadingKey === key) encounterLoadingKey = null;
+            const target = document.querySelector<HTMLElement>(`#battle-content .s-encounters[data-enc-key="${CSS.escape(key)}"]`);
+            if (target && encounterCache?.key === key) target.innerHTML = encounterCache.html;
+        });
+}
+
 // 出擊標頭：海域代號＋量表＋節點軌跡。
 function sortieHeaderHtml(sortie: SortieInfoView): string {
     // 標題列：海域編號 + 節點軌跡 + 狀態，合併為一行省高度。
@@ -1674,11 +1811,7 @@ function renderSortie() {
         // 沒有航空戰或航向不明時用次要灰。索引依 api_disp_seiku 與 api_formation[2]。
         const seikuTier = hasAirBattle ? (['even', 'best', 'good', 'warn', 'bad'][info.seiku] ?? 'none') : 'none';
         const engTier = ['none', 'even', 'warn', 'best', 'bad'][info.formation[2]] ?? 'none';
-        const formationKeys: Record<number, string> = {
-            1: 'form.single', 2: 'form.double', 3: 'form.ring', 4: 'form.ladder', 5: 'form.abreast', 6: 'form.vigilant',
-            11: 'form.cruise1', 12: 'form.cruise2', 13: 'form.cruise3', 14: 'form.cruise4',
-        };
-        const enFormShort = t(formationKeys[info.formation[1]] || 'form.unknown');
+        const enFormShort = t(FORMATION_KEYS[info.formation[1]] || 'form.unknown');
         const rankStr = info.rank && info.rank !== '?' ? info.rank : '?';
         const rankKey = rankStr.replace(/\?$/, '').toUpperCase();
         const rankNameKeys: Record<string, string> = {
@@ -1966,12 +2099,16 @@ function renderSortie() {
             ${systemRailHtml}
             ${rightSlot}
           </div>`;
+    } else if (sortie) {
+        html += encounterSectionHtml(sortie);
     }
     html += '</div>';
     if (!info) openTacticalCard = null;
+    const previousEncounters = sortieEl.querySelector<HTMLElement>('.s-encounters[data-enc-key]');
     if (!sameEngagement || !patchSortieInPlace(sortieEl, html)) {
         sortieEl.innerHTML = html;
     }
+    syncEncounterDom(sortieEl, previousEncounters);
     renderedBattleEngagementId = engagementId;
     syncOpenTacticalCardDom();
 }

@@ -66,6 +66,25 @@
 - **敵目標半隊未明與 `unattributedEnemyDamage`**：敵聯合艦隊的夜戰／友軍封包缺少 `api_active_deck[1]` 時，`nightTarget` 與 `friendly.targetFleet` 標為 `'unknown'`。`processHougeki`／`processFriendlyHougeki`／`processFriendlyRaigeki` 不猜測偏移至敵主隊，事件寫為 `defenderIndex: null`（不扣減 `enemyMain`/`enemyEscort` HP，`beforeHp`/`afterHp`/`maxHp` 皆為 `null`），並將受影響的對敵傷害合計記於 `BattleInfoView.unattributedEnemyDamage`。只要 `unattributedEnemyDamage > 0`，`predictRank` 不再輸出可能失真的勝敗猜測，改回傳 `rank: '?'`（結算收到 `api_win_rank` 後照常覆蓋）。
 - **交戰識別值（`GameState.battleEngagementId()`）**：每次進入新交戰（晝戰、開幕夜戰 `sp_midnight`、夜轉日 `night_to_day` 或無晝戰基準的孤立夜戰）遞增 `battleSeq`；同一場的夜戰接續與 `battleresult` 沿用同一識別值。面板依此區分同場更新（原地修補戰術卡，保留展開、捲動與焦點）與換場重繪；面板呈現與互動規格見 `docs/design-guidelines.md` §7.8。
 
+## 節點曾遇敵編成（選陣形前的戰況區）
+
+駛入下一點（`api_req_map/start`／`next`）時 `onReqMapNext` 清空前戰 `battleInfo`，面板戰況區在該點戰鬥封包到達前改顯示「這個海域的這個節點過去遇過哪些敵編成」。版面規格見 `docs/design-guidelines.md` §7.8。
+
+- **節點欄位**（`sortieNodeOf()`，`SortieNode`）：
+  - `selectCells`：`api_select_route.api_select_cells`，能動分歧的候選節點 edge id。尚無本專案樣本，依 KC3Kai `src/library/objects.js` `KC3Node.defineAsSelector` 與 ElectronicObserver `CompassData.cs` `RouteChoices` 解析；照陣列長度保存，不假設恰好兩個；空陣列或非正整數就不寫。
+  - `enemyPreview`：`api_e_deck_info`，遊戲公開的本次敵艦（樣本 `samples/base-air-raid-2.json`、`-3.json`）。`api_kind` 沒有工具解讀，保留原始值。面板只列封包給的艦，不補成 6 艘、不推陣形。
+- **出擊紀錄列的選填欄位**（`SortieLogRow`，非索引、不升 DB 版本、舊列不回填）：
+  - `enemyFormation`：`battleInfo.formation[1]`，正整數才寫；舊列缺席時卡片不顯示陣形。
+  - `gaugeNum`：活動海域每場戰鬥列都寫出擊開始時的量表段數（`gaugeAtStart` 只寫在目標量表 Boss 戰，道中列靠這欄才能依段數過濾）。讀取時取 `gaugeNum ?? gaugeAtStart?.gaugeNum`。
+  - 兩欄都在 `utils/backup.ts` 驗證（正整數，缺席維持缺席），否則還原時會被丟掉；契約見 `tests/node-encounter-fields.test.ts`。
+- **彙整**（`utils/node-encounters.ts` `summarizeEncounters()`，純函式）：
+  - 只讀 `kind === 'battle'` 且非 `catchOnly` 的列；`raid` 是基地空襲敵機，不是該節點的水面敵編成。
+  - 活動海域的難度不另存，以 `sortieKey` 對 `db.sortieBills.difficulty`。退回順序：目前難度 → 無帳單（DB v17 前或未回港結算，標「難度未詳」）→ 全難度；段數：目前段數 → 同難度全段數。退回時畫面標出實際範圍。
+  - 以「敵陣形＋主隊 id＋護衛 id」分組，依次數、再依最後遭遇時間排序；卡面內容相同但 master id 不同（深海棲艦大量同名不同 id）時加「形態 N」，每艘的 `title` 附 `#masterId`。
+  - 深海棲艦階級取自 `api_mst_ship.api_yomi`（`elite`／`flagship`）；`splitEnemyTier()` 處理英文艦名已含階級的情況，不重複接後綴。
+- **非戰鬥點**（資源、渦潮、無事等）只說明節點性質，不預測後續路線：這類點沒有玩家停頓，遊戲隨即送下一次 `map/next`。分岐法則判定器（`utils/route-predict.ts`）只涵蓋常規海域且規則表大，不載入面板。
+- **面板讀取**：`db.sorties` 以 `filter` 掃同海域列（`map` 沒有索引），先畫「讀取中」殼再非同步填入；快取鍵含出擊識別、節點序號、候選節點、難度、段數與語言，同鍵重繪時保留既有 DOM（分歧分頁與捲動位置）。
+
 ## 大破・損管・退避（`battle.ts` isTaiha／`state.ts` escapedShipIds）
 
 **三種大破訊號語意不同，面板必須分開講**（合成一句會讓人不知道到底能不能進擊）：
@@ -263,11 +282,11 @@ nodes 48/37/51）交叉驗證皆與實際 `rating` 一致。
 讀錯會把損失整批攤到錯的艦上。參戰機種清單 `AIR_COMBAT_CATS`（6艦戰/7艦爆/8艦攻/11水爆/
 45水戰/56-58噴式）是機制轉寫，偵察機系與對潛機系不分攤。契約鎖在 `tests/plane-loss.test.ts`。
 
-**面板的敵我方機數格**（`renderSortie` 的 `planeCell`）跟著同一條時間線：**節點打完之前
-顯示「出擊機數 -損失」（`238 -23`），結算後只留殘存機數（`215`）**。交戰中要看的是這一場
-投入與折損；夜戰接續沒有航空戰、機數不會再變，故整個節點期間維持同一組數字不中途改口。
-結算後 `-損失` 已是打完的資訊（殘存數才是要帶進下一節點的），**不再顯示**。
-`殘存/出擊 -損失`（`215/238 -23`）會把三個數字擠在一格，也會在交戰中過早把殘存數當定局。
+**面板的敵我方機數格**（`renderSortie` 的 `planeCell`）一律顯示「出擊機數 -損失」
+（`238 -23`），結算後也不改成殘存數：結算後仍要能回看這一戰的代價，只剩殘存數就失去戰損資訊。
+夜戰接續沒有航空戰、機數不會再變，故整個節點期間維持同一組數字不中途改口。
+`殘存/出擊 -損失`（`215/238 -23`）會把三個數字擠在一格，故不採用。駛入下一點後前戰
+`battleInfo` 清空，這一格隨戰況區一起換成節點曾遇敵編成（見本檔「節點曾遇敵編成」）。
 
 **熟練度（`api_alv`）連帶問題——制空會顯示偏高的舊值**：擊墜會讓熟練度下降，制空跟著掉
 （`airPower()` 的 `BONUS_F`／`EXP_LO`／`EXP_HI` 三項都吃 alv）。但**沒有任何出擊中／回港的

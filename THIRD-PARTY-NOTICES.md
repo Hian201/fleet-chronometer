@@ -716,6 +716,17 @@ TERMS AND CONDITIONS FOR COPYING, DISTRIBUTION AND MODIFICATION
 
 ---
 
+## 能動分歧候選與敵編成預告（`api_select_route.api_select_cells`、`api_e_deck_info`）
+
+- **用途**：`utils/state.ts` 的 `sortieNodeOf()` 於 `api_req_map/start`／`next` 讀取能動分歧的候選節點與遊戲公開的本次敵艦，面板「節點曾遇敵編成」據以列出候選點與「本次敵艦」。
+- **性質**：遊戲 API 欄位語意，依 clean-room 獨立以 TypeScript 撰寫，未複製第三方程式碼。
+- **參照來源**：
+  - **KC3Kai** `src/library/objects.js` 的 `KC3Node`（`defineAsSelector` 讀 `api_select_route.api_select_cells`；建構時把 `api_e_deck_info` 存為 `enemyPreview`）—— https://github.com/KC3Kai/KC3Kai ，MIT License，Copyright (c) 2015-2026 dragonjet。
+  - **ElectronicObserver** `ElectronicObserver/Data/CompassData.cs`（`RouteChoices` 讀整個 `api_select_cells` 陣列；`EnemyFleetPreview` 讀 `api_e_deck_info`）—— https://github.com/andanteyk/ElectronicObserver ，MIT License，Copyright (c) 2014 Andante。
+- **樣本佐證**：`api_e_deck_info` 已有本專案樣本 `samples/base-air-raid-2.json`、`samples/base-air-raid-3.json`（兩筆 `{ api_kind, api_ship_ids }`）；`api_kind` 兩個專案都沒有解讀，保留原始值、不據以命名。`api_select_cells` 尚無本專案樣本，只依上列兩個專案的解析處理，以陣列長度為準、不假設恰好兩個；取得樣本後補進 `samples/` 交叉核對。
+
+---
+
 ## 12. 改修日程資料 (Akashi workshop schedule)
 
 - **用途**：`utils/akashi-schedule-data.ts`（由 `tools/akashi-schedule/generate.py` 產生）的「裝備 × 曜日 × 第一艦隊

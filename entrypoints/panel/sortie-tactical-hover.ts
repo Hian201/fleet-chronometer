@@ -271,7 +271,7 @@ export function sortieFriendlyRosterHoverHtml(shipNames: readonly string[]): str
             <span class="s-tac-name" title="${esc(name)}">${esc(name)}</span>
           </span>`).join('');
     return `${cardHeaderHtml(t('sortie.tacHeadFriendly'), null)}<div class="s-tac-body" tabindex="-1"><div class="s-tac-grid one-col"><span class="s-tac-col">
-        <span class="s-tac-col-h">${esc(t('sortie.tacFriendlyRoster'))}</span>
+        <span class="s-tac-col-h">${esc(t('sortie.friendlyFleet'))}</span>
         ${rows}
       </span></div></div>`;
 }
