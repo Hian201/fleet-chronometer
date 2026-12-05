@@ -2,7 +2,9 @@
 
 Changes for each Chrome Web Store release. While a version is in store review, its changes collect under **Unreleased** and each update is published as a pre-release tag (`v<version>-rc.N`). When the store approves it, the section is renamed to the version and the final tag `v<version>` is created on the approved commit.
 
-## [Unreleased] — 1.1.1.3
+## [Unreleased] — 1.1.1.4
+
+## [1.1.1.3] - 2026-12-05
 
 ### Highlights
 
