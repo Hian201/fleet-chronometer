@@ -10,7 +10,8 @@ import { esc } from '@/utils/html-escape';
 import { createLiveState } from './live-state';
 import { sections } from './sections';
 import { normalizeHash, resolveRoute } from './routes';
-import type { SectionContext } from './sections/types';
+import type { OverviewSection, SectionContext } from './sections/types';
+import { STALE_RELOAD_KEY, shouldReloadForStaleChunk } from './stale-chunk';
 
 const $ = (id: string) => document.getElementById(id)!;
 const navEl = $('nav'), contentEl = $('content');
@@ -156,10 +157,28 @@ async function renderSection() {
     contentEl.replaceChildren(host);
     // 分區 render 丟出例外時**不能靜默留白**——使用者只會看到「介面不見了」，
     // 卻沒有任何線索可回報。一律接住並顯示原因（完整堆疊仍進 Console）。
+    // 分區程式碼依分區載入（見 sections/index.ts）；本機 chunk，載入時間短到不必另畫載入中。
+    // 載入失敗只會是這頁開著時擴充重新 build／更新過：chunk 檔名帶內容雜湊，舊頁要的檔已不在。
+    // 自動重新整理一次接上新版本（網址的分區 hash 保留）；短時間內又失敗就不再重整，改顯示原因與重新整理鈕。
+    let sec: OverviewSection;
     try {
-        // 分區程式碼依分區載入（見 sections/index.ts）；本機 chunk，載入時間短到不必另畫載入中
-        const sec = await entry.load();
+        sec = await entry.load();
+    } catch (error) {
         if (gen !== renderGeneration) return;
+        console.error(`[overview] 分區 ${entry.id} 程式載入失敗`, error);
+        const now = Date.now();
+        const last = Number(sessionStorage.getItem(STALE_RELOAD_KEY) ?? '');
+        if (shouldReloadForStaleChunk(Number.isFinite(last) ? last : null, now)) {
+            sessionStorage.setItem(STALE_RELOAD_KEY, String(now));
+            location.reload();
+            return;
+        }
+        host.innerHTML = `<div class="ov-empty">${esc(t('ov.sectionStale'))} <button type="button" class="ov-btn ov-stale-reload">${esc(t('ov.reloadPage'))}</button></div>`;
+        host.querySelector('.ov-stale-reload')?.addEventListener('click', () => location.reload());
+        return;
+    }
+    if (gen !== renderGeneration) return;
+    try {
         await sec.render(host, sectionContext(gen, abort.signal));
         if (gen !== renderGeneration) return;
     } catch (error) {

@@ -48,6 +48,12 @@ build，`npm test` 之後 `.output` 裡的產物與正式 build 不完全相同�
 - **拆 `quest-catalog-data.ts`／`quest-goal-data.ts`／`quest-prep-data.ts`**：`state.ts` 的
   reducer 同步使用它們，改成動態載入會動到狀態核心（AGENTS.md 硬約束 6）。
 
+## 分區 chunk 與重新 build
+
+分區 chunk 檔名帶內容雜湊。總括開著時擴充重新 build（`npm run check`、pre-commit 也會 build 到 `.output/chrome-mv3`）或更新，
+舊頁之後切到沒載過的分區會找不到舊檔名。`entrypoints/overview/main.ts` 遇到分區程式載入失敗時自動重新整理一次
+（hash 保留，回到同一分區）；30 秒內又失敗就不再重整，改顯示原因與重新整理鈕（`entrypoints/overview/stale-chunk.ts`）。
+
 ## 分區資料放哪裡
 
 只有單一分區用得到的資料，直接在該分區檔靜態匯入，會跟著分區 chunk 一起載入；不要在分區內再另外

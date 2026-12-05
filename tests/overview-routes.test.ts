@@ -7,6 +7,7 @@ import {
 } from '../entrypoints/overview/sections/factory';
 import { DROP_LOG_SUBS, resolveDropLogSub } from '../entrypoints/overview/sections/drop-log';
 import { LANGS, setLang, t, tFor } from '../utils/ui-i18n';
+import { STALE_RELOAD_GAP_MS, shouldReloadForStaleChunk } from '../entrypoints/overview/stale-chunk';
 
 afterEach(() => setLang('zh-TW'));
 
@@ -131,5 +132,15 @@ describe('打撈紀錄子分頁', () => {
         for (const { code } of LANGS) for (const sub of DROP_LOG_SUBS) {
             expect(tFor(code, sub.labelKey)).not.toBe(sub.labelKey);
         }
+    });
+});
+
+describe('分區 chunk 載入失敗', () => {
+    it('第一次失敗自動重新整理；重新整理後短時間內又失敗就不再重整', () => {
+        const now = 1_000_000;
+        expect(shouldReloadForStaleChunk(null, now)).toBe(true);
+        expect(shouldReloadForStaleChunk(0, now)).toBe(true);
+        expect(shouldReloadForStaleChunk(now - 5_000, now)).toBe(false);
+        expect(shouldReloadForStaleChunk(now - STALE_RELOAD_GAP_MS - 1, now)).toBe(true);
     });
 });
