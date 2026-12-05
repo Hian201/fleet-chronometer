@@ -21,8 +21,7 @@ worker 會頻繁休眠重啟、反覆付解析成本。**註冊不得搬回 `ui-
 （`utils/name-search-data.ts`，同一個產生器從 CSV 的 `name_ja`／`yomi_ja` 產生，與 start2 的 `api_name`／`api_yomi`
 逐筆一致），再加上呼叫端手上的名稱（封包原名、顯示名，新艦尚未進 CSV 時靠它們），與介面語言無關。
 所以華語介面輸入 yahagi、やはぎ、ヤハギ 都找得到矢矧；外國艦的日文原名是拉丁字母（Warspite），也能用片假名讀音找到。
-深海棲艦只收華語與英文譯名都齊的（三語都搜得到才收），只有原名、沒有讀音（CSV 的讀音欄對深海棲艦是 elite／flagship）；
-目前齊全的是名稱全漢字的，以及常規海域會出現的（常規導航的艦名搜尋用）。之後補了 `name_tw` 重跑產生器就會進索引。
+深海棲艦只收有英文名的（華語介面顯示日文原名，有英文名才三語都搜得到），只有原名、沒有讀音（CSV 的讀音欄對深海棲艦是 elite／flagship）。
 `searchKey()`（`utils/search-key.ts`，不匯入資料表，背景頁經任務模組匯入也不會帶進艦名索引）是兩邊共用的正規化：全形＝半形、去拉丁變音符號、小寫、片假名轉平假名、去空白與標點、羅馬字長音
 不分寫法（ou→o、uu→u、oo→o），所以 Yuudachi／yudachi、I-168／i168、Samuel B.Roberts／samuelbroberts 都視為相同。
 艦型搜尋（`utils/ship-class.ts`）、道具搜尋（`utils/item-catalog.ts`）、任務導覽搜尋（`normalizeQuestSearch()`）與遠征紀錄搜尋用同一個正規化；艦型另比對代表艦（艦型中図鑑番號最小者，`GameState.classRepresentativeId()`）的三語名稱與讀音，所以「あがの」找得到阿賀野型。讀音索引只給搜尋用、獨立成檔，
@@ -31,7 +30,9 @@ worker 會頻繁休眠重啟、反覆付解析成本。**註冊不得搬回 `ui-
 **資料來源與產生流程**：`samples/i18n/*.csv` 是人工整理的來源（三份，玩家艦娘／深海棲艦／
 裝備），`master_id` 對到真實封包（`samples/start2-master.json`）。英文名取自 kancollewiki
 （Ship list／Enemy_Sortable／Equipment List 頁面，使用者另存 HTML 後用 `master_id` 精確比對，
-**原始 HTML 不進版控**，只有整理後的 CSV 進 `samples/i18n/`）。繁體中文分兩層：(1) 人工翻譯
+**原始 HTML 不進版控**，只有整理後的 CSV 進 `samples/i18n/`）。**翻譯範圍**：艦娘用台灣華語在地名稱；
+深海棲艦與深海側裝備（id ≥ 1500）不翻譯，`name_tw` 留空，華語介面顯示日文原名；玩家裝備的名稱只有漢字
+或英文就沿用（只換繁體字形）。玩家艦娘與玩家裝備的繁體中文分兩層：(1) 人工翻譯
 （沿用 `samples/ship-debut-dates.json` 既有的 `tw` 欄，332 艘艦娘基礎形態）；(2)
 `tools/gamedata-names/fill-mechanical-tw.py` 機械規則補完——**日文原名含假名（ひらがな／
 カタカナ）是唯一真例外**，其餘一律可機械處理：全漢字（含數字／半形全形括號／cm・mm 等
@@ -41,10 +42,11 @@ worker 會頻繁休眠重啟、反覆付解析成本。**註冊不得搬回 `ui-
 andra/tredje、俄文 два/три——這些在遊戲裡功能上就是該艦娘專屬的「改二／改三」）直接轉寫
 成「改二／改三」，不音譯不沿用外語；Mk.II/Mod.2/Flight II 等**型號 designation**（跟
 nuovo/amélioration 這類無法歸類的艦線自創字尾）不在此規則自動處理範圍，原樣沿用外語，跟
-wiki 英文名同慣例。目前玩家艦娘 862/862 全覆蓋，深海棲艦 617/889、裝備 683/741（其餘為
-片假名裝備名／深海棲艦片假名級別字母＋姫名，真正需要人工翻譯）。**新增列後（例如
-翻譯缺漏匯出抓到的新內容）先重跑 `fill-mechanical-tw.py` 補機械部分，人工只需處理含假名的
-殘餘**。**`utils/gamedata-names.ts` 為產生物、勿手改**——改 CSV 後重跑
+wiki 英文名同慣例。含假名的名稱由人工翻譯並經開發者逐一審查：有華語定譯的詞照譯
+（レーダー→雷達、バルジ→防雷突出部）；代號或專名翻了意思不清的（カ号、オ号、イ号、キ96、チハ、
+Pugliese、Pom-pom），假名比照英文名改寫成羅馬拼音（Ka號、I號、Ki-96、Chi-Ha）。目前玩家艦娘
+870/870、玩家裝備 585/585 全覆蓋。**新增列後（例如翻譯缺漏匯出抓到的新內容）先重跑
+`fill-mechanical-tw.py` 補機械部分，人工只需處理含假名的殘餘**。**`utils/gamedata-names.ts` 為產生物、勿手改**——改 CSV 後重跑
 `tools/gamedata-names/generate.py`。只寫「有值」的語言欄，缺譯的 id 完全不出現在表裡，靠
 `localizeShip`/`localizeGear` 既有 fallback 顯示日文，產生器不補空字串、不猜值。
 

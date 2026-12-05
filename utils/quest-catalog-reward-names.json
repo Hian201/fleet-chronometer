@@ -228,7 +228,7 @@
     "en": "35.6cm Twin Gun Mount Kai"
   },
   "35.6cm連装砲改三(ダズル迷彩仕様)": {
-    "zh-TW": "35.6cm 連裝砲改三（炫目迷彩式樣）",
+    "zh-TW": "35.6cm連裝砲改三(炫目迷彩仕樣)",
     "en": "35.6cm Twin Gun Mount Kai 3 (Dazzle Camouflage)"
   },
   "35.6cm連装砲改三丙": {
@@ -432,7 +432,7 @@
     "en": "SBD"
   },
   "SG レーダー(初期型)": {
-    "zh-TW": "SG 雷達（初期型）",
+    "zh-TW": "SG 雷達(初期型)",
     "en": "SG Radar (Initial Model)"
   },
   "SJレーダー＋潜水艦司令塔装備": {
@@ -536,11 +536,11 @@
     "en": "“Whale” Scroll"
   },
   "オ号観測機改": {
-    "zh-TW": "O 號觀測機改",
+    "zh-TW": "O號觀測機改",
     "en": "O Model Reconnaissance Autogyro Kai"
   },
   "カ号観測機": {
-    "zh-TW": "Ka 號觀測機",
+    "zh-TW": "Ka號觀測機",
     "en": "Ka Model Reconnaissance Autogyro"
   },
   "キ102乙改＋イ号一型乙 誘導弾": {
@@ -548,7 +548,7 @@
     "en": "Ki-102 Otsu Kai + I-Go Type 1 Otsu Guided Missile"
   },
   "ドラム缶(輸送用)": {
-    "zh-TW": "運輸用油桶",
+    "zh-TW": "油桶(輸送用)",
     "en": "Transport Drum Canister"
   },
   "ネ式エンジン": {
@@ -732,11 +732,11 @@
     "en": "Type 4 Passive Sonar"
   },
   "増設バルジ(中型艦)": {
-    "zh-TW": "增設防雷突出部（中型艦）",
+    "zh-TW": "增設防雷突出部(中型艦)",
     "en": "Additional Bulge (Medium Ships)"
   },
   "増設バルジ(大型艦)": {
-    "zh-TW": "增設防雷突出部（大型艦）",
+    "zh-TW": "增設防雷突出部(大型艦)",
     "en": "Additional Bulge (Large Ships)"
   },
   "夜間作戦航空要員": {
@@ -848,7 +848,7 @@
     "en": "Combat Ration"
   },
   "戦闘糧食(特別なおにぎり)": {
-    "zh-TW": "戰鬥糧食（特別製飯糰）",
+    "zh-TW": "戰鬥糧食(特製飯糰)",
     "en": "Special Combat Onigiri"
   },
   "戦闘詳報": {
@@ -1132,11 +1132,11 @@
     "en": "Shipgirl Cushion Flooring"
   },
   "艦本新設計 増設バルジ(中型艦)": {
-    "zh-TW": "艦本新設計增設防雷突出部（中型艦）",
+    "zh-TW": "艦本新設計 增設防雷突出部(中型艦)",
     "en": "New Kanpon Design Additional Bulge (Medium Ships)"
   },
   "艦本新設計 増設バルジ(大型艦)": {
-    "zh-TW": "艦本新設計增設防雷突出部（大型艦）",
+    "zh-TW": "艦本新設計 增設防雷突出部(大型艦)",
     "en": "New Kanpon Design Additional Bulge (Large Ships)"
   },
   "艦載型 四式20cm対地噴進砲": {

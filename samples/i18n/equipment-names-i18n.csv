@@ -31,7 +31,7 @@
 30,21号対空電探,11,Large Radar,Type 21 Air Radar,21號對空電探,1
 31,32号対水上電探,11,Large Radar,Type 32 Surface Radar,32號對水上電探,1
 32,42号対空電探,11,Large Radar,Type 42 Air Radar,42號對空電探,1
-33,改良型艦本式タービン,19,Engine Improvement,Improved Kanhon Type Turbine,,1
+33,改良型艦本式タービン,19,Engine Improvement,Improved Kanhon Type Turbine,改良型艦本式渦輪機,1
 34,強化型艦本式缶,19,Engine Improvement,Enhanced Kanhon Type Boiler,強化型艦本式罐,1
 35,三式弾,12,Anti-Aircraft Shell,Type 3 Shell,三式彈,1
 36,九一式徹甲弾,13,Armor Piercing Shell,Type 91 Armor Piercing Shell,九一式徹甲彈,1
@@ -67,13 +67,13 @@
 66,8cm高角砲,16,Secondary Gun,8cm High-angle Gun,8cm高角砲,1
 67,53cm艦首(酸素)魚雷,5,Torpedo,53cm Bow (Oxygen) Torpedo Mount,53cm艦首(酸素)魚雷,1
 68,大発動艇,20,Landing Craft,Daihatsu Landing Craft,大發動艇,1
-69,カ号観測機,21,Rotorcraft,Ka Type Observation Autogyro,,1
+69,カ号観測機,21,Rotorcraft,Ka Type Observation Autogyro,Ka號觀測機,1
 70,三式指揮連絡機(対潜),22,Anti-submarine Patrol Aircraft,Type 3 Command Liaison Aircraft (ASW),三式指揮聯絡機(對潛),1
 71,10cm連装高角砲(砲架),16,Secondary Gun,10cm Twin High-angle Gun Mount (Carriage),10cm連裝高角砲(砲架),1
-72,増設バルジ(中型艦),23,Extra Armor (Medium),Anti-torpedo Bulge (Medium),,1
-73,増設バルジ(大型艦),23,Extra Armor (Large),Anti-torpedo Bulge (Large),,1
+72,増設バルジ(中型艦),23,Extra Armor (Medium),Anti-torpedo Bulge (Medium),增設防雷突出部(中型艦),1
+73,増設バルジ(大型艦),23,Extra Armor (Large),Anti-torpedo Bulge (Large),增設防雷突出部(大型艦),1
 74,探照灯,24,Small Searchlight,Searchlight,探照燈,1
-75,ドラム缶(輸送用),25,Supply Transport Container,Drum Canister (Transport Use),,1
+75,ドラム缶(輸送用),25,Supply Transport Container,Drum Canister (Transport Use),油桶(輸送用),1
 76,38cm連装砲,3,Large Caliber Main Gun,38cm Twin Gun Mount,38cm連裝砲,1
 77,15cm連装副砲,4,Secondary Gun,15cm Twin Secondary Gun Mount,15cm連裝副砲,1
 78,12.7cm単装砲,1,Small Caliber Main Gun,12.7cm Single Gun Mount,12.7cm單裝砲,1
@@ -102,7 +102,7 @@
 101,照明弾,27,Star Shell,Star Shell,照明彈,1
 102,九八式水上偵察機(夜偵),50,Reconnaissance Seaplane,Type 98 Reconnaissance Seaplane (Night Recon),九八式水上偵察機(夜偵),1
 103,試製35.6cm三連装砲,3,Large Caliber Main Gun,Prototype 35.6cm Triple Gun Mount,試製35.6cm三連裝砲,1
-104,35.6cm連装砲(ダズル迷彩),3,Large Caliber Main Gun,35.6cm Twin Gun Mount (Dazzle Camouflage),,1
+104,35.6cm連装砲(ダズル迷彩),3,Large Caliber Main Gun,35.6cm Twin Gun Mount (Dazzle Camouflage),35.6cm連裝砲(炫目迷彩),1
 105,試製41cm三連装砲,3,Large Caliber Main Gun,Prototype 41cm Triple Gun Mount,試製41cm三連裝砲,1
 106,13号対空電探改,11,Small Radar,Type 13 Air Radar Kai,13號對空電探改,1
 107,艦隊司令部施設,28,Command Facility,Fleet Command Facility,艦隊司令部施設,1
@@ -122,7 +122,7 @@
 121,94式高射装置,30,Anti-Aircraft Fire Director,Type 94 Anti-Aircraft Fire Director,94式高射裝置,1
 122,10cm連装高角砲+高射装置,16,Small Caliber Main Gun,10cm Twin High-angle Gun Mount + Anti-Aircraft Fire Director,10cm連裝高角砲+高射裝置,1
 123,SKC34 20.3cm連装砲,2,Medium Caliber Main Gun,SKC34 20.3cm Twin Gun Mount,SKC34 20.3cm連裝砲,1
-124,FuMO25 レーダー,11,Large Radar,FuMO25 Radar,,1
+124,FuMO25 レーダー,11,Large Radar,FuMO25 Radar,FuMO25 雷達,1
 125,61cm三連装(酸素)魚雷,5,Torpedo,61cm Triple (Oxygen) Torpedo Mount,61cm三連裝(酸素)魚雷,1
 126,WG42 (Wurfgerät 42),31,Anti-Ground Equipment,WG42 (Wurfgerät 42),WG42 (Wurfgerät 42),1
 127,試製FaT仕様九五式酸素魚雷改,5,Submarine Torpedo,Prototype FaT Type 95 Oxygen Torpedo Kai,試製FaT仕樣九五式酸素魚雷改,1
@@ -134,7 +134,7 @@
 133,381mm/50 三連装砲,3,Large Caliber Main Gun,381mm/50 Triple Gun Mount,381mm/50 三連裝砲,1
 134,OTO 152mm三連装速射砲,4,Secondary Gun,OTO 152mm Triple Rapid Fire Gun Mount,OTO 152mm三連裝速射砲,1
 135,90mm単装高角砲,16,Secondary Gun,90mm Single High-angle Gun Mount,90mm單裝高角砲,1
-136,プリエーゼ式水中防御隔壁,23,Extra Armor (Large),Pugliese Underwater Protection Bulkhead,,1
+136,プリエーゼ式水中防御隔壁,23,Extra Armor (Large),Pugliese Underwater Protection Bulkhead,Pugliese式水中防禦隔壁,1
 137,381mm/50 三連装砲改,3,Large Caliber Main Gun,381mm/50 Triple Gun Mount Kai,381mm/50 三連裝砲改,1
 138,二式大艇,33,Large Flying Boat,Type 2 Large Flying Boat,二式大艇,1
 139,15.2cm連装砲改,2,Medium Caliber Main Gun,15.2cm Twin Gun Mount Kai,15.2cm連裝砲改,1
@@ -148,7 +148,7 @@
 147,120mm/50 連装砲,1,Small Caliber Main Gun,120mm/50 Twin Gun Mount,120mm/50 連裝砲,1
 148,試製南山,7,Carrier-based Dive Bomber,Prototype Nanzan,試製南山,1
 149,四式水中聴音機,18,Small Sonar,Type 4 Passive Sonar,四式水中聽音機,1
-150,秋刀魚の缶詰,34,Combat Ration,Canned Saury,,1
+150,秋刀魚の缶詰,34,Combat Ration,Canned Saury,秋刀魚罐頭,1
 151,試製景雲(艦偵型),9,Carrier-based Reconnaissance Aircraft (II),Prototype Keiun (Carrier-based Reconnaissance Model),試製景雲(艦偵型),1
 152,零式艦戦52型(熟練),6,Carrier-based Fighter,Type 0 Fighter Model 52 (Skilled),零式艦戰52型(熟練),1
 153,零戦52型丙(付岩井小隊),6,Carrier-based Fighter,Zero Fighter Model 52C (w/ Iwai Flight),零戰52型丙(付岩井小隊),1
@@ -189,7 +189,7 @@
 188,Re.2001 G改,8,Carrier-based Torpedo Bomber,Re.2001 G Kai,Re.2001 G改,1
 189,Re.2005 改,6,Carrier-based Fighter,Re.2005 Kai,Re.2005 改,1
 190,38.1cm Mk.I連装砲,3,Large Caliber Main Gun,38.1cm Mk.I Twin Gun Mount,38.1cm Mk.I連裝砲,1
-191,QF 2ポンド8連装ポンポン砲,15,Anti-Aircraft Gun,QF 2-pounder Octuple Pom-pom Gun Mount,,1
+191,QF 2ポンド8連装ポンポン砲,15,Anti-Aircraft Gun,QF 2-pounder Octuple Pom-pom Gun Mount,QF 2磅8連裝Pom-pom砲,1
 192,38.1cm Mk.I/N連装砲改,3,Large Caliber Main Gun,38.1cm Mk.I/N Twin Gun Mount Kai,38.1cm Mk.I/N連裝砲改,1
 193,特大発動艇,20,Landing Craft,Toku Daihatsu Landing Craft,特大發動艇,1
 194,Laté 298B,10,Seaplane Bomber,Laté 298B,Laté 298B,1
@@ -201,8 +201,8 @@
 200,橘花改,40,Jet-powered Fighter-Bomber,Kikka Kai,橘花改,1
 201,紫電一一型,38,Land-based Fighter,Shiden Model 11,紫電一一型,1
 202,紫電二一型 紫電改,38,Land-based Fighter,Shiden Model 21 Shiden Kai,紫電二一型 紫電改,1
-203,艦本新設計 増設バルジ(中型艦),23,Extra Armor (Medium),New Kanhon Design Anti-torpedo Bulge (Medium),,1
-204,艦本新設計 増設バルジ(大型艦),23,Extra Armor (Large),New Kanhon Design Anti-torpedo Bulge (Large),,1
+203,艦本新設計 増設バルジ(中型艦),23,Extra Armor (Medium),New Kanhon Design Anti-torpedo Bulge (Medium),艦本新設計 增設防雷突出部(中型艦),1
+204,艦本新設計 増設バルジ(大型艦),23,Extra Armor (Large),New Kanhon Design Anti-torpedo Bulge (Large),艦本新設計 增設防雷突出部(大型艦),1
 205,F6F-3,6,Carrier-based Fighter,F6F-3,F6F-3,1
 206,F6F-5,6,Carrier-based Fighter,F6F-5,F6F-5,1
 207,瑞雲(六三一空),10,Seaplane Bomber,Zuiun (631 Air Group),瑞雲(六三一空),1
@@ -210,7 +210,7 @@
 209,彩雲(輸送用分解済),41,Transportation Material,Saiun (Disassembled for Transport),彩雲(輸送用分解濟),1
 210,潜水艦搭載電探&水防式望遠鏡,42,Submarine Equipment,Submarine Radar & Waterproof Telescope,潛水艦搭載電探&水防式望遠鏡,1
 211,潜水艦搭載電探&逆探(E27),42,Submarine Equipment,Submarine Radar & Passive Radiolocator (E27),潛水艦搭載電探&逆探(E27),1
-212,彩雲(東カロリン空),9,Carrier-based Reconnaissance Aircraft,Saiun (Eastern Caroline Air Group),,1
+212,彩雲(東カロリン空),9,Carrier-based Reconnaissance Aircraft,Saiun (Eastern Caroline Air Group),彩雲(東加羅林空),1
 213,後期型艦首魚雷(6門),5,Submarine Torpedo,Late Model Bow Torpedo Mount (6 tubes),後期型艦首魚雷(6門),1
 214,熟練聴音員+後期型艦首魚雷(6門),5,Submarine Torpedo,Skilled Sonar Personnel + Late Model Bow Torpedo Mount (6 tubes),熟練聽音員+後期型艦首魚雷(6門),1
 215,Ro.44水上戦闘機bis,43,Seaplane Fighter,Ro.44 Seaplane Fighter bis,Ro.44水上戰鬥機bis,1
@@ -239,7 +239,7 @@
 238,零式水上偵察機11型乙,10,Reconnaissance Seaplane,Type 0 Reconnaissance Seaplane Model 11B,零式水上偵察機11型乙,1
 239,零式水上偵察機11型乙(熟練),10,Reconnaissance Seaplane,Type 0 Reconnaissance Seaplane Model 11B (Skilled),零式水上偵察機11型乙(熟練),1
 240,22号対水上電探改四(後期調整型),11,Small Radar,Type 22 Surface Radar Kai 4 (Calibrated Late Model),22號對水上電探改四(後期調整型),1
-241,戦闘糧食(特別なおにぎり),34,Combat Ration,Combat Ration (Special Onigiri),,1
+241,戦闘糧食(特別なおにぎり),34,Combat Ration,Combat Ration (Special Onigiri),戰鬥糧食(特製飯糰),1
 242,Swordfish,8,Carrier-based Torpedo Bomber,Swordfish,Swordfish,1
 243,Swordfish Mk.II(熟練),8,Carrier-based Torpedo Bomber,Swordfish Mk.II (Skilled),Swordfish Mk.II(熟練),1
 244,Swordfish Mk.III(熟練),8,Carrier-based Torpedo Bomber,Swordfish Mk.III (Skilled),Swordfish Mk.III(熟練),1
@@ -276,8 +276,8 @@
 275,10cm連装高角砲改+増設機銃,16,Secondary Gun,10cm Twin High-angle Gun Mount Kai + Additional Machine Guns,10cm連裝高角砲改+增設機銃,1
 276,46cm三連装砲改,3,Large Caliber Main Gun,46cm Triple Gun Mount Kai,46cm三連裝砲改,1
 277,FM-2,7,Carrier-based Dive Bomber,FM-2,FM-2,1
-278,SK レーダー,11,Large Radar,SK Radar,,1
-279,SK+SG レーダー,11,Large Radar,SK + SG Radar,,1
+278,SK レーダー,11,Large Radar,SK Radar,SK 雷達,1
+279,SK+SG レーダー,11,Large Radar,SK + SG Radar,SK+SG 雷達,1
 280,QF 4.7inch砲 Mk.XII改,1,Small Caliber Main Gun,QF 4.7inch Gun Mk.XII Kai,QF 4.7inch砲 Mk.XII改,1
 281,51cm連装砲,3,Large Caliber Main Gun (II),51cm Twin Gun Mount,51cm連裝砲,1
 282,130mm B-13連装砲,1,Small Caliber Main Gun,130mm B-13 Twin Gun Mount,130mm B-13連裝砲,1
@@ -287,7 +287,7 @@
 286,61cm四連装(酸素)魚雷後期型,5,Torpedo,61cm Quadruple (Oxygen) Torpedo Mount Late Model,61cm四連裝(酸素)魚雷後期型,1
 287,三式爆雷投射機 集中配備,17,Depth Charge,Type 3 Depth Charge Projector (Concentrated Deployment),三式爆雷投射機 集中配備,1
 288,試製15cm9連装対潜噴進砲,17,Depth Charge,Prototype 15cm 9-tube ASW Rocket Launcher,試製15cm9連裝對潛噴進砲,1
-289,35.6cm三連装砲改(ダズル迷彩仕様),3,Large Caliber Main Gun,35.6cm Triple Gun Mount Kai (Dazzle Camouflage),,1
+289,35.6cm三連装砲改(ダズル迷彩仕様),3,Large Caliber Main Gun,35.6cm Triple Gun Mount Kai (Dazzle Camouflage),35.6cm三連裝砲改(炫目迷彩仕樣),1
 290,41cm三連装砲改二,3,Large Caliber Main Gun,41cm Triple Gun Mount Kai 2,41cm三連裝砲改二,1
 291,彗星二二型(六三四空),7,Carrier-based Dive Bomber,Suisei Model 22 (634 Air Group),彗星二二型(六三四空),1
 292,彗星二二型(六三四空/熟練),7,Carrier-based Dive Bomber,Suisei Model 22 (634 Air Group/Skilled),彗星二二型(六三四空/熟練),1
@@ -313,7 +313,7 @@
 312,二式陸上偵察機(熟練),9,Land-based Reconnaissance Aircraft,Type 2 Land-based Reconnaissance Aircraft (Skilled),二式陸上偵察機(熟練),1
 313,5inch単装砲 Mk.30改,16,Small Caliber Main Gun,5inch Single Gun Mount Mk.30 Kai,5inch單裝砲 Mk.30改,1
 314,533mm五連装魚雷(初期型),5,Torpedo,533mm Quintuple Torpedo Mount (Initial Model),533mm五連裝魚雷(初期型),1
-315,SG レーダー(初期型),11,Small Radar,SG Radar (Initial Model),,1
+315,SG レーダー(初期型),11,Small Radar,SG Radar (Initial Model),SG 雷達(初期型),1
 316,Re.2001 CB改,7,Carrier-based Dive Bomber,Re.2001 CB Kai,Re.2001 CB改,1
 317,三式弾改,12,Anti-Aircraft Shell,Type 3 Shell Kai,三式彈改,1
 318,41cm連装砲改二,3,Large Caliber Main Gun,41cm Twin Gun Mount Kai 2,41cm連裝砲改二,1
@@ -321,8 +321,8 @@
 320,彗星一二型(三一号光電管爆弾搭載機),7,Carrier-based Dive Bomber,Suisei Model 12 (w/ Type 31 Photoelectric Fuze Bombs),彗星一二型(三一號光電管爆彈搭載機),1
 322,瑞雲改二(六三四空),10,Seaplane Bomber,Zuiun Kai 2 (634 Air Group),瑞雲改二(六三四空),1
 323,瑞雲改二(六三四空/熟練),10,Seaplane Bomber,Zuiun Kai 2 (634 Air Group/Skilled),瑞雲改二(六三四空/熟練),1
-324,オ号観測機改,21,Rotorcraft,O Type Observation Autogyro Kai,,1
-325,オ号観測機改二,21,Rotorcraft,O Type Observation Autogyro Kai 2,,1
+324,オ号観測機改,21,Rotorcraft,O Type Observation Autogyro Kai,O號觀測機改,1
+325,オ号観測機改二,21,Rotorcraft,O Type Observation Autogyro Kai 2,O號觀測機改二,1
 326,S-51J,21,Rotorcraft,S-51J,S-51J,1
 327,S-51J改,21,Rotorcraft,S-51J Kai,S-51J改,1
 328,35.6cm連装砲改,3,Large Caliber Main Gun,35.6cm Twin Gun Mount Kai,35.6cm連裝砲改,1
@@ -433,7 +433,7 @@
 433,SM.79 bis(熟練),37,Land-based Attack Aircraft,SM.79 bis (Skilled),SM.79 bis(熟練),1
 434,Corsair Mk.II,6,Carrier-based Fighter,Corsair Mk.II,Corsair Mk.II,1
 435,Corsair Mk.II(Ace),6,Carrier-based Fighter,Corsair Mk.II (Ace),Corsair Mk.II(Ace),1
-436,大発動艇(II号戦車/北アフリカ仕様),20,Landing Craft,Daihatsu Landing Craft (Panzer II/North African Specification),,1
+436,大発動艇(II号戦車/北アフリカ仕様),20,Landing Craft,Daihatsu Landing Craft (Panzer II/North African Specification),大發動艇(II號戰車/北非仕樣),1
 437,試製 陣風,6,Carrier-based Fighter,Prototype Jinpuu,試製 陣風,1
 438,三式水中探信儀改,18,Small Sonar,Type 3 Active Sonar Kai,三式水中探信儀改,1
 439,Hedgehog(初期型),17,Depth Charge,Hedgehog (Initial Model),Hedgehog(初期型),1
@@ -441,20 +441,20 @@
 441,21inch艦首魚雷発射管6門(後期型),5,Submarine Torpedo,21inch 6-tube Bow Torpedo Launcher (Late Model),21inch艦首魚雷發射管6門(後期型),1
 442,潜水艦後部魚雷発射管4門(初期型),5,Submarine Torpedo,Submarine 4-tube Stern Torpedo Launcher (Initial Model),潛水艦後部魚雷發射管4門(初期型),1
 443,潜水艦後部魚雷発射管4門(後期型),5,Submarine Torpedo,Submarine 4-tube Stern Torpedo Launcher (Late Model),潛水艦後部魚雷發射管4門(後期型),1
-444,四式重爆 飛龍+イ号一型甲 誘導弾,37,Land-based Attack Aircraft,Type 4 Heavy Bomber Hiryuu + No.1 Model 1A Guided Missile,,1
+444,四式重爆 飛龍+イ号一型甲 誘導弾,37,Land-based Attack Aircraft,Type 4 Heavy Bomber Hiryuu + No.1 Model 1A Guided Missile,四式重爆 飛龍+I號一型甲 誘導彈,1
 445,二式複戦 屠龍,44,Land-based Fighter,Type 2 Two-seat Fighter Toryuu,二式複戰 屠龍,1
 446,二式複戦 屠龍 丙型,44,Land-based Fighter,Type 2 Two-seat Fighter Toryuu Model C,二式複戰 屠龍 丙型,1
 447,零式艦戦64型(複座KMX搭載機),7,Carrier-based Dive Bomber,Type 0 Fighter Model 64 (Two-seat w/ KMX),零式艦戰64型(複座KMX搭載機),1
 449,特大発動艇+一式砲戦車,20,Landing Craft,Toku Daihatsu Landing Craft + Type 1 Gun Tank,特大發動艇+一式砲戰車,1
 450,13号対空電探改(後期型),11,Small Radar,Type 13 Air Radar Kai (Late Model),13號對空電探改(後期型),1
 451,三式指揮連絡機改,22,Anti-submarine Patrol Aircraft,Type 3 Command Liaison Aircraft Kai,三式指揮聯絡機改,1
-452,キ96,44,Land-based Fighter,Ki-96,,1
-453,キ102乙,48,Land-based Attack Aircraft,Ki-102 B,,1
-454,キ102乙改+イ号一型乙 誘導弾,48,Land-based Attack Aircraft,Ki-102 B Kai + No.1 Model 1B Guided Missile,,1
+452,キ96,44,Land-based Fighter,Ki-96,Ki-96,1
+453,キ102乙,48,Land-based Attack Aircraft,Ki-102 B,Ki-102乙,1
+454,キ102乙改+イ号一型乙 誘導弾,48,Land-based Attack Aircraft,Ki-102 B Kai + No.1 Model 1B Guided Missile,Ki-102乙改+I號一型乙 誘導彈,1
 455,試製 長12.7cm連装砲A型改四,1,Small Caliber Main Gun,Prototype Long-barrel 12.7cm Twin Gun Mount Model A Kai 4,試製 長12.7cm連裝砲A型改四,1
-456,SG レーダー(後期型),11,Small Radar,SG Radar (Late Model),,1
+456,SG レーダー(後期型),11,Small Radar,SG Radar (Late Model),SG 雷達(後期型),1
 457,後期型艦首魚雷(4門),5,Submarine Torpedo,Late Model Bow Torpedo Mount (4 tubes),後期型艦首魚雷(4門),1
-458,後期型電探&逆探+シュノーケル装備,42,Submarine Equipment,Late Model Radar & Passive Radiolocator + Snorkel Equipment,,1
+458,後期型電探&逆探+シュノーケル装備,42,Submarine Equipment,Late Model Radar & Passive Radiolocator + Snorkel Equipment,後期型電探&逆探+呼吸管裝備,1
 459,B-25,37,Land-based Attack Aircraft,B-25,B-25,1
 460,15m二重測距儀改+21号電探改二+熟練射撃指揮所,11,Large Radar (II),15m Duplex Rangefinder Kai + Type 21 Radar Kai 2 + Skilled Fire Direction Center,15m二重測距儀改+21號電探改二+熟練射擊指揮所,1
 461,熟練聴音員+後期型艦首魚雷(4門),5,Submarine Torpedo,Skilled Sonar Personnel + Late Model Bow Torpedo Mount (4 tubes),熟練聽音員+後期型艦首魚雷(4門),1
@@ -477,9 +477,9 @@
 479,Mosquito FB Mk.VI,37,Land-based Attack Aircraft,Mosquito FB Mk.VI,Mosquito FB Mk.VI,1
 480,Mosquito PR Mk.IV,9,Land-based Reconnaissance Aircraft,Mosquito PR Mk.IV,Mosquito PR Mk.IV,1
 481,Mosquito TR Mk.33,8,Carrier-based Torpedo Bomber,Mosquito TR Mk.33,Mosquito TR Mk.33,1
-482,特大発動艇+Ⅲ号戦車(北アフリカ仕様),20,Landing Craft,Toku Daihatsu Landing Craft + Panzer III (North African Specification),,1
+482,特大発動艇+Ⅲ号戦車(北アフリカ仕様),20,Landing Craft,Toku Daihatsu Landing Craft + Panzer III (North African Specification),特大發動艇+Ⅲ號戰車(北非仕樣),1
 483,三式弾改二,12,Anti-Aircraft Shell,Type 3 Shell Kai 2,三式彈改二,1
-484,四式重爆 飛龍(熟練)+イ号一型甲 誘導弾,37,Land-based Attack Aircraft,Type 4 Heavy Bomber Hiryuu (Skilled) + No.1 Model 1A Guided Missile,,1
+484,四式重爆 飛龍(熟練)+イ号一型甲 誘導弾,37,Land-based Attack Aircraft,Type 4 Heavy Bomber Hiryuu (Skilled) + No.1 Model 1A Guided Missile,四式重爆 飛龍(熟練)+I號一型甲 誘導彈,1
 485,強風改二,43,Seaplane Fighter,Kyoufuu Kai 2,強風改二,1
 486,零式艦戦64型(制空戦闘機仕様),6,Carrier-based Fighter,Type 0 Fighter Model 64 (Air Superiority Fighter Specification),零式艦戰64型(制空戰鬥機仕樣),1
 487,零式艦戦64型(熟練爆戦),7,Carrier-based Dive Bomber,Type 0 Fighter Model 64 (Skilled Fighter-bomber),零式艦戰64型(熟練爆戰),1
@@ -489,19 +489,19 @@
 491,一式戦 隼III型改(熟練/20戦隊),22,Anti-submarine Patrol Aircraft,Type 1 Fighter Hayabusa Model III Kai (Skilled/20th Squadron),一式戰 隼III型改(熟練/20戰隊),1
 492,零戦52型丙(八幡部隊),6,Carrier-based Fighter,Zero Fighter Model 52C (Hachiman Force),零戰52型丙(八幡部隊),1
 493,一式陸攻(八幡部隊),37,Land-based Attack Aircraft,Type 1 Land-based Attack Aircraft (Hachiman Force),一式陸攻(八幡部隊),1
-494,特大発動艇+チハ,20,Landing Craft,Toku Daihatsu Landing Craft + Chi-Ha,,1
-495,特大発動艇+チハ改,20,Landing Craft,Toku Daihatsu Landing Craft + Chi-Ha Kai,,1
+494,特大発動艇+チハ,20,Landing Craft,Toku Daihatsu Landing Craft + Chi-Ha,特大發動艇+Chi-Ha,1
+495,特大発動艇+チハ改,20,Landing Craft,Toku Daihatsu Landing Craft + Chi-Ha Kai,特大發動艇+Chi-Ha改,1
 496,陸軍歩兵部隊,52,Landing Force,Army Infantry Corps,陸軍步兵部隊,1
-497,九七式中戦車(チハ),52,Landing Force,Type 97 Medium Tank (Chi-Ha),,1
-498,九七式中戦車 新砲塔(チハ改),52,Landing Force,Type 97 Medium Tank New Turret (Chi-Ha Kai),,1
-499,陸軍歩兵部隊+チハ改,52,Landing Force,Army Infantry Corps + Chi-Ha Kai,,1
+497,九七式中戦車(チハ),52,Landing Force,Type 97 Medium Tank (Chi-Ha),九七式中戰車(Chi-Ha),1
+498,九七式中戦車 新砲塔(チハ改),52,Landing Force,Type 97 Medium Tank New Turret (Chi-Ha Kai),九七式中戰車 新砲塔(Chi-Ha改),1
+499,陸軍歩兵部隊+チハ改,52,Landing Force,Army Infantry Corps + Chi-Ha Kai,陸軍步兵部隊+Chi-Ha改,1
 500,発煙装置(煙幕),54,Surface Ship Equipment,Smoke Generator (Smoke Screen),發煙裝置(煙幕),1
 501,発煙装置改(煙幕),54,Surface Ship Equipment,Smoke Generator Kai (Smoke Screen),發煙裝置改(煙幕),1
-502,35.6cm連装砲改三(ダズル迷彩仕様),3,Large Caliber Main Gun,35.6cm Twin Gun Mount Kai 3 (Dazzle Camouflage),,1
+502,35.6cm連装砲改三(ダズル迷彩仕様),3,Large Caliber Main Gun,35.6cm Twin Gun Mount Kai 3 (Dazzle Camouflage),35.6cm連裝砲改三(炫目迷彩仕樣),1
 503,35.6cm連装砲改四,3,Large Caliber Main Gun,35.6cm Twin Gun Mount Kai 4,35.6cm連裝砲改四,1
 504,銀河(熟練),37,Land-based Attack Aircraft,Ginga (Skilled),銀河(熟練),1
 505,25mm対空機銃増備,15,Anti-Aircraft Gun,25mm Anti-aircraft Autocannon Mount & Machine Guns,25mm對空機銃增備,1
-506,電探装備マスト(13号改+22号電探改四),11,Small Radar,Radar Equipment Mast (Type 13 Kai + Type 22 Radar Kai 4),,1
+506,電探装備マスト(13号改+22号電探改四),11,Small Radar,Radar Equipment Mast (Type 13 Kai + Type 22 Radar Kai 4),電探裝備桅杆(13號改+22號電探改四),1
 507,14inch/45 連装砲,3,Large Caliber Main Gun,14inch/45 Twin Gun Mount,14inch/45 連裝砲,1
 508,14inch/45 三連装砲,3,Large Caliber Main Gun,14inch/45 Triple Gun Mount,14inch/45 三連裝砲,1
 509,12cm単装高角砲E型改,16,Small Caliber Main Gun,12cm Single High-angle Gun Mount Model E Kai,12cm單裝高角砲E型改,1
@@ -514,7 +514,7 @@
 516,Me 262 A-1a/R1,56,Land-based Fighter,Me 262 A-1a/R1,Me 262 A-1a/R1,1
 517,逆探(E27)+22号対水上電探改四(後期調整型),11,Small Radar,Passive Radiolocator (E27) + Type 22 Surface Radar Kai 4 (Calibrated Late Model),逆探(E27)+22號對水上電探改四(後期調整型),1
 518,14cm連装砲改二,2,Medium Caliber Main Gun,14cm Twin Gun Mount Kai 2,14cm連裝砲改二,1
-519,SJレーダー+潜水艦司令塔装備,42,Submarine Equipment,SJ Radar + Submarine Conning Tower Equipment,,1
+519,SJレーダー+潜水艦司令塔装備,42,Submarine Equipment,SJ Radar + Submarine Conning Tower Equipment,SJ雷達+潛水艦司令塔裝備,1
 520,試製20.3cm(4号)連装砲,2,Medium Caliber Main Gun,Prototype 20.3cm (No.4) Twin Gun Mount,試製20.3cm(4號)連裝砲,1
 521,紫雲(熟練),10,Reconnaissance Seaplane,Shiun (Skilled),紫雲(熟練),1
 522,零式小型水上機,10,Reconnaissance Seaplane,Type 0 Small Reconnaissance Seaplane,零式小型水上機,1
@@ -522,11 +522,11 @@
 524,12cm単装高角砲+25mm機銃増備,16,Secondary Gun,12cm Single High-angle Gun Mount + 25mm Machine Guns Additions,12cm單裝高角砲+25mm機銃增備,1
 525,特四式内火艇,36,Special Amphibious Tank,Special Type 4 Amphibious Tank,特四式內火艇,1
 526,特四式内火艇改,36,Special Amphibious Tank,Special Type 4 Amphibious Tank Kai,特四式內火艇改,1
-527,Type281 レーダー,11,Large Radar,Type 281 Radar,,1
-528,Type274 射撃管制レーダー,11,Large Radar,Type 274 Fire Control Radar,,1
+527,Type281 レーダー,11,Large Radar,Type 281 Radar,Type281 雷達,1
+528,Type274 射撃管制レーダー,11,Large Radar,Type 274 Fire Control Radar,Type274 射擊管制雷達,1
 529,12.7cm連装砲C型改三H,1,Small Caliber Main Gun,12.7cm Twin Gun Mount Model C Kai 3 H,12.7cm連裝砲C型改三H,1
 530,35.6cm連装砲改三丙,3,Large Caliber Main Gun,35.6cm Twin Gun Mount Kai 3 C,35.6cm連裝砲改三丙,1
-531,艦隊通信アンテナ,28,Command Facility,Fleet Communication Antenna,,1
+531,艦隊通信アンテナ,28,Command Facility,Fleet Communication Antenna,艦隊通信天線,1
 532,通信装置&要員,28,Command Facility,Communication Equipment & Personnel,通信裝置&要員,1
 533,10cm連装高角砲改+高射装置改,16,Small Caliber Main Gun,10cm Twin High-angle Gun Mount Kai + Anti-Aircraft Fire Director Kai,10cm連裝高角砲改+高射裝置改,1
 534,13.8cm連装砲,1,Small Caliber Main Gun,13.8cm Twin Gun Mount,13.8cm連裝砲,1
@@ -568,9 +568,9 @@
 571,53cm連装魚雷改(酸素魚雷),5,Torpedo,53cm Twin Torpedo Mount Kai (Oxygen Torpedoes),53cm連裝魚雷改(酸素魚雷),1
 572,12.7cm単装高角砲改三,16,Small Caliber Main Gun,12.7cm Single High-angle Gun Mount Kai 3,12.7cm單裝高角砲改三,1
 573,試製 23号電探改三,11,Small Radar,Prototype Type 23 Radar Kai 3,試製 23號電探改三,1
-574,SCレーダー改(後期調整型),11,Small Radar,SC Radar Kai (Calibrated Late Model),,1
+574,SCレーダー改(後期調整型),11,Small Radar,SC Radar Kai (Calibrated Late Model),SC雷達改(後期調整型),1
 575,25mm連装機銃(熟練機銃員分隊),15,Anti-Aircraft Gun,25mm Twin Autocannon Mount (Skilled Machine Gunner Squadron),25mm連裝機銃(熟練機銃員分隊),1
-576,大発動艇(R35&フランス兵),20,Landing Craft,Daihatsu Landing Craft (R35 & French Soldiers),,1
+576,大発動艇(R35&フランス兵),20,Landing Craft,Daihatsu Landing Craft (R35 & French Soldiers),大發動艇(R35&法國兵),1
 577,61cm四連装(酸素)魚雷五型改三,5,Torpedo,61cm Quadruple (Oxygen) Torpedo Mount Model 5 Kai 3,61cm四連裝(酸素)魚雷五型改三,1
 578,SB2U-2,7,Carrier-based Dive Bomber,SB2U-2,SB2U-2,1
 579,13.8cm単装砲 Modèle 1927,1,Small Caliber Main Gun,13.8cm Single Gun Mount Modèle 1927,13.8cm單裝砲 Modèle 1927,1
@@ -584,31 +584,31 @@
 587,V-156F(SB2U輸出型),7,Carrier-based Dive Bomber,V-156F (SB2U Export Model),V-156F(SB2U輸出型),1
 588,G-36A(F4F輸出型),6,Carrier-based Fighter,G-36A (F4F Export Model),G-36A(F4F輸出型),1
 589,XF6F-6,6,Carrier-based Fighter,XF6F-6,XF6F-6,1
-1501,5inch単装砲,1,,,5inch單裝砲,0
-1502,5inch連装砲,1,,,5inch連裝砲,0
-1503,3inch単装高角砲,16,,,3inch單裝高角砲,0
-1504,5inch単装高射砲,2,,,5inch單裝高射砲,0
-1505,8inch三連装砲,2,,,8inch三連裝砲,0
-1506,6inch連装速射砲,2,,,6inch連裝速射砲,0
-1507,14inch連装砲,3,,,14inch連裝砲,0
-1508,16inch連装砲,3,,,16inch連裝砲,0
-1509,16inch三連装砲,3,,,16inch三連裝砲,0
-1510,5inch単装高射砲,16,,,5inch單裝高射砲,0
-1511,6inch単装砲,4,,,6inch單裝砲,0
-1512,12.5inch連装副砲,4,,,12.5inch連裝副砲,0
-1513,21inch魚雷前期型,5,,,21inch魚雷前期型,0
-1514,21inch魚雷後期型,5,,,21inch魚雷後期型,0
-1515,高速深海魚雷,5,,,高速深海魚雷,0
-1516,深海棲艦攻,8,,,深海棲艦攻,0
-1517,深海棲艦攻 Mark.II,8,,,深海棲艦攻 Mark.II,0
-1518,深海棲艦攻 Mark.III,8,,,深海棲艦攻 Mark.III,0
-1519,深海棲艦戦,6,,,深海棲艦戰,0
-1520,深海棲艦戦 Mark.II,6,,,深海棲艦戰 Mark.II,0
-1521,深海棲艦戦 Mark.III,6,,,深海棲艦戰 Mark.III,0
+1501,5inch単装砲,1,,,,0
+1502,5inch連装砲,1,,,,0
+1503,3inch単装高角砲,16,,,,0
+1504,5inch単装高射砲,2,,,,0
+1505,8inch三連装砲,2,,,,0
+1506,6inch連装速射砲,2,,,,0
+1507,14inch連装砲,3,,,,0
+1508,16inch連装砲,3,,,,0
+1509,16inch三連装砲,3,,,,0
+1510,5inch単装高射砲,16,,,,0
+1511,6inch単装砲,4,,,,0
+1512,12.5inch連装副砲,4,,,,0
+1513,21inch魚雷前期型,5,,,,0
+1514,21inch魚雷後期型,5,,,,0
+1515,高速深海魚雷,5,,,,0
+1516,深海棲艦攻,8,,,,0
+1517,深海棲艦攻 Mark.II,8,,,,0
+1518,深海棲艦攻 Mark.III,8,,,,0
+1519,深海棲艦戦,6,,,,0
+1520,深海棲艦戦 Mark.II,6,,,,0
+1521,深海棲艦戦 Mark.III,6,,,,0
 1522,飛び魚艦戦,6,,,,0
-1523,深海棲艦爆,7,,,深海棲艦爆,0
-1524,深海棲艦爆 Mark.II,7,,,深海棲艦爆 Mark.II,0
-1525,深海棲艦偵察機,10,,,深海棲艦偵察機,0
+1523,深海棲艦爆,7,,,,0
+1524,深海棲艦爆 Mark.II,7,,,,0
+1525,深海棲艦偵察機,10,,,,0
 1526,飛び魚偵察機,10,,,,0
 1527,対空レーダ― Mark.I,11,,,,0
 1528,水上レーダ― Mark.I,11,,,,0
@@ -617,127 +617,127 @@
 1531,深海水上レーダー,11,,,,0
 1532,深海対空レーダ―,11,,,,0
 1533,改良型深海タービン,19,,,,0
-1534,強化型深海缶,19,,,強化型深海罐,0
-1535,対空散弾,12,,,對空散彈,0
-1536,劣化徹甲弾,13,,,劣化徹甲彈,0
-1537,12.7mm機銃,15,,,12.7mm機銃,0
-1538,20mm機銃,15,,,20mm機銃,0
-1539,40mm二連装機関砲,15,,,40mm二連裝機關砲,0
-1540,40mm四連装機関砲,15,,,40mm四連裝機關砲,0
-1541,深海烏賊魚雷,5,,,深海烏賊魚雷,0
-1542,深海爆雷投射機,17,,,深海爆雷投射機,0
+1534,強化型深海缶,19,,,,0
+1535,対空散弾,12,,,,0
+1536,劣化徹甲弾,13,,,,0
+1537,12.7mm機銃,15,,,,0
+1538,20mm機銃,15,,,,0
+1539,40mm二連装機関砲,15,,,,0
+1540,40mm四連装機関砲,15,,,,0
+1541,深海烏賊魚雷,5,,,,0
+1542,深海爆雷投射機,17,,,,0
 1543,深海ソナー,18,,,,0
-1544,深海爆雷投射機 Mk.II,17,,,深海爆雷投射機 Mk.II,0
+1544,深海爆雷投射機 Mk.II,17,,,,0
 1545,深海ソナー Mk.II,18,,,,0
 1546,飛び魚艦爆,7,,,,0
-1547,深海猫艦戦,6,,,深海貓艦戰,0
-1548,深海地獄艦爆,7,,,深海地獄艦爆,0
-1549,深海復讐艦攻,8,,,深海復讐艦攻,0
-1550,5inch連装両用莢砲,16,,,5inch連裝兩用莢砲,0
-1551,20inch連装砲,3,,,20inch連裝砲,0
-1552,15inch要塞砲,3,,,15inch要塞砲,0
-1553,4inch連装両用砲+CIC,16,,,4inch連裝兩用砲+CIC,0
-1554,深海水上攻撃機,10,,,深海水上攻擊機,0
-1555,深海水上攻撃機改,10,,,深海水上攻擊機改,0
-1556,深海猫艦戦改,6,,,深海貓艦戰改,0
-1557,深海地獄艦爆改,7,,,深海地獄艦爆改,0
-1558,深海復讐艦攻改,8,,,深海復讐艦攻改,0
-1559,深海FCS+CIC,18,,,深海FCS+CIC,0
-1560,深海探照灯,24,,,深海探照燈,0
-1561,深海解放陸爆,7,,,深海解放陸爆,0
-1562,深海解放陸爆Ace,7,,,深海解放陸爆Ace,0
-1563,8inch長射程連装砲,2,,,8inch長射程連裝砲,0
-1564,深海水上偵察観測機,10,,,深海水上偵察觀測機,0
-1565,5inch沿岸設置砲,1,,,5inch沿岸設置砲,0
-1566,深海猫艦戦(爆装),7,,,深海貓艦戰(爆裝),0
+1547,深海猫艦戦,6,,,,0
+1548,深海地獄艦爆,7,,,,0
+1549,深海復讐艦攻,8,,,,0
+1550,5inch連装両用莢砲,16,,,,0
+1551,20inch連装砲,3,,,,0
+1552,15inch要塞砲,3,,,,0
+1553,4inch連装両用砲+CIC,16,,,,0
+1554,深海水上攻撃機,10,,,,0
+1555,深海水上攻撃機改,10,,,,0
+1556,深海猫艦戦改,6,,,,0
+1557,深海地獄艦爆改,7,,,,0
+1558,深海復讐艦攻改,8,,,,0
+1559,深海FCS+CIC,18,,,,0
+1560,深海探照灯,24,,,,0
+1561,深海解放陸爆,7,,,,0
+1562,深海解放陸爆Ace,7,,,,0
+1563,8inch長射程連装砲,2,,,,0
+1564,深海水上偵察観測機,10,,,,0
+1565,5inch沿岸設置砲,1,,,,0
+1566,深海猫艦戦(爆装),7,,,,0
 1567,沿岸設置レーダー,11,,,,0
-1568,16inch三連装砲,3,,,16inch三連裝砲,0
-1569,深海偵察飛行艇,10,,,深海偵察飛行艇,0
-1570,高速深海魚雷 mod.2,5,,,高速深海魚雷 mod.2,0
-1571,深海水母小鬼機,10,,,深海水母小鬼機,0
-1572,深海熊猫艦戦,6,,,深海熊貓艦戰,0
+1568,16inch三連装砲,3,,,,0
+1569,深海偵察飛行艇,10,,,,0
+1570,高速深海魚雷 mod.2,5,,,,0
+1571,深海水母小鬼機,10,,,,0
+1572,深海熊猫艦戦,6,,,,0
 1573,深海潜水下駄履き,10,,,,0
-1574,深海攻撃哨戒鷹,8,,,深海攻擊哨戒鷹,0
-1575,深海攻撃哨戒鷹改,8,,,深海攻擊哨戒鷹改,0
-1576,深海12inch三連装砲,3,,,深海12inch三連裝砲,0
-1577,深海15inch四連装砲,3,,,深海15inch四連裝砲,0
-1578,深海15inch連装砲後期型,16,,,深海15inch連裝砲後期型,0
-1579,深海14inch海峡連装砲,1,,,深海14inch海峽連裝砲,0
-1580,深海待伏魚雷,5,,,深海待伏魚雷,0
-1581,夜猫深海艦戦,45,,,夜貓深海艦戰,0
-1582,夜深海艦爆,7,,,夜深海艦爆,0
-1583,夜復讐深海艦攻,46,,,夜復讐深海艦攻,0
-1584,深海14inch連装砲改,3,,,深海14inch連裝砲改,0
-1585,深海16inch三連装砲改,3,,,深海16inch三連裝砲改,0
-1586,深海攻撃哨戒鷹改二,8,,,深海攻擊哨戒鷹改二,0
-1587,深海16inch三連装砲改二,3,,,深海16inch三連裝砲改二,0
-1588,深海5inch連装砲C型,1,,,深海5inch連裝砲C型,0
-1589,深海5.5inch連装砲改,2,,,深海5.5inch連裝砲改,0
-1590,深海標的,5,,,深海標的,0
-1591,深海5inch単装砲 Mk.30,16,,,深海5inch單裝砲 Mk.30,0
-1592,深海16inch Mk.VIII連装砲改,3,,,深海16inch Mk.VIII連裝砲改,0
-1593,高速深海魚雷 mod.3,5,,,高速深海魚雷 mod.3,0
-1594,深海空要塞(偵察型),7,,,深海空要塞(偵察型),0
-1595,深海空要塞Ace(偵察型),7,,,深海空要塞Ace(偵察型),0
-1596,深海6inch三連装新型速射砲,2,,,深海6inch三連裝新型速射砲,0
-1597,深海空要塞(重爆型),7,,,深海空要塞(重爆型),0
-1598,深海空要塞Ace(重爆型),7,,,深海空要塞Ace(重爆型),0
-1599,深海4.7inch砲 Mk.XII,16,,,深海4.7inch砲 Mk.XII,0
-1600,深海8inch連装速射砲,2,,,深海8inch連裝速射砲,0
-1601,深海8inch三連装砲 Mk.9,2,,,深海8inch三連裝砲 Mk.9,0
-1602,深海5inch連装両用砲(集中配備),16,,,深海5inch連裝兩用砲(集中配備),0
+1574,深海攻撃哨戒鷹,8,,,,0
+1575,深海攻撃哨戒鷹改,8,,,,0
+1576,深海12inch三連装砲,3,,,,0
+1577,深海15inch四連装砲,3,,,,0
+1578,深海15inch連装砲後期型,16,,,,0
+1579,深海14inch海峡連装砲,1,,,,0
+1580,深海待伏魚雷,5,,,,0
+1581,夜猫深海艦戦,45,,,,0
+1582,夜深海艦爆,7,,,,0
+1583,夜復讐深海艦攻,46,,,,0
+1584,深海14inch連装砲改,3,,,,0
+1585,深海16inch三連装砲改,3,,,,0
+1586,深海攻撃哨戒鷹改二,8,,,,0
+1587,深海16inch三連装砲改二,3,,,,0
+1588,深海5inch連装砲C型,1,,,,0
+1589,深海5.5inch連装砲改,2,,,,0
+1590,深海標的,5,,,,0
+1591,深海5inch単装砲 Mk.30,16,,,,0
+1592,深海16inch Mk.VIII連装砲改,3,,,,0
+1593,高速深海魚雷 mod.3,5,,,,0
+1594,深海空要塞(偵察型),7,,,,0
+1595,深海空要塞Ace(偵察型),7,,,,0
+1596,深海6inch三連装新型速射砲,2,,,,0
+1597,深海空要塞(重爆型),7,,,,0
+1598,深海空要塞Ace(重爆型),7,,,,0
+1599,深海4.7inch砲 Mk.XII,16,,,,0
+1600,深海8inch連装速射砲,2,,,,0
+1601,深海8inch三連装砲 Mk.9,2,,,,0
+1602,深海5inch連装両用砲(集中配備),16,,,,0
 1603,深海対空レーダーMark.III+FCS,11,,,,0
-1604,深海5inch連装砲A型,1,,,深海5inch連裝砲A型,0
-1605,深海潜水艦搭載電子兵装,42,,,深海潛水艦搭載電子兵裝,0
-1606,深海5inch単装高角砲改二,16,,,深海5inch單裝高角砲改二,0
-1607,深海5inch連装高角砲改二,16,,,深海5inch連裝高角砲改二,0
-1608,深海夜間航空作戦装備,11,,,深海夜間航空作戰裝備,0
-1609,深海16inch三連装砲 Mk6,2,,,深海16inch三連裝砲 Mk6,0
+1604,深海5inch連装砲A型,1,,,,0
+1605,深海潜水艦搭載電子兵装,42,,,,0
+1606,深海5inch単装高角砲改二,16,,,,0
+1607,深海5inch連装高角砲改二,16,,,,0
+1608,深海夜間航空作戦装備,11,,,,0
+1609,深海16inch三連装砲 Mk6,2,,,,0
 1610,深海カモメ水偵,10,,,,0
-1611,深海海猫水偵,10,,,深海海貓水偵,0
-1612,深海6inch三連装主砲 Mk.16,2,,,深海6inch三連裝主砲 Mk.16,0
-1613,地中海12inch/46 連装砲,3,,,地中海12inch/46 連裝砲,0
-1614,地中海12inch/46 三連装砲,3,,,地中海12inch/46 三連裝砲,0
-1615,地中海12.6inch/44 連装砲,3,,,地中海12.6inch/44 連裝砲,0
-1616,地中海12.6inch/44 三連装砲,3,,,地中海12.6inch/44 三連裝砲,0
-1617,夜猫深海艦戦II,45,,,夜貓深海艦戰II,0
-1618,夜深海艦爆II,7,,,夜深海艦爆II,0
-1619,夜復讐深海艦攻II,46,,,夜復讐深海艦攻II,0
-1620,深海戦爆複座鷹,7,,,深海戰爆複座鷹,0
-1621,深海戦爆複座鷹改,7,,,深海戰爆複座鷹改,0
-1622,深海四連装(酸素)魚雷後期型,5,,,深海四連裝(酸素)魚雷後期型,0
-1623,深海5inch連装砲D型,1,,,深海5inch連裝砲D型,0
-1624,深海五連装(酸素)魚雷後期型,5,,,深海五連裝(酸素)魚雷後期型,0
-1625,深海双発陸爆,7,,,深海雙發陸爆,0
-1626,深海双発陸爆Ace,7,,,深海雙發陸爆Ace,0
-1627,深海5inch連装砲C型,1,,,深海5inch連裝砲C型,0
-1630,深海空超要塞,37,,,深海空超要塞,0
-1631,深海空超要塞改,37,,,深海空超要塞改,0
-1632,深海航空整備蟲,29,,,深海航空整備蟲,0
-1633,深海航空整備蟲pro,29,,,深海航空整備蟲pro,0
-1634,深海艤装水上汎用襲撃機,10,,,深海艤裝水上汎用襲擊機,0
-1635,深海突破襲撃機,8,,,深海突破襲擊機,0
-1636,深海突破襲撃機Ace,8,,,深海突破襲擊機Ace,0
-1637,沿岸突撃半水中魚雷艇,5,,,沿岸突擊半水中魚雷艇,0
-1638,深海3inch単装高角砲+甲板機銃,1,,,深海3inch單裝高角砲+甲板機銃,0
-1639,深海水中探信儀 & 深海調整電探,18,,,深海水中探信儀 & 深海調整電探,0
-1640,深海観測阻塞気球,55,,,深海觀測阻塞氣球,0
-1641,深海標準14inch/45 連装砲,3,,,深海標準14inch/45 連裝砲,0
-1642,深海標準14inch/45 三連装砲,3,,,深海標準14inch/45 三連裝砲,0
-1643,深海3.7cm FlaK,15,,,深海3.7cm FlaK,0
-1644,深海5inch単装砲 Mk.30+GFCS,16,,,深海5inch單裝砲 Mk.30+GFCS,0
-1645,深海533mm 5連装魚雷+深海SG,5,,,深海533mm 5連裝魚雷+深海SG,0
-1646,深海Hedgehog Mk.10,17,,,深海Hedgehog Mk.10,0
-1647,GFCS+深海5inch連装砲 Mk.32,16,,,GFCS+深海5inch連裝砲 Mk.32,0
-1648,深海対戦回転翼海鴎,21,,,深海對戰迴轉翼海鷗,0
-1649,15.2cm深海三連装砲,2,,,15.2cm深海三連裝砲,0
-1650,深海野牛艦戦 Mk.II,45,,,深海野牛艦戰 Mk.II,0
-1651,深海不屈艦爆 Mk.II,7,,,深海不屈艦爆 Mk.II,0
-1652,深海打撃艦攻 Mk.II,46,,,深海打擊艦攻 Mk.II,0
-1653,深海5inch連装砲 Mk.30+GFCS,16,,,深海5inch連裝砲 Mk.30+GFCS,0
-1654,深海18cm三連装砲+深海SG,2,,,深海18cm三連裝砲+深海SG,0
-1655,深海8.25inch単装主砲,2,,,深海8.25inch單裝主砲,0
-1656,深海6inch副砲群,4,,,深海6inch副砲群,0
-1657,深海4inch三連装副砲,4,,,深海4inch三連裝副砲,0
-1658,深海28.3cm L/52 三連装砲,3,,,深海28.3cm L/52 三連裝砲,0
-1659,深海20.3cm SHS連装砲,2,,,深海20.3cm SHS連裝砲,0
+1611,深海海猫水偵,10,,,,0
+1612,深海6inch三連装主砲 Mk.16,2,,,,0
+1613,地中海12inch/46 連装砲,3,,,,0
+1614,地中海12inch/46 三連装砲,3,,,,0
+1615,地中海12.6inch/44 連装砲,3,,,,0
+1616,地中海12.6inch/44 三連装砲,3,,,,0
+1617,夜猫深海艦戦II,45,,,,0
+1618,夜深海艦爆II,7,,,,0
+1619,夜復讐深海艦攻II,46,,,,0
+1620,深海戦爆複座鷹,7,,,,0
+1621,深海戦爆複座鷹改,7,,,,0
+1622,深海四連装(酸素)魚雷後期型,5,,,,0
+1623,深海5inch連装砲D型,1,,,,0
+1624,深海五連装(酸素)魚雷後期型,5,,,,0
+1625,深海双発陸爆,7,,,,0
+1626,深海双発陸爆Ace,7,,,,0
+1627,深海5inch連装砲C型,1,,,,0
+1630,深海空超要塞,37,,,,0
+1631,深海空超要塞改,37,,,,0
+1632,深海航空整備蟲,29,,,,0
+1633,深海航空整備蟲pro,29,,,,0
+1634,深海艤装水上汎用襲撃機,10,,,,0
+1635,深海突破襲撃機,8,,,,0
+1636,深海突破襲撃機Ace,8,,,,0
+1637,沿岸突撃半水中魚雷艇,5,,,,0
+1638,深海3inch単装高角砲+甲板機銃,1,,,,0
+1639,深海水中探信儀 & 深海調整電探,18,,,,0
+1640,深海観測阻塞気球,55,,,,0
+1641,深海標準14inch/45 連装砲,3,,,,0
+1642,深海標準14inch/45 三連装砲,3,,,,0
+1643,深海3.7cm FlaK,15,,,,0
+1644,深海5inch単装砲 Mk.30+GFCS,16,,,,0
+1645,深海533mm 5連装魚雷+深海SG,5,,,,0
+1646,深海Hedgehog Mk.10,17,,,,0
+1647,GFCS+深海5inch連装砲 Mk.32,16,,,,0
+1648,深海対戦回転翼海鴎,21,,,,0
+1649,15.2cm深海三連装砲,2,,,,0
+1650,深海野牛艦戦 Mk.II,45,,,,0
+1651,深海不屈艦爆 Mk.II,7,,,,0
+1652,深海打撃艦攻 Mk.II,46,,,,0
+1653,深海5inch連装砲 Mk.30+GFCS,16,,,,0
+1654,深海18cm三連装砲+深海SG,2,,,,0
+1655,深海8.25inch単装主砲,2,,,,0
+1656,深海6inch副砲群,4,,,,0
+1657,深海4inch三連装副砲,4,,,,0
+1658,深海28.3cm L/52 三連装砲,3,,,,0
+1659,深海20.3cm SHS連装砲,2,,,,0

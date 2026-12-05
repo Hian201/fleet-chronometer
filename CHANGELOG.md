@@ -6,7 +6,9 @@ Changes for each Chrome Web Store release. While a version is in store review, i
 
 ### Highlights
 
-- Traditional Chinese names of ships, Abyssal ships and equipment now use the standard character forms used in Taiwan (for example 戰鬭糧食 → 戰鬥糧食, 護衞要塞 → 護衛要塞).
+- Traditional Chinese names of ships and equipment now use the standard character forms used in Taiwan (for example 戰鬭糧食 → 戰鬥糧食, 川内改 → 川內改).
+- Every equipment item now has a Traditional Chinese name. Names with kana are translated where there is an established term (SK 雷達); codes such as カ号 and チハ are written in romaji, as in English (Ka號觀測機, Chi-Ha).
+- Abyssal ships and Abyssal equipment show their Japanese names in Traditional Chinese.
 
 ## [1.1.1.3] - 2026-12-05
 

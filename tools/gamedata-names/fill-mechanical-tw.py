@@ -1,6 +1,9 @@
 #!/usr/bin/env python3
 """samples/i18n/*.csv 的 name_tw 欄機械式補完（可重複執行的獨立工具，非產生器本體）。
 
+範圍：只補玩家艦娘與玩家裝備（id < 1500）。深海棲艦與深海側裝備（id ≥ 1500）不翻譯，
+name_tw 留空，華語介面直接顯示日文原名；本工具不讀寫深海棲艦那份 CSV。
+
 規則（使用者拍板，2026-07-29／2026-07-30）：
   1. 日文原名「全漢字」（含數字／半形全形括號／單位英文字母如 cm、mm，這些本來就
      跨語言通用、不算需要翻譯）──直接用 OpenCC `jp2t`（日文新字體→繁體中文）轉換
@@ -17,8 +20,9 @@
           是該艦線自己的命名風格）──目前原樣沿用（含在基礎名之後），非真例外，
           但也不在此規則自動處理範圍，如需比照 b 改寫成「改二」請明講。
   3. **唯一的真例外**：日文原名含假名（ひらがな／カタカナ）──代表這是需要真人翻譯
-     的日文詞彙（例如深海棲艦的片假名級別字母、砲/雷/観測機等片假名裝備名、姫/鬼
-     的專有名稱），機械規則在這裡刻意不猜，保持空白等人工填。
+     的日文詞彙，機械規則在這裡刻意不猜，保持空白等人工填。人工填裝備名時，有華語
+     定譯的詞照譯（レーダー→雷達）；代號或專名翻了意思不清的（カ号、チハ、キ96），
+     假名比照英文名改寫成羅馬拼音（Ka號、Chi-Ha、Ki-96）。
 
 只補「目前是空的」name_tw，不覆蓋已有資料（無論是人工填的還是先前已產生的）。
 執行後請重跑 `tools/gamedata-names/generate.py` 讓 utils/gamedata-names.ts 生效。
@@ -41,7 +45,6 @@ except ImportError as e:
 ROOT = pathlib.Path(__file__).resolve().parents[2]
 I18N_DIR = ROOT / 'samples' / 'i18n'
 PLAYER = I18N_DIR / 'ship-names-i18n-player.csv'
-ENEMY = I18N_DIR / 'ship-names-i18n-enemy.csv'
 GEAR = I18N_DIR / 'equipment-names-i18n.csv'
 
 CC = opencc.OpenCC('jp2t')
@@ -158,14 +161,15 @@ def fill_ordinal_suffix(player_rows):
 
 def main():
     player_rows = read_csv(PLAYER)
-    enemy_rows = read_csv(ENEMY)
     gear_rows = read_csv(GEAR)
+    # 深海側裝備（id ≥ 1500）不翻譯，見檔頭「範圍」；同一份 dict，補值會寫回 gear_rows
+    player_gear_rows = [r for r in gear_rows if int(r['master_id']) < 1500]
 
     # 順序要緊：規則 2/2b 都要靠「基礎形態已有 name_tw」，故先跑一輪規則 1 **只補基礎
     # 形態**（base_only=True——漏了這個開關，改造形態會在這一輪就被原樣填掉，規則 2/2b
     # 只補空欄不覆蓋，就永遠輪不到）；規則 2b（序數詞轉寫）同理要在規則 1 的收尾 pass
     # 之前跑。最後再跑一次規則 1 掃尾（不限 stage），補齊 Mk.II/nuovo 這類無法歸類的
-    # 殘餘外語字尾、以及深海棲艦／裝備兩份沒有艦線概念的表。
+    # 殘餘外語字尾、以及沒有艦線概念的裝備表。
     # 2b 要在 2a **之前**跑：2a 只看「字尾不含假名」，外語序數詞也符合，先跑就會把
     # `Bismarck zwei` 填成「俾斯麥 zwei」而不是「俾斯麥改二」（＝已提交 CSV 的內容）。
     # 兩者不會互搶：ORDINAL_WORDS 全是拉丁／西里爾字，漢字字尾不可能命中 2b。
@@ -173,11 +177,9 @@ def main():
     ordinal_n = fill_ordinal_suffix(player_rows)
     suffix_n = fill_remodel_suffix(player_rows)
     player_n = fill_kana_free(player_rows)
-    enemy_n = fill_kana_free(enemy_rows)
-    gear_n = fill_kana_free(gear_rows)
+    gear_n = fill_kana_free(player_gear_rows)
 
     write_csv(PLAYER, player_rows)
-    write_csv(ENEMY, enemy_rows)
     write_csv(GEAR, gear_rows)
 
     def report(label, rows):
@@ -185,10 +187,9 @@ def main():
         print(f'{label}：共 {len(rows)}，仍缺 name_tw 的 {missing} 筆需要真人翻譯（皆含假名）')
 
     print(f'改造同規律（漢字）新填 {suffix_n} 筆、序數詞轉寫新填 {ordinal_n} 筆、'
-          f'其餘機械規則新填 player {player_n}／enemy {enemy_n}／gear {gear_n} 筆')
+          f'其餘機械規則新填 player {player_n}／gear {gear_n} 筆')
     report('玩家艦娘', player_rows)
-    report('深海棲艦', enemy_rows)
-    report('裝備', gear_rows)
+    report('玩家裝備', player_gear_rows)
 
 
 if __name__ == '__main__':

@@ -104,19 +104,18 @@ describe('稀有掉落搜尋', () => {
 describe('敵艦搜尋', () => {
     const enemyIds = [...new Set(Object.values(ROUTE_NODES).flatMap((nodes) => Object.values(nodes).flatMap((n) => n.enemies ?? [])))];
 
-    it('常規海域出現的深海棲艦都有三語名稱（華語級別片假名保留）', () => {
+    it('常規海域出現的深海棲艦都有日文與英文名稱，華語不翻譯（顯示日文原名）', () => {
         expect(enemyIds.length).toBeGreaterThan(40);
         for (const id of enemyIds) {
             expect(id, String(id)).toBeGreaterThanOrEqual(1500);
-            expect(SHIP_NAMES[id]?.['zh-TW'], String(id)).toBeTruthy();
+            expect(SHIP_NAMES[id]?.['zh-TW'], String(id)).toBeUndefined();
             expect(SHIP_NAMES[id]?.en, String(id)).toBeTruthy();
             expect(SHIP_JA[id]?.[0], String(id)).toBeTruthy();
         }
-        expect(SHIP_NAMES[1501]['zh-TW']).toBe('驅逐イ級');
     });
 
     it('任何語言都找得到同一種：駆逐イ級（1-1 A），elite／flagship 歸為一種', () => {
-        for (const q of ['駆逐イ級', '驅逐イ級', '驅逐い級', 'Destroyer I-Class']) {
+        for (const q of ['駆逐イ級', '駆逐い級', 'Destroyer I-Class']) {
             const found = findEnemies(q);
             expect(found[0]?.id, q).toBe(1501);
             expect(found[0].maps[0]).toEqual({ map: '1-1', nodes: expect.arrayContaining(['A']) });
