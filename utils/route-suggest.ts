@@ -29,6 +29,13 @@ export interface SuggestComp {
      * 不可考的去向；mismatch＝依規則不會走列出的路線；skip＝含範圍表記未驗證。
      */
     verified?: 'match' | 'partial' | 'mismatch' | 'skip';
+    /** partial 的另有去向來自這些隨機分岐點（不可考去向造成的 partial 沒有這欄）。 */
+    random?: string[];
+    /**
+     * 依分岐法則推算，這組編成到目標點需要的索敵值（只改變索敵、其餘照編成）；不需要索敵時省略。
+     * below＝索敵達到這個值反而會偏離。
+     */
+    los?: { cn: number; min: number; below?: number }[];
 }
 
 export interface SuggestReqs {

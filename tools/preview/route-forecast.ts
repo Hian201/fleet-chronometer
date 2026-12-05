@@ -46,7 +46,7 @@ function fixture(stypes: number[]): GameState {
     return state;
 }
 
-interface Scene { title: string; viewport: [number, number]; navPinned: boolean; map: string; stypes: number[]; stage?: string; world?: boolean; tall?: boolean }
+interface Scene { title: string; viewport: [number, number]; navPinned: boolean; map: string; stypes: number[]; stage?: string; world?: boolean; tall?: boolean; select?: string; dropQuery?: string; dropClick?: boolean }
 const SCENES: Scene[] = [
     { title: '1366×768：世界地圖選擇（浮層展開）', viewport: [1366, 657], navPinned: true, map: '5-5', stypes: [3, 2, 2, 2], world: true },
     { title: '760×640（側欄浮層）：世界地圖選擇', viewport: [760, 640], navPinned: false, map: '1-5', stypes: [3, 2, 2, 2], world: true },
@@ -63,6 +63,11 @@ const SCENES: Scene[] = [
     { title: '1366×768：到王編成參考 5-5（裝備擇一、索敵、含隨機）全高', viewport: [1366, 657], navPinned: true, map: '5-5', stypes: [9, 9, 11, 11, 2, 2], tall: true },
     { title: '1366×768：到王編成參考 7-4（與法則不符）全高', viewport: [1366, 657], navPinned: true, map: '7-4', stypes: [3, 2, 2, 2], tall: true },
     { title: '760×640（側欄浮層）：到王編成參考 3-2（可選節點、多路線）全高', viewport: [760, 640], navPinned: false, map: '3-2', stypes: [3, 2, 2, 2], tall: true },
+    { title: '1366×768：5-4 高速戦艦2 航巡2 駆逐2（節點制空線、到王需要索敵；選 P）全高', viewport: [1366, 657], navPinned: true, map: '5-4', stypes: [8, 8, 6, 6, 2, 2], tall: true, select: 'P' },
+    { title: '760×640（側欄浮層）：6-1 潜水4（索敵門檻依潜水母艦有無而不同；選 K）', viewport: [760, 640], navPinned: false, map: '6-1', stypes: [13, 13, 13, 13], select: 'K' },
+    { title: '1366×768：6-5 正規空母2 軽巡1 駆逐3（節點資訊：基地行動半徑、經驗值、稀有掉落；選 M）', viewport: [1366, 657], navPinned: true, map: '6-5', stypes: [11, 11, 3, 2, 2, 2], select: 'M' },
+    { title: '1366×768：稀有掉落搜尋輸入羅馬字 yahagi，點 6-2 K（任何介面語言都找得到矢矧；點了選中該節點）', viewport: [1366, 657], navPinned: true, map: '6-2', stypes: [3, 2, 2, 2, 2, 2], dropQuery: 'yahagi', dropClick: true },
+    { title: '760×640（側欄浮層）：稀有掉落搜尋「衣笠」（掉落點多、換行）', viewport: [760, 640], navPinned: false, map: '5-4', stypes: [8, 8, 6, 6, 2, 2], dropQuery: '衣笠' },
 ];
 
 async function renderScene(lang: Lang, scene: Scene): Promise<string> {
@@ -78,6 +83,19 @@ async function renderScene(lang: Lang, scene: Scene): Promise<string> {
     Object.assign(globalThis, { document, window, localStorage });
     const host = document.getElementById('host') as unknown as HTMLElement;
     await routeForecastSection.render(host, { state: fixture(scene.stypes), rerender() {}, async reloadState() {} });
+    if (scene.select) {
+        // 模擬點選節點：側欄顯示該點的需求與分岐判定
+        host.querySelector(`[data-node="${scene.select}"]`)?.dispatchEvent(new window.Event('click', { bubbles: true }) as unknown as Event);
+    }
+    if (scene.dropQuery) {
+        // 模擬在稀有掉落搜尋欄輸入關鍵字（value 屬性讓靜態輸出看得到輸入內容）
+        const input = host.querySelector('.rf-drop-q') as unknown as HTMLInputElement;
+        input.value = scene.dropQuery;
+        input.setAttribute('value', scene.dropQuery);
+        input.dispatchEvent(new window.Event('input') as unknown as Event);
+        // 模擬點第一個掉落地點：切到該海域並選中節點
+        if (scene.dropClick) host.querySelector('.rf-drop-hit')?.dispatchEvent(new window.Event('click', { bubbles: true }) as unknown as Event);
+    }
     if (scene.world) {
         const world = host.querySelector('.rf-world') as unknown as HTMLDetailsElement;
         world.setAttribute('open', '');

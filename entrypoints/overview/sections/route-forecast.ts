@@ -6,8 +6,8 @@
 import type { OverviewSection, SectionContext } from './types';
 import { getLang, t } from '@/utils/ui-i18n';
 import { AREA_NAMES, mapName } from '@/utils/map-names';
-import { MAP_SPOTS } from '@/utils/map-spots';
 import { MAP_GEO, WORLD_PICKER } from '@/utils/map-geo-data';
+import { MAP_SPOTS } from '@/utils/map-spots';
 import { MAP_LOCATION_UNKNOWN, MAP_LOCATIONS } from '@/utils/map-locations';
 import { ROUTE_RULES } from '@/utils/route-rules-data';
 import {
@@ -16,7 +16,11 @@ import {
 } from '@/utils/route-predict';
 import { formatOutcome, formatRuleCond, formatSuggestPart, formatSuggestReqs } from '@/utils/route-format';
 import { ROUTE_SUGGESTIONS } from '@/utils/route-suggestions';
-import { suggestionsFor, suggestRouteHops, type SuggestBlock, type SuggestComp } from '@/utils/route-suggest';
+import { expandSuggestRoute, suggestionsFor, suggestRouteHops, type SuggestBlock, type SuggestComp } from '@/utils/route-suggest';
+import { losNeeds, nodeAir, routeAir, type LosNeed, type NodeAir } from '@/utils/route-needs';
+import { DROP_SHIP_JA, ROUTE_ITEMS, ROUTE_NODES } from '@/utils/route-nodes-data';
+import { findDrops } from '@/utils/route-drops';
+import { localizeShip } from '@/utils/gamedata-i18n';
 import { buildStypeLabels, stypeDisplayLabel } from '@/utils/stype-label';
 import { esc, loadJsonPrefs, saveJsonPrefs } from '../lib';
 
@@ -225,7 +229,38 @@ function badgeHtml(x: number, y: number, marks: NodeMarks, name: string): string
     }).join('');
 }
 
-function svgHtml(map: string, rules: MapRules | undefined, use: EdgeUse, goals: readonly string[], selected: string | null, marks: NodeMarks): string {
+/**
+ * 地圖上要標索敵的節點：目標點，以及索敵需求在這裡才出現的點（前一個節點都沒有同係數、不低於它的需求）。
+ * 門檻之後的節點只是沿用同一個需求，不重複標，免得整條路線都是同一個數字。
+ */
+function losTagNodes(map: string, needs: ReadonlyMap<string, readonly LosNeed[]>, goals: readonly string[]): Set<string> {
+    const routes = Object.values(MAP_SPOTS[map]?.routes ?? {});
+    const out = new Set<string>();
+    for (const [node, list] of needs) {
+        if (goals.includes(node)) { out.add(node); continue; }
+        const parents = routes.filter(([, dst]) => dst === node).map(([src]) => src);
+        const inherited = list.every((n) => parents.some((p) => (needs.get(p) ?? []).some((q) => q.cn === n.cn && q.need >= n.need)));
+        if (!inherited) out.add(node);
+    }
+    return out;
+}
+
+/** 索敵是否已達需求：達到＝ok，不足＝short，不可考或超過上限另計。 */
+function losState(n: LosNeed): 'ok' | 'short' | 'over' | 'unknown' {
+    if (n.current === null) return 'unknown';
+    if (n.current < n.need) return 'short';
+    if (n.below !== undefined && n.current >= n.below) return 'over';
+    return 'ok';
+}
+
+function nodeTagsHtml(x: number, y: number, air: NodeAir | null, los: readonly LosNeed[]): string {
+    const lines: string[] = [];
+    if (air) lines.push(`<text class="rf-need rf-need-air">${esc(t('route.air.tag', { sup: air.superiority, max: air.supremacy }))}</text>`);
+    for (const n of los) lines.push(`<text class="rf-need rf-need-los rf-need-${losState(n)}">${esc(t('route.los.tag', { n: n.need }))}</text>`);
+    return lines.map((l, i) => l.replace('<text ', `<text x="${x}" y="${y + i * 19}" `)).join('');
+}
+
+function svgHtml(map: string, rules: MapRules | undefined, use: EdgeUse, goals: readonly string[], selected: string | null, marks: NodeMarks, needs: ReadonlyMap<string, readonly LosNeed[]>): string {
     const spots = MAP_SPOTS[map];
     const geo = MAP_GEO[map];
     const bosses = rules ? (rules.boss ?? rules.goal) : [];
@@ -248,6 +283,7 @@ function svgHtml(map: string, rules: MapRules | undefined, use: EdgeUse, goals: 
         edges.push(`<line class="${cls}" x1="${(x1 + ux * a).toFixed(1)}" y1="${(y1 + uy * a).toFixed(1)}" x2="${(x2 - ux * b).toFixed(1)}" y2="${(y2 - uy * b).toFixed(1)}" marker-end="url(#rf-arrow-${kind})"/>`);
     }
     const multiStart = spots.starts.length > 1;
+    const losTags = losTagNodes(map, needs, goals);
     const nodes = Object.entries(spots.spots).map(([name, [x, y]]) => {
         const isStart = spots.starts.includes(name);
         const isBoss = bosses.includes(name);
@@ -268,7 +304,9 @@ function svgHtml(map: string, rules: MapRules | undefined, use: EdgeUse, goals: 
         } else {
             body = `<circle cx="${x}" cy="${y}" r="${goals.includes(name) ? r + 3 : r}"/><text x="${x}" y="${y + 6}">${esc(name)}</text>`;
         }
-        return `<g class="${cls}" data-node="${esc(name)}" tabindex="0" role="button" aria-label="${esc(title)}"><title>${esc(title)}</title>${body}${badgeHtml(x, y, marks, name)}</g>`;
+        // 圖示節點的字母標在右下，需求標籤再往下排
+        const tags = nodeTagsHtml(x, y + (isStart || isBoss ? 54 : radius(name) + 18), nodeAir(map, name), losTags.has(name) ? needs.get(name) ?? [] : []);
+        return `<g class="${cls}" data-node="${esc(name)}" tabindex="0" role="button" aria-label="${esc(title)}"><title>${esc(title)}</title>${body}${tags}${badgeHtml(x, y, marks, name)}</g>`;
     }).join('');
     const marker = (id: string) => `<marker id="rf-arrow-${id}" class="rf-arrow-${id}" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="5" markerHeight="5" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z"/></marker>`;
     return `<svg class="rf-svg" viewBox="0 0 1200 720" role="img" aria-label="${esc(mapLabel(map))}">
@@ -366,6 +404,77 @@ function rulesHtml(rules: readonly Rule[], fleet: RouteFleet, visited: ReadonlyS
     return `<ol class="rf-rules">${walk(rules, true)}</ol>`;
 }
 
+function airText(air: NodeAir): string {
+    const enemy = air.enemyMin === air.enemy
+        ? t('route.air.enemy', { n: air.enemy })
+        : t('route.air.enemyRange', { min: air.enemyMin, max: air.enemy });
+    return `${t('route.air.lines', { sup: air.superiority, max: air.supremacy })}（${enemy}）`;
+}
+
+function losText(map: string, n: LosNeed): string {
+    const need = n.below !== undefined
+        ? t('route.c.losBetween', { min: n.need, max: n.below, cn: n.cn })
+        : t('route.c.losMin', { n: n.need, cn: n.cn });
+    if (n.random) return t('route.los.random', { need, at: randomAt(map, n.random) });
+    return t(n.reach === 'sure' ? 'route.los.sure' : 'route.los.possible', { need });
+}
+
+/** 隨機分岐點的顯示：出擊點寫成「出擊點 N」。 */
+function randomAt(map: string, nodes: readonly string[]): string {
+    return nodes.map((n) => MAP_SPOTS[map].starts.includes(n) ? t('route.start', { n }) : n).join(' / ');
+}
+
+const shipList = (ids: readonly number[]) => ids.map((id) => localizeShip(id, DROP_SHIP_JA[id])).join(t('ui.listSep'));
+
+/**
+ * 節點資訊：戰鬥種類、敵制空值對應的制空線、以目前編成到達這一點需要的索敵值、基地航空隊行動半徑、
+ * 基本經驗值、較難撈到與期間限定的掉落艦。
+ */
+function needsHtml(map: string, node: string, los: readonly LosNeed[]): string {
+    const info = ROUTE_NODES[map]?.[node];
+    const air = nodeAir(map, node);
+    const items: string[] = [];
+    const row = (key: string, html: string) => items.push(`<li><span class="rf-need-k">${esc(t(key))}</span><span>${html}</span></li>`);
+    if (info?.kinds?.length) row('route.kind.title', esc(info.kinds.map((k) => t(`route.kind.${k}`)).join(t('ui.listSep'))));
+    if (air) row('route.air.title', esc(airText(air)));
+    for (const n of los) {
+        const state = losState(n);
+        const cur = n.current === null ? t('route.los.curUnknown') : t(`route.los.cur.${state}`, { n: Math.floor(n.current * 100) / 100 });
+        row('route.los.title', `${esc(losText(map, n))} <span class="rf-need-cur rf-need-${state}">${esc(cur)}</span>`);
+    }
+    if (info?.radius) row('route.radius.title', esc(t('route.radius.need', { n: info.radius })));
+    if (info?.exp) {
+        const [min, max] = info.exp;
+        row('route.exp.title', esc(min === max ? t('route.exp.one', { n: min }) : t('route.exp.range', { min, max })));
+    }
+    if (info?.rare?.length) row('route.drop.rare', esc(shipList(info.rare)));
+    if (info?.limited?.length) row('route.drop.limited', esc(shipList(info.limited)));
+    if (!items.length) return '';
+    return `<h3>${esc(t('route.needs', { node }))}</h3><ul class="rf-needs">${items.join('')}</ul>`;
+}
+
+const DROP_LIST_MAX = 12;
+
+/** 稀有掉落搜尋結果：每艘艦一列，列出會掉的海域與節點（點了跳過去）。 */
+function dropResultsHtml(query: string): string {
+    const found = findDrops(query);
+    if (!found.length) return `<p class="rf-note">${esc(t('route.drop.none'))}</p>`;
+    const rows = found.slice(0, DROP_LIST_MAX).map(({ id, hits }) => {
+        const chips = hits.map((h) => `<button type="button" class="rf-wchip rf-drop-hit${h.limited ? ' rf-drop-limited' : ''}" data-map="${esc(h.map)}" data-node="${esc(h.node)}"${h.limited ? ` title="${esc(t('route.drop.limited'))}"` : ''}>${esc(`${h.map} ${h.node}`)}${h.limited ? `<span class="rf-drop-tag">${esc(t('route.drop.limitedTag'))}</span>` : ''}</button>`).join('');
+        return `<li><b class="rf-drop-name">${esc(shipList([id]))}</b><span class="rf-drop-hits">${chips}</span></li>`;
+    }).join('');
+    const more = found.length > DROP_LIST_MAX ? `<p class="rf-note">${esc(t('route.drop.more', { n: found.length - DROP_LIST_MAX }))}</p>` : '';
+    return `<ul class="rf-drop-list">${rows}</ul>${more}`;
+}
+
+/** 這張圖資源點可撿到的道具（海域概要）。 */
+function itemsHtml(map: string): string {
+    const list = ROUTE_ITEMS[map] ?? [];
+    if (!list.length) return '';
+    const names = list.map((k) => t(k === 'furniture' ? 'route.item.furniture' : `mat.${k}.full`)).join(t('ui.listSep'));
+    return `<p class="rf-note">${esc(t('route.items', { list: names }))}</p>`;
+}
+
 function detailHtml(map: string, rules: MapRules | undefined, node: string, fleet: RouteFleet, paths: readonly RoutePath[], phases: Readonly<Record<string, boolean>>): string {
     const nodeRules = rules?.nodes[node];
     const exits = exitsOf(map, node);
@@ -394,20 +503,59 @@ function suggestRouteHtml(map: string, route: string): string {
         `${i ? '<span class="rf-arr">→</span>' : ''}<span class="rf-hop${h.optional ? ' rf-hop-opt' : ''}">${esc(h.optional ? `(${h.node})` : h.node)}</span>`).join('');
 }
 
-function suggestCompHtml(c: SuggestComp): string {
+/**
+ * 這組編成需要的索敵（依分岐法則推算）。shown：已在區塊需求列顯示的係數 → 門檻；
+ * 同係數已顯示不低於推算值的門檻（實戰驗證過的數字）就不重複。
+ */
+const losShown = (shown: ReadonlyMap<number, number>, l: { cn: number; min: number }) => (shown.get(l.cn) ?? -1) >= l.min;
+
+function compLosTags(c: SuggestComp, shown: ReadonlyMap<number, number>): string {
+    return (c.los ?? []).filter((l) => !losShown(shown, l)).map((l) => {
+        const text = l.below !== undefined ? t('route.c.losBetween', { min: l.min, max: l.below, cn: l.cn }) : t('route.sug.los', { n: l.min, cn: l.cn });
+        return ` <span class="rf-tag rf-tag-los" title="${esc(t('route.sug.losTip'))}">${esc(text)}</span>`;
+    }).join('');
+}
+
+function suggestCompHtml(map: string, c: SuggestComp, shownLos: ReadonlyMap<number, number>): string {
+    // 另有去向來自隨機分岐時直接寫出分岐點
+    const at = c.verified === 'partial' && c.random ? randomAt(map, c.random) : null;
+    const key = at ? 'random' : c.verified;
     const v = c.verified && c.verified !== 'match'
-        ? ` <span class="rf-sg-v rf-sg-v-${c.verified}" title="${esc(t(`route.sug.v.${c.verified}Tip`))}">${esc(t(`route.sug.v.${c.verified}`))}</span>` : '';
+        ? ` <span class="rf-sg-v rf-sg-v-${c.verified}" title="${esc(t(`route.sug.v.${key}Tip`, { at: at ?? '' }))}">${esc(t(`route.sug.v.${key}`, { at: at ?? '' }))}</span>` : '';
     const speed = c.speed ? ` <span class="rf-tag">${esc(t(`route.c.speed.${c.speed}.atLeast`))}</span>` : '';
-    return `<li>${c.parts.map((p) => `<span class="rf-sg-part">${esc(formatSuggestPart(p))}</span>`).join('')}${speed}${v}</li>`;
+    return `<li>${c.parts.map((p) => `<span class="rf-sg-part">${esc(formatSuggestPart(p))}</span>`).join('')}${speed}${compLosTags(c, shownLos)}${v}</li>`;
+}
+
+/** 路線的制空需求：王點（目標點）與道中最高者；道中沒有比王點高時只列王點。 */
+function suggestAirHtml(map: string, b: SuggestBlock): string {
+    const routes = b.routes.flatMap((r) => expandSuggestRoute(map, r));
+    const goal = routes[0]?.[routes[0].length - 1];
+    if (!goal) return '';
+    const boss = nodeAir(map, goal);
+    const mid = routeAir(map, [...new Set(routes.flatMap((r) => r.slice(0, -1)))]);
+    const out: string[] = [];
+    if (boss) out.push(t('route.sug.air', { node: goal, lines: t('route.air.lines', { sup: boss.superiority, max: boss.supremacy }) }));
+    if (mid && (!boss || mid.enemy > boss.enemy)) out.push(t('route.sug.airMid', { node: mid.node, lines: t('route.air.lines', { sup: mid.superiority, max: mid.supremacy }) }));
+    return out.map((x) => `<span class="rf-tag rf-tag-air">${esc(x)}</span>`).join('');
 }
 
 function suggestBlockHtml(map: string, b: SuggestBlock): string {
     const battles = b.battles === null ? t('route.sug.battlesUnknown') : t('route.sug.battles', { n: b.battles });
-    const reqs = formatSuggestReqs(b.reqs).map((r) => `<span class="rf-tag">${esc(r)}</span>`).join('');
+    // 每組都推算出同一個索敵需求、來源又沒寫時，提到區塊需求列；各組不同時標在各組旁
+    const shownLos = new Map((b.reqs.los ?? []).map((l) => [l.cn, l.min]));
+    const derived = b.comps.map((c) => JSON.stringify(c.los ?? []));
+    const common = b.comps.length && derived.every((d) => d === derived[0]) ? b.comps[0].los ?? [] : [];
+    const commonLos = common.filter((l) => !losShown(shownLos, l) && l.below === undefined);
+    for (const l of commonLos) shownLos.set(l.cn, l.min);
+    const reqs = [
+        ...formatSuggestReqs(b.reqs).map((r) => `<span class="rf-tag">${esc(r)}</span>`),
+        ...commonLos.map((l) => `<span class="rf-tag rf-tag-los" title="${esc(t('route.sug.losTip'))}">${esc(t('route.sug.los', { n: l.min, cn: l.cn }))}</span>`),
+        suggestAirHtml(map, b),
+    ].join('');
     return `<article class="rf-sg-card">
         <div class="rf-sg-head"><span class="rf-sg-battles">${esc(battles)}</span>${b.routes.map((r) => `<span class="rf-sg-route">${suggestRouteHtml(map, r)}</span>`).join('')}</div>
         ${reqs ? `<div class="rf-sg-reqs">${reqs}</div>` : ''}
-        <ul class="rf-sg-comps">${b.comps.map(suggestCompHtml).join('')}</ul></article>`;
+        <ul class="rf-sg-comps">${b.comps.map((c) => suggestCompHtml(map, c, shownLos)).join('')}</ul></article>`;
 }
 
 function suggestHtml(map: string, goals: readonly string[]): string {
@@ -446,7 +594,8 @@ export const routeForecastSection: OverviewSection = {
                 <div class="rf-world-foot"><span class="rf-note">${esc(t('route.worldHint'))}</span><button type="button" class="ov-btn rf-world-close">${esc(t('route.worldDone'))}</button></div>
             </div></details>
             <label class="rs-inline rf-stage-wrap" hidden><span>${esc(t('route.stage'))}</span><select class="rf-stage"></select></label>
-        </div><div class="rf-body"><section class="rf-mapcard"><div class="ov-empty">${esc(t('ov.loading'))}</div></section>
+            <label class="rs-inline rf-drop-find"><span>${esc(t('route.drop.search'))}</span><input class="rs-search rf-drop-q" type="search" autocomplete="off" placeholder="${esc(t('route.drop.placeholder'))}"></label>
+        </div><div class="rf-drop" hidden></div><div class="rf-body"><section class="rf-mapcard"><div class="ov-empty">${esc(t('ov.loading'))}</div></section>
             <aside class="rf-side"><div class="rf-fleet-head"><span class="rf-fleet-label">${esc(t('route.currentFleet'))}</span>
                 <div class="rf-fleet-tabs" role="group" aria-label="${esc(t('route.fleet'))}">${[0, 1, 2, 3].map((i) =>
                     `<button type="button" class="rf-fleet-tab" data-fleet="${i}" aria-pressed="${i === prefs.fleet}">${esc(t('route.fleetN', { n: i + 1 }))}</button>`).join('')}</div></div>
@@ -460,6 +609,8 @@ export const routeForecastSection: OverviewSection = {
         const stageWrap = el.querySelector<HTMLElement>('.rf-stage-wrap')!;
         const stageSel = el.querySelector<HTMLSelectElement>('.rf-stage')!;
         const sugBody = el.querySelector<HTMLElement>('.rf-sg-body')!;
+        const dropQ = el.querySelector<HTMLInputElement>('.rf-drop-q')!;
+        const dropBox = el.querySelector<HTMLElement>('.rf-drop')!;
 
         const syncStage = () => {
             const stages = ROUTE_RULES[prefs.map]?.stages;
@@ -490,6 +641,7 @@ export const routeForecastSection: OverviewSection = {
             let marks: NodeMarks = { choice: new Set(choices.keys()), random: new Set(), drift: new Set() };
             let side: string;
             let use = empty;
+            let needs = new Map<string, LosNeed[]>();
             if (!rules) {
                 side = `<div class="ov-empty">${esc(t('route.noRulesBody'))}</div>`;
             } else if (!fleetData) {
@@ -499,6 +651,7 @@ export const routeForecastSection: OverviewSection = {
             } else {
                 const { paths, truncated } = predictRoutes(map, rules, fleetData.fleet, stage?.id ?? null);
                 use = edgeUse(paths);
+                needs = losNeeds(map, rules, fleetData.fleet, stage?.id ?? null);
                 const goalText = goals.join(' / ');
                 const hit = paths.filter((p) => p.reachesGoal).length;
                 const devs = deviations(map, paths, goals);
@@ -537,7 +690,7 @@ export const routeForecastSection: OverviewSection = {
                     <p class="rf-arrkey"><span class="rf-arr">→</span>${esc(t('route.k.fixed'))}<span class="rf-arr rf-arr-choice">→</span>${esc(t('route.k.choice'))}<span class="rf-arr rf-arr-random">→</span>${esc(t('route.k.random'))}<span class="rf-arr rf-arr-unknown">→</span>${esc(t('route.k.unknown'))}</p>
                     ${paths.length > MAX_LISTED ? `<p class="rf-note">${esc(t('route.pathsMore', { n: paths.length - MAX_LISTED }))}</p>` : ''}
                     ${truncated ? `<p class="rf-note">${esc(t('route.truncated'))}</p>` : ''}
-                    <div class="rf-detail">${selected ? detailHtml(map, rules, selected, fleetData.fleet, paths, phases) : `<p class="rf-note">${esc(t('route.detailHint'))}</p>`}</div>`;
+                    <div class="rf-detail">${selected ? needsHtml(map, selected, needs.get(selected) ?? []) + detailHtml(map, rules, selected, fleetData.fleet, paths, phases) : `<p class="rf-note">${esc(t('route.detailHint'))}</p>`}</div>`;
             }
             const lgLine = (cls: string, key: string) => `<span class="rf-lg rf-lg-${cls}">${esc(t(key))}</span>`;
             const lgBadge = (cls: string, glyph: string, key: string) => `<span class="rf-lg-icon"><svg viewBox="-12 -12 24 24" aria-hidden="true"><g class="rf-badge rf-badge-${cls}"><circle r="10"/>${glyph}</g></svg>${esc(t(key))}</span>`;
@@ -551,9 +704,11 @@ export const routeForecastSection: OverviewSection = {
             const deckName = decks[prefs.fleet]?.name;
             if (deckName && fleetData) side = `<p class="rf-fleet-name">${esc(deckName)}</p>${side}`;
             sideBody.innerHTML = side;
-            mapCard.innerHTML = `${svgHtml(map, rules, use, goals, selected, marks)}
+            mapCard.innerHTML = `${svgHtml(map, rules, use, goals, selected, marks, needs)}
                 <div class="rf-legend">${lgLine('sure', 'route.legend.sure')}${lgLine('maybe', 'route.legend.after')}${lgLine('choice', 'route.legend.choice')}${lgLine('random', 'route.legend.random')}${lgLine('unknown', 'route.legend.unknown')}</div>
                 <div class="rf-legend">${lgIcon('rf-wheel', 'route.legend.start')}${lgIcon('rf-oni', 'route.legend.boss')}${lgLine('goal', 'route.legend.goal')}${lgBadge('drift', '<text y="5">!</text>', 'route.legend.drift')}${lgBadge('choice', '<path d="M0 6V0M0 0L-5-5M0 0L5-5"/>', 'route.legend.choice')}${lgBadge('random', '<text y="5">?</text>', 'route.legend.random')}</div>
+                <div class="rf-legend"><span>${esc(t('route.legend.air'))}</span><span>${esc(t('route.legend.los'))}</span></div>
+                ${itemsHtml(map)}
                 ${rules ? sourceHtml(map, rules) : ''}`;
         };
 
@@ -575,6 +730,22 @@ export const routeForecastSection: OverviewSection = {
         });
         mapSel.addEventListener('change', () => {
             prefs.map = mapSel.value; selected = null; saveJsonPrefs(PREFS_KEY, prefs); syncStage(); draw(); drawSuggest();
+        });
+        // 稀有掉落搜尋：只重畫結果區，輸入框不重建
+        dropQ.addEventListener('input', () => {
+            const query = dropQ.value;
+            dropBox.hidden = !query.trim();
+            dropBox.innerHTML = query.trim() ? dropResultsHtml(query) : '';
+        });
+        dropBox.addEventListener('click', (event) => {
+            const hit = (event.target as Element).closest<HTMLButtonElement>('.rf-drop-hit');
+            if (!hit?.dataset.map || !hit.dataset.node) return;
+            if (hit.dataset.map !== prefs.map) {
+                mapSel.value = hit.dataset.map;
+                mapSel.dispatchEvent(new Event('change'));
+            }
+            selected = hit.dataset.node;
+            draw();
         });
         for (const tab of fleetTabs) {
             tab.addEventListener('click', () => {

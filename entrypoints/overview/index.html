@@ -8565,8 +8565,28 @@
         .rf-n-sel .rf-halo { stroke: var(--rf-sure); stroke-width: 7; }
         .rf-n:focus-visible .rf-halo { stroke: var(--accent); stroke-width: 7; }
         .rf-n text.rf-n-tag { font-size: 20px; text-anchor: start; paint-order: stroke; stroke: var(--rf-sea); stroke-width: 5px; stroke-linejoin: round; }
+        /* 節點需求標籤（制空線、索敵）：排在節點下方，描邊同海色才壓得住航線 */
+        .rf-n text.rf-need { font-size: 16px; font-weight: 700; text-anchor: middle; paint-order: stroke; stroke: var(--rf-sea); stroke-width: 5px; stroke-linejoin: round; font-variant-numeric: tabular-nums; }
+        .rf-n text.rf-need-short, .rf-n text.rf-need-over { fill: var(--rf-drift); }
+        .rf-n text.rf-need-unknown { fill: var(--dim); }
+        .rf-needs { margin: 0; padding: 0; list-style: none; font-size: 13px; display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 4px 8px; align-items: baseline; }
+        .rf-needs li { display: contents; }
+        .rf-need-k { color: var(--dim); font-size: 12px; white-space: nowrap; }
+        .rf-need-cur { white-space: nowrap; color: var(--dim); }
+        .rf-need-cur.rf-need-short, .rf-need-cur.rf-need-over { color: var(--rf-drift); font-weight: 700; }
         .rf-lg-icon { display: inline-flex; align-items: center; gap: 3px; }
         .rf-lg-icon svg { width: 18px; height: 18px; }
+
+        /* 稀有掉落搜尋：結果只在有關鍵字時出現在工具列下方 */
+        .rf-drop { margin: 0 0 10px; padding: 8px 10px; border: 1px solid var(--line); border-radius: 6px; background: var(--panel); }
+        .rf-drop .rf-note { margin: 0; }
+        .rf-drop-list { margin: 0; padding: 0; list-style: none; display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 6px 12px; align-items: baseline; }
+        .rf-drop-list li { display: contents; }
+        .rf-drop-name { white-space: nowrap; font-size: 13px; }
+        .rf-drop-hits { display: flex; flex-wrap: wrap; gap: 4px; }
+        .rf-drop-hit { font-weight: 400; font-variant-numeric: tabular-nums; }
+        .rf-drop-tag { margin-left: 4px; color: var(--dim); font-size: 11px; }
+        .rf-drop-list + .rf-note { margin-top: 6px; }
 
         /* 世界地圖選擇：浮層錨定整條工具列（§4.4b），蓋在內容上方不推擠版面 */
         .rf-bar { position: relative; }

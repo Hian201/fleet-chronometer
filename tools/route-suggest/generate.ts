@@ -13,6 +13,7 @@ import { dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { MAP_SPOTS } from '../../utils/map-spots';
 import { ROUTE_RULES } from '../../utils/route-rules-data';
+import { losNeedFor, randomSplits } from '../../utils/route-needs';
 import { SHIP_SETS, goalsOf, predictRoutes, type GearKind, type RoutePath, type ShipSet } from '../../utils/route-predict';
 import {
     expandSuggestRoute, rulesFingerprint, suggestionFleet,
@@ -198,7 +199,7 @@ type Verdict = 'match' | 'partial' | 'mismatch';
  * match＝預測航路全落在列出的路線內（能動分岐的另一側除外）；partial＝列出的路線會發生，但規則顯示還有
  * 其他（隨機或不可考）去向；mismatch＝列出的路線依規則不會發生。索敵用來源寫的需求值（沒寫為足夠）。
  */
-function verify(map: string, fleet: SuggestShip[], reqs: SuggestReqs, expected: string[][]): { verdict: Verdict; got: string[] } {
+function verify(map: string, fleet: SuggestShip[], reqs: SuggestReqs, expected: string[][]): { verdict: Verdict; got: string[]; random: string[] } {
     const rules = ROUTE_RULES[map];
     const want = new Set(expected.map((r) => r.join(',')));
     const goalOf = expected[0]?.[expected[0].length - 1];
@@ -208,10 +209,22 @@ function verify(map: string, fleet: SuggestShip[], reqs: SuggestReqs, expected: 
     const { paths } = predictRoutes(map, rules, suggestionFleet(fleet, losValue), stage);
     const got = [...new Set(paths.map(nodesOf))];
     const hit = paths.filter((p) => want.has(nodesOf(p)));
-    if (!hit.length) return { verdict: 'mismatch', got };
+    if (!hit.length) return { verdict: 'mismatch', got, random: [] };
     // 能動分岐の別ルートは玩家が選ばない限り通らない
     const others = paths.filter((p) => !want.has(nodesOf(p)) && !p.steps.some((s) => s.kind === 'choice'));
-    return { verdict: others.length ? 'partial' : 'match', got };
+    // 另有去向時記下造成分岐的隨機點（去向不可考造成的不算）
+    return { verdict: others.length ? 'partial' : 'match', got, random: others.length ? randomSplits(paths, (p) => want.has(nodesOf(p))) : [] };
+}
+
+/** 這組編成走列出的路線需要的索敵值：只改變索敵、其餘照編成推算（utils/route-needs.ts）。 */
+function compLos(map: string, fleet: SuggestShip[], expected: string[][]): NonNullable<SuggestComp['los']> {
+    const rules = ROUTE_RULES[map];
+    const goal = expected[0]?.[expected[0].length - 1];
+    if (!goal) return [];
+    const stage = rules.stages?.find((s) => s.goal.includes(goal))?.id ?? null;
+    const want = new Set(expected.map((r) => r.join(',')));
+    return losNeedFor(map, rules, suggestionFleet(fleet), stage, (p) => want.has(nodesOf(p)))
+        .map((n) => ({ cn: n.cn, min: n.need, ...(n.below !== undefined ? { below: n.below } : {}) }));
 }
 
 /** 顯示用的路線字串也補上省略的終點。 */
@@ -266,17 +279,23 @@ for (const map of Object.keys(MAP_SPOTS)) {
                 if (own) comp.speed = own;
                 const compReqs: SuggestReqs = own ? { ...reqs, speed: own } : reqs;
                 const rank: Record<Verdict, number> = { match: 0, partial: 1, mismatch: 2 };
-                let result: { verdict: Verdict; got: string[] } | null = null;
+                let result: { verdict: Verdict; got: string[]; random: string[]; fleet: SuggestShip[] } | null = null;
                 outer: for (const free of FREE_ALTS) for (const bb of BB_ALTS) {
                     const fleet = buildFleet(comp, compReqs, { FREE: free, CRUISER: free, BB: bb, BBclass: bb });
                     if (!fleet) break outer;
                     const r = verify(map, fleet, compReqs, routes);
-                    if (!result || rank[r.verdict] < rank[result.verdict]) result = r;
+                    if (!result || rank[r.verdict] < rank[result.verdict]) result = { ...r, fleet };
                     if (r.verdict === 'match') break outer;
+                }
+                // 依分岐法則推算這組編成到目標點需要的索敵值（來源沒寫索敵時也能補上）
+                if (result && result.verdict !== 'mismatch') {
+                    const los = compLos(map, result.fleet, routes);
+                    if (los.length) comp.los = los;
                 }
                 if (!result) { skipped++; comp.verified = 'skip'; }
                 else {
                     comp.verified = result.verdict;
+                    if (result.verdict === 'partial' && result.random.length) comp.random = result.random;
                     counts[result.verdict]++;
                     if (result.verdict === 'mismatch') {
                         const why = `${c}【${b.routes.join('/')}】 需求 ${JSON.stringify(compReqs)} → 推算 ${result.got.join(' | ')}`;
