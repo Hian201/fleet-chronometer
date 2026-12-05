@@ -15,7 +15,8 @@ service worker 與 content script 各自打包成單檔，擴充頁面則拆成�
 - `tests/manifest.test.ts` 另以產物大小斷言把關，所以超標會讓 `npm test` 失敗，不只是警告。
   門檻值從 `wxt.config.ts` 讀，兩邊不會各說各話。
 - 調高預算是最後手段：先依檔名找出成長來源。`quest-data` 是任務產生物與獎勵 JSON，
-  `quest-catalog-translations.*` 是依語言動態載入的任務譯文，`overview`／`panel` 是入口本身。
+  `quest-catalog-translations.*` 是依語言動態載入的任務譯文，`overview`／`panel` 是入口本身，
+  情報總括各分區的 chunk 以分區檔名命名（`route-forecast` 等）。
 
 ## 量測方法
 
@@ -28,6 +29,7 @@ build，`npm test` 之後 `.output` 裡的產物與正式 build 不完全相同�
 | 做法 | 適用 | 現行案例 |
 |---|---|---|
 | 依語言以 `import()` 動態載入 | 只有目前語言會用到的大型譯文 | 任務目錄譯文（`utils/quest-catalog-localization.ts`，見 [quests.md](quests.md)） |
+| 情報總括分區依分區以 `import()` 載入 | 分區程式碼，連同只有該分區用的大型資料 | `entrypoints/overview/sections/index.ts`：每個分區一個 chunk，開總括只靜態載入入口與共用 chunk（約 1.6 MB），常規導航分區（含約 320 kB 地理底圖）約 450 kB |
 | 依職責分組（Rolldown `output.codeSplitting.groups`） | 讓共用 chunk 的檔名說得出內容 | `quest-data`（`wxt.config.ts` 的 `shared-chunk-groups` 外掛） |
 | 只帶該端要用的文案 | content script 只用整張表的少數鍵 | 劇場工具列 15 鍵（`utils/theater-i18n.ts`，見 [game-page.md](game-page.md)） |
 | 把顯示命名改成注入 | 核心模組為了顯示名稱而匯入大表，但某些消費端不需要 | `utils/state-format.ts`（見 [roster.md](roster.md)） |
@@ -46,7 +48,16 @@ build，`npm test` 之後 `.output` 裡的產物與正式 build 不完全相同�
 - **拆 `quest-catalog-data.ts`／`quest-goal-data.ts`／`quest-prep-data.ts`**：`state.ts` 的
   reducer 同步使用它們，改成動態載入會動到狀態核心（AGENTS.md 硬約束 6）。
 
+## 分區資料放哪裡
+
+只有單一分區用得到的資料，直接在該分區檔靜態匯入，會跟著分區 chunk 一起載入；不要在分區內再另外
+`import()`。分區已經是載入單位，分區內再拆只會多出一個「載入中」狀態，換來的只是同一次進分區晚幾毫秒解析。
+例外是分區內只有少數操作才用到、又大到值得分開的資料。
+
+分區 chunk 超過預算時，才把分區內較大的資料改為依子分頁或依操作載入。
+
 ## 下一個可能超標的產物
 
-`overview` chunk。最大的輸入是 `map-geo-data.ts`（常規導航底圖）與 `equip-bonus-table.json`，
-兩者都只有特定分區用得到，照上表第一列的模式以 `import()` 依分區載入即可。
+共用 chunk：`download`（約 610 kB）與 `quest-data`（約 580 kB）。情報總括入口與面板都靜態依賴它們，
+內容是狀態核心、介面字串表與任務資料，不能依分區拆（見「不採用的拆法」）。分區 chunk 目前最大的是
+常規導航（約 450 kB）。

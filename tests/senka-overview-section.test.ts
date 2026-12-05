@@ -97,13 +97,13 @@ afterEach(async () => {
 });
 
 describe('分區登錄順序', () => {
-    it('sections 包含 senkaSection 且緊接在 resource-log 之後', () => {
+    it('sections 包含 senkaSection 且緊接在 resource-log 之後', async () => {
         const ids = sections.map(s => s.id);
         const resIdx = ids.indexOf('resource-log');
         const skIdx = ids.indexOf('senka');
         expect(resIdx).toBeGreaterThanOrEqual(0);
         expect(skIdx).toBe(resIdx + 1);
-        expect(sections[skIdx]).toBe(senkaSection);
+        expect(await sections[skIdx].load()).toBe(senkaSection);
         expect(senkaSection.titleKey).toBe('ov.senka');
     });
 });

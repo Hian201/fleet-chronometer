@@ -146,9 +146,9 @@ async function renderSection() {
     renderAbort?.abort();
     const abort = renderAbort = new AbortController();
     stateListeners = [];
-    const sec = sections.find(s => s.id === currentSectionId())!;
+    const entry = sections.find(s => s.id === currentSectionId())!;
     // 分區名放前面、品牌短名放後面：瀏覽器分頁標題從尾端截斷，會變動的分區名須優先可見
-    document.title = `${t(sec.titleKey)} — ${t('ov.brandShort')}`;
+    document.title = `${t(entry.titleKey)} — ${t('ov.brandShort')}`;
     // 分區畫進獨立 host：新一次 render 會清掉 contentEl（卸離現有的 host），較早的 await
     // 結束後即使繼續寫 host 也不會污染目前畫面。
     const host = document.createElement('div');
@@ -157,11 +157,14 @@ async function renderSection() {
     // 分區 render 丟出例外時**不能靜默留白**——使用者只會看到「介面不見了」，
     // 卻沒有任何線索可回報。一律接住並顯示原因（完整堆疊仍進 Console）。
     try {
+        // 分區程式碼依分區載入（見 sections/index.ts）；本機 chunk，載入時間短到不必另畫載入中
+        const sec = await entry.load();
+        if (gen !== renderGeneration) return;
         await sec.render(host, sectionContext(gen, abort.signal));
         if (gen !== renderGeneration) return;
     } catch (error) {
         if (gen !== renderGeneration) return;
-        console.error(`[overview] 分區 ${sec.id} render 失敗`, error);
+        console.error(`[overview] 分區 ${entry.id} render 失敗`, error);
         host.innerHTML =
             `<div class="ov-empty">${esc(t('ov.loadFailed', { msg: String((error as Error)?.message ?? error) }))}</div>`;
     }

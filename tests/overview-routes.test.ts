@@ -18,6 +18,13 @@ describe('分區登錄', () => {
         expect(new Set(ids).size).toBe(ids.length);
     });
 
+    it('登錄表的 id／titleKey／redirects 與載入後的分區一致', async () => {
+        for (const entry of sections) {
+            const sec = await entry.load();
+            expect({ id: sec.id, titleKey: sec.titleKey, redirects: sec.redirects }).toEqual({ id: entry.id, titleKey: entry.titleKey, redirects: entry.redirects });
+        }
+    });
+
     it('子分頁依序是 建造｜開發｜改修，各自對應原來的分區', () => {
         expect(FACTORY_SUBS.map(sub => sub.key)).toEqual(['build', 'develop', 'improve']);
         expect(FACTORY_SUBS.map(sub => sub.section.id)).toEqual(['build-log', 'dev-log', 'improve-plan']);
