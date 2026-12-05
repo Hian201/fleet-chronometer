@@ -18,7 +18,8 @@ import type { ExpeditionGear, ExpeditionRow, ExpeditionShip, ResourceMarkRow } f
 import type { GameState } from '@/utils/state';
 import type { OverviewSection, SectionContext } from './types';
 import { db } from '@/utils/db';
-import { expedDisplayName, getLang, t } from '@/utils/ui-i18n';
+import { expedDisplayName, expedSearchNames, getLang, t } from '@/utils/ui-i18n';
+import { namesMatch } from '@/utils/name-search';
 import { buildEventPeriods, type EventPeriod } from '@/utils/resource-log';
 import { DAY_MS, formatDate, formatDateTime } from '@/utils/date-format';
 import { DEFAULT_CHOSEN, MIN_RUNS, PLAN_FLEETS, PLAN_KEYS, SPEND_BASES, UNTIL_FULL_MAX_DAYS, lightestWeek, monthlyExpeditionCycle, planExpeditionSteps, resourceNeeds, type ExpeditionPlan, type PlanKey, type PlanRow, type PlanSegment, type PlanRouteFleet, type SpendBasis } from '@/utils/expedition-plan';
@@ -966,11 +967,10 @@ export const expedLogSection: OverviewSection = {
 
         const custom = () => dateStart(fromInput.value) != null || dateEnd(toInput.value) != null;
 
-        const matches = (row: ExpeditionRow) => {
-            const query = keyword.value.trim().toLocaleLowerCase();
-            if (!query) return true;
-            return `${row.name} #${row.missionId}`.toLocaleLowerCase().includes(query);
-        };
+        // 日文原名、英文名、顯示名與遊戲內編號（A1 等）都能搜；正規化同艦名搜尋（utils/search-key.ts）
+        const matches = (row: ExpeditionRow) => namesMatch(
+            [...expedSearchNames(row.missionId, row.name), row.missionId ? ctx.state.masterMissions.get(row.missionId)?.dispNo : undefined],
+            keyword.value);
 
         /** 期間＋關鍵字篩選後的紀錄（彙總、清單與兩份 CSV 共用同一個母集合）。 */
         function selected(): ExpeditionRow[] {

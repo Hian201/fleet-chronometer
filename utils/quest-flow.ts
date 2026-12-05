@@ -1,3 +1,4 @@
+import { searchKey } from './search-key';
 import type { GameState, QuestTrackingDetail, QuestView } from './state';
 import {
     KC3_UNLOCKS_RAW, QUEST_CATALOG_RAW, QUEST_CATALOG_TEXT_OVERRIDES,
@@ -1042,9 +1043,12 @@ export function questDownstreamLayers(model: QuestFlowModel, no: number): number
     return layers;
 }
 
-/** 搜尋用：全形標點與空白不應擋住任務名稱對得上。 */
+/**
+ * 搜尋用：與艦名搜尋同一套正規化（utils/search-key.ts）——全形＝半形、平假名＝片假名、標點與空白不計，
+ * 所以從別處貼來的任務名多了「」或驚嘆號也對得上。
+ */
 export function normalizeQuestSearch(value: string): string {
-    return value.normalize('NFKC').replace(/[、，]/g, ',').replace(/\s+/g, '').toLocaleLowerCase();
+    return searchKey(value);
 }
 
 export function questSearchHaystack(row: {

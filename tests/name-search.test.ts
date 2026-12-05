@@ -2,7 +2,8 @@
 import { afterEach, describe, expect, it } from 'vitest';
 import { setDisplayLang } from '../utils/gamedata-i18n';
 import { SHIP_NAMES } from '../utils/gamedata-names';
-import { gearMatchesQuery, gearSearchNames, searchKey, shipMatchesQuery, shipSearchNames } from '../utils/name-search';
+import { gearMatchesQuery, gearSearchNames, shipMatchesQuery, shipSearchNames } from '../utils/name-search';
+import { searchKey } from '../utils/search-key';
 import { SHIP_JA } from '../utils/name-search-data';
 import { matchShipClassQuery } from '../utils/ship-class';
 import start2 from '../samples/start2-master.json';

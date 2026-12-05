@@ -474,4 +474,6 @@ A4–A6、B2–B6、D2、D3、E1、E2）；`GameState.masterMissions` 存 `reset
 與 wikiwiki.jp/kancolle「遠征」交戦 I 型／II 型的清單逐條相符。備份還原會驗證並保留 `gears`／`ex`。
 
 **工具列**：打撈、遠征、建造、開發四個紀錄頁的下拉選單與日期、搜尋框共用同一組外觀（`.rs-search` 那組規則）。
+遠征紀錄的關鍵字比對日文原名、英文名、目前介面的顯示名（含支援註記）與遊戲內編號（A1 等），與介面語言無關（`expedSearchNames()`），
+正規化同艦名搜尋（`utils/search-key.ts`）。
 

@@ -32,6 +32,15 @@ describe('任務導覽資料目錄', () => {
         expect(haystack).toContain(normalizeQuestSearch('空母機動部隊、出撃！敵艦隊を迎撃せよ'));
         expect(haystack).toContain(normalizeQuestSearch('空母機動部隊、出撃!敵艦隊を迎撃せよ'));
         expect(haystack).toContain('by8');
+        // 從別處貼來的名稱多了括號、標點寫法不同也對得上
+        expect(haystack).toContain(normalizeQuestSearch('「空母機動部隊、出撃！敵艦隊を迎撃せよ！」'));
+        expect(haystack).toContain(normalizeQuestSearch('空母機動部隊 出撃 敵艦隊を迎撃せよ'));
+    });
+
+    it('任務搜尋平假名與片假名視為相同', () => {
+        const haystack = questSearchHaystack({ name: '「ろ号作戦」', detail: '', definition: { apiNo: 1, wikiIds: [] } });
+        expect(haystack).toContain(normalizeQuestSearch('ロ号作戦'));
+        expect(haystack).toContain(normalizeQuestSearch('ろ号'));
     });
 
     it('收錄 2026-09-10 北上改三與扶桑型補強的相關任務', () => {

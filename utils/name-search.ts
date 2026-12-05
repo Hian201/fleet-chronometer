@@ -6,21 +6,7 @@
 // 新的艦娘／裝備搜尋一律走這裡，不要各自比對顯示名稱。
 import { GEAR_NAMES, SHIP_NAMES } from './gamedata-names';
 import { GEAR_JA, SHIP_JA } from './name-search-data';
-
-/**
- * 比對用的正規化（關鍵字與名稱兩邊都套）：
- * - NFKD 後去掉拉丁字母的變音符號（Ōyodo → oyodo），全形與半形視為相同；
- * - 小寫；片假名轉平假名（ヤハギ＝やはぎ）；
- * - 去掉空白與標點符號（Samuel B.Roberts＝samuelbroberts、I-168＝i168）；
- * - 羅馬字長音不分寫法：ou→o、uu→u、oo→o（Yuudachi＝yudachi、Shoukaku＝shokaku）。
- */
-export function searchKey(text: string): string {
-    return text.normalize('NFKD').replace(/[̀-ͯ]/g, '')
-        .toLocaleLowerCase()
-        .replace(/[ァ-ヶ]/g, (c) => String.fromCharCode(c.charCodeAt(0) - 0x60))
-        .replace(/[\s\p{P}\p{S}]/gu, '')
-        .replace(/ou/g, 'o').replace(/uu/g, 'u').replace(/oo/g, 'o');
-}
+import { searchKey } from './search-key';
 
 const unique = (names: readonly (string | undefined)[]) => [...new Set(names.filter((n): n is string => !!n))];
 

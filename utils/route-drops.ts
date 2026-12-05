@@ -1,5 +1,6 @@
 // 常規導航的稀有掉落搜尋：輸入艦名（台灣華語／日文／英文皆可），列出會掉這艘艦的海域與節點 —— 純函式。
-import { searchKey, shipMatchesQuery } from './name-search';
+import { shipMatchesQuery } from './name-search';
+import { searchKey } from './search-key';
 import { DROP_SHIP_JA, ROUTE_NODES } from './route-nodes-data';
 
 export interface DropHit {

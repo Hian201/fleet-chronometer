@@ -7119,6 +7119,11 @@ export function expedItemFullName(itemType: number, rawName: string): string {
     return lang === 'en' ? EXPEDITION_ITEM_NAMES_EN[itemType]?.full ?? rawName : rawName;
 }
 
+/** 遠征可被搜尋的名稱：日文原名、英文名與目前介面的顯示名（含支援註記），與介面語言無關。 */
+export function expedSearchNames(missionId: number, name: string): string[] {
+    return [name, EXPEDITION_NAMES_EN[missionId], expedDisplayName(missionId, name)].filter((n): n is string => !!n);
+}
+
 /** 遠征顯示名：英文介面翻譯已知遠征，並為活動支援遠征補上白話註記。 */
 export function expedDisplayName(missionId: number, name: string): string {
     const displayName = lang === 'en' ? EXPEDITION_NAMES_EN[missionId] ?? name : name;

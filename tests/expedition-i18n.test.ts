@@ -1,5 +1,6 @@
 import { afterEach, describe, expect, it } from 'vitest';
-import { expedDisplayName, expedItemDisplayName, expedItemFullName, setLang } from '../utils/ui-i18n';
+import { expedDisplayName, expedItemDisplayName, expedItemFullName, expedSearchNames, setLang } from '../utils/ui-i18n';
+import { namesMatch } from '../utils/name-search';
 
 const EXPECTED_EN: Record<number, string> = {
     1: 'Navigation Practice',
@@ -116,5 +117,23 @@ describe('遠征名稱本地化', () => {
         expect(expedDisplayName(2, '長距離練習航海')).toBe('長距離練習航海');
         expect(expedItemDisplayName(7, '改修資材')).toBe('改修資材');
         expect(expedItemFullName(7, '改修資材')).toBe('改修資材');
+    });
+});
+
+describe('遠征搜尋名稱', () => {
+    afterEach(() => setLang('ja'));
+
+    it('日文原名與英文名都搜得到，與介面語言無關（A1＝100 兵站強化任務）', () => {
+        for (const lang of ['zh-TW', 'en', 'ja'] as const) {
+            setLang(lang);
+            const names = [...expedSearchNames(100, '兵站強化任務'), 'A1'];
+            for (const q of ['兵站強化', 'supply line', 'SUPPLY', 'a1']) expect(namesMatch(names, q), `${lang} ${q}`).toBe(true);
+            expect(namesMatch(names, '海峡警備'), lang).toBe(false);
+        }
+    });
+
+    it('支援遠征的顯示註記也搜得到', () => {
+        setLang('en');
+        expect(namesMatch(expedSearchNames(301, '前衛支援任務'), 'event route')).toBe(true);
     });
 });
