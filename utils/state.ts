@@ -3692,6 +3692,11 @@ export class GameState {
         return best ? localizeShip(best[0], this.master.get(best[0])?.name) : `#${ctype}`;
     }
 
+    /** 艦級代表艦的 master id（艦型搜尋用它的三語名稱與讀音；不可考為 null）。 */
+    classRepresentativeId(ctype: number): number | null {
+        return this.classRepresentativeEntry(ctype)?.[0] ?? null;
+    }
+
     /** 艦級中最小図鑑番号（供三語一致的艦型排序使用；不可考為 null）。 */
     classMinBookNo(ctype: number): number | null {
         return this.classRepresentativeEntry(ctype)?.[1] ?? null;

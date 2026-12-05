@@ -627,7 +627,7 @@ function ctypeMenuListHtml(query: string): string {
     const state = getState!();
     const trimmed = query.trim();
     const matched = ctypeMenuOpts.filter(o =>
-        matchShipClassQuery(o.ctype, trimmed, state.classRepresentative(o.ctype)),
+        matchShipClassQuery(o.ctype, trimmed, state.classRepresentative(o.ctype), state.classRepresentativeId(o.ctype)),
     );
     const parts: string[] = [];
     if (!trimmed) {

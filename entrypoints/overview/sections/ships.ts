@@ -718,7 +718,7 @@ export const shipsSection: OverviewSection = {
             const qStr = ctypeSearchEl.value.trim();
             if (!qStr) return ctypeOpts;
             return ctypeOpts.filter(o =>
-                matchShipClassQuery(o.ctype, qStr, ctx.state.classRepresentative(o.ctype)),
+                matchShipClassQuery(o.ctype, qStr, ctx.state.classRepresentative(o.ctype), ctx.state.classRepresentativeId(o.ctype)),
             );
         }
 

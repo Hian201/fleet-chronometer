@@ -17,13 +17,13 @@ worker 會頻繁休眠重啟、反覆付解析成本。**註冊不得搬回 `ui-
 `tests/state-format.test.ts` 以靜態追蹤遞移匯入把關。
 
 **跨語言搜尋（`utils/name-search.ts`）**：艦娘與裝備的搜尋一律走 `shipMatchesQuery()`／`gearMatchesQuery()`，
-不比對目前顯示的名稱。一艘艦可被搜尋的名稱是台灣華語與英文（`SHIP_NAMES`／`GEAR_NAMES`）、日文原名與讀音
+不比對目前顯示的名稱。一艘艦可被搜尋的名稱是譯名表（`SHIP_NAMES`／`GEAR_NAMES`）裡的每一種語言（新增語言欄就自動能搜）、日文原名與讀音
 （`utils/name-search-data.ts`，同一個產生器從 CSV 的 `name_ja`／`yomi_ja` 產生，與 start2 的 `api_name`／`api_yomi`
 逐筆一致），再加上呼叫端手上的名稱（封包原名、顯示名，新艦尚未進 CSV 時靠它們），與介面語言無關。
 所以華語介面輸入 yahagi、やはぎ、ヤハギ 都找得到矢矧；外國艦的日文原名是拉丁字母（Warspite），也能用片假名讀音找到。
 `searchKey()` 是兩邊共用的正規化：全形＝半形、去拉丁變音符號、小寫、片假名轉平假名、去空白與標點、羅馬字長音
 不分寫法（ou→o、uu→u、oo→o），所以 Yuudachi／yudachi、I-168／i168、Samuel B.Roberts／samuelbroberts 都視為相同。
-艦型搜尋（`utils/ship-class.ts`）與道具搜尋（`utils/item-catalog.ts`）用同一個正規化。讀音索引只給搜尋用、獨立成檔，
+艦型搜尋（`utils/ship-class.ts`）與道具搜尋（`utils/item-catalog.ts`）用同一個正規化；艦型另比對代表艦（艦型中図鑑番號最小者，`GameState.classRepresentativeId()`）的三語名稱與讀音，所以「あがの」找得到阿賀野型。讀音索引只給搜尋用、獨立成檔，
 顯示名稱不經過它。
 
 **資料來源與產生流程**：`samples/i18n/*.csv` 是人工整理的來源（三份，玩家艦娘／深海棲艦／

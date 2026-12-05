@@ -23,7 +23,7 @@
 export type ShipClassLang = 'zh-TW' | 'ja' | 'en';
 
 import type { Nation } from './ship-nationality';
-import { namesMatch } from './name-search';
+import { namesMatch, shipSearchNames } from './name-search';
 
 export interface ShipClassDef {
     ja: string;
@@ -197,14 +197,16 @@ export function shipClassLabel(ctype: number, lang: ShipClassLang, fallbackRep?:
 }
 
 /**
- * 艦型搜尋比對：三語名稱、aliases、退路代表艦名（正規化同 utils/name-search.ts 的 searchKey：
- * 大小寫、全形半形、片假名平假名、羅馬字長音都不分）與 ctype 編號。
+ * 艦型搜尋比對：三語名稱、aliases、代表艦（退路代表艦名，以及 repMstId 給的代表艦三語名稱與讀音，
+ * 所以「あがの」「agano」都找得到阿賀野型）與 ctype 編號。正規化同 utils/name-search.ts 的 searchKey：
+ * 大小寫、全形半形、片假名平假名、羅馬字長音都不分。
  */
-export function matchShipClassQuery(ctype: number, query: string, fallbackRep?: string | null): boolean {
+export function matchShipClassQuery(ctype: number, query: string, fallbackRep?: string | null, repMstId?: number | null): boolean {
     const needle = query.trim().toLocaleLowerCase();
     if (!needle) return true;
     const entry = SHIP_CLASSES[ctype];
-    if (namesMatch([entry?.ja, entry?.['zh-TW'], entry?.en, ...entry?.aliases ?? [], fallbackRep ?? undefined], query)) return true;
+    const rep = shipSearchNames(repMstId ?? undefined, fallbackRep ?? undefined);
+    if (namesMatch([entry?.ja, entry?.['zh-TW'], entry?.en, ...entry?.aliases ?? [], ...rep], query)) return true;
     return `#${ctype}`.includes(needle);
 }
 

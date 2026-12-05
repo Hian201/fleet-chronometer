@@ -4,6 +4,7 @@ import { setDisplayLang } from '../utils/gamedata-i18n';
 import { SHIP_NAMES } from '../utils/gamedata-names';
 import { gearMatchesQuery, gearSearchNames, searchKey, shipMatchesQuery, shipSearchNames } from '../utils/name-search';
 import { SHIP_JA } from '../utils/name-search-data';
+import { matchShipClassQuery } from '../utils/ship-class';
 import start2 from '../samples/start2-master.json';
 
 afterEach(() => setDisplayLang('ja'));
@@ -58,7 +59,7 @@ describe('裝備', () => {
     // 1 號：12cm單裝砲（封包原名 12cm単装砲，注意「単」與繁中「單」字形不同）
     it('繁中、日文、英文關鍵字都搜得到，與顯示語言無關', () => {
         setDisplayLang('en');
-        expect(gearSearchNames(1)).toEqual(['12cm單裝砲', '12cm Single Gun Mount', '12cm単装砲']);
+        expect(gearSearchNames(1).sort()).toEqual(['12cm單裝砲', '12cm Single Gun Mount', '12cm単装砲'].sort());
         for (const q of ['單裝砲', '単装砲', 'single gun', 'SINGLE GUN MOUNT', '１２ｃｍ', '  單裝砲 ']) expect(gearMatchesQuery(1, q), q).toBe(true);
         expect(gearMatchesQuery(1, '魚雷')).toBe(false);
     });
@@ -67,5 +68,19 @@ describe('裝備', () => {
         expect(gearSearchNames(999999, '未知の装備')).toEqual(['未知の装備']);
         expect(gearMatchesQuery(999999, '未知', '未知の装備')).toBe(true);
         expect(gearMatchesQuery(undefined, '單裝砲')).toBe(false);
+    });
+});
+
+describe('艦型', () => {
+    // 41＝阿賀野型，代表艦 137 阿賀野；37＝大和型，代表艦 131 大和
+    it('代表艦的讀音與三語名稱也找得到艦型', () => {
+        for (const q of ['あがの', 'アガノ', 'agano', '阿賀野型']) expect(matchShipClassQuery(41, q, '阿賀野', 137), q).toBe(true);
+        expect(matchShipClassQuery(37, 'やまと', '大和', 131)).toBe(true);
+        expect(matchShipClassQuery(41, 'やまと', '阿賀野', 137)).toBe(false);
+    });
+
+    it('沒給代表艦 id 時退回代表艦顯示名', () => {
+        expect(matchShipClassQuery(41, 'あがの', '阿賀野')).toBe(false);
+        expect(matchShipClassQuery(41, '阿賀野', '阿賀野')).toBe(true);
     });
 });
