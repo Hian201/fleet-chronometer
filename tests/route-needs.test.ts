@@ -1,7 +1,9 @@
 import { describe, expect, it } from 'vitest';
 import { MAP_SPOTS } from '../utils/map-spots';
 import { DROP_SHIP_JA, ROUTE_ITEMS, ROUTE_NODES } from '../utils/route-nodes-data';
-import { findDrops } from '../utils/route-drops';
+import { SHIP_NAMES } from '../utils/gamedata-names';
+import { SHIP_JA } from '../utils/name-search-data';
+import { findDrops, findEnemies } from '../utils/route-ship-search';
 import { airLines, losNeeds, losThresholds, nodeAir, routeAir } from '../utils/route-needs';
 import { ROUTE_RULES } from '../utils/route-rules-data';
 import { suggestionFleet, type SuggestShip } from '../utils/route-suggest';
@@ -96,5 +98,32 @@ describe('稀有掉落搜尋', () => {
         expect(findDrops('  ')).toEqual([]);
         expect(findDrops('-・')).toEqual([]);
         expect(findDrops('不存在的艦')).toEqual([]);
+    });
+});
+
+describe('敵艦搜尋', () => {
+    const enemyIds = [...new Set(Object.values(ROUTE_NODES).flatMap((nodes) => Object.values(nodes).flatMap((n) => n.enemies ?? [])))];
+
+    it('常規海域出現的深海棲艦都有三語名稱（華語級別片假名保留）', () => {
+        expect(enemyIds.length).toBeGreaterThan(40);
+        for (const id of enemyIds) {
+            expect(id, String(id)).toBeGreaterThanOrEqual(1500);
+            expect(SHIP_NAMES[id]?.['zh-TW'], String(id)).toBeTruthy();
+            expect(SHIP_NAMES[id]?.en, String(id)).toBeTruthy();
+            expect(SHIP_JA[id]?.[0], String(id)).toBeTruthy();
+        }
+        expect(SHIP_NAMES[1501]['zh-TW']).toBe('驅逐イ級');
+    });
+
+    it('任何語言都找得到同一種：駆逐イ級（1-1 A），elite／flagship 歸為一種', () => {
+        for (const q of ['駆逐イ級', '驅逐イ級', '驅逐い級', 'Destroyer I-Class']) {
+            const found = findEnemies(q);
+            expect(found[0]?.id, q).toBe(1501);
+            expect(found[0].maps[0]).toEqual({ map: '1-1', nodes: expect.arrayContaining(['A']) });
+        }
+        // elite／flagship 不另列：ヲ級只有「空母ヲ級」「空母ヲ級改」兩種
+        expect(findEnemies('ヲ級').map((m) => SHIP_JA[m.id][0])).toEqual(['空母ヲ級', '空母ヲ級改']);
+        expect(findEnemies('-・')).toEqual([]);
+        expect(findEnemies('不存在的艦')).toEqual([]);
     });
 });

@@ -8577,7 +8577,7 @@
         .rf-lg-icon { display: inline-flex; align-items: center; gap: 3px; }
         .rf-lg-icon svg { width: 18px; height: 18px; }
 
-        /* 稀有掉落搜尋：結果只在有關鍵字時出現在工具列下方 */
+        /* 艦名搜尋（掉落艦、敵艦）：結果只在有關鍵字時出現在工具列下方 */
         .rf-drop { margin: 0 0 10px; padding: 8px 10px; border: 1px solid var(--line); border-radius: 6px; background: var(--panel); }
         .rf-drop .rf-note { margin: 0; }
         .rf-drop-list { margin: 0; padding: 0; list-style: none; display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 6px 12px; align-items: baseline; }
@@ -8587,6 +8587,11 @@
         .rf-drop-hit { font-weight: 400; font-variant-numeric: tabular-nums; }
         .rf-drop-tag { margin-left: 4px; color: var(--dim); font-size: 11px; }
         .rf-drop-list + .rf-note { margin-top: 6px; }
+        .rf-find-h { margin: 0 0 6px; font-size: 12px; font-weight: 700; color: var(--dim); }
+        .rf-drop-list + .rf-find-h, .rf-drop-list + .rf-note + .rf-find-h { margin-top: 10px; }
+        /* 敵艦出現位置：海域編號後接該海域的節點字母，一個海域一組、組間留空 */
+        .rf-enemy-map { display: inline-flex; align-items: baseline; gap: 3px; margin-right: 8px; }
+        .rf-enemy-mapname { font-size: 12px; color: var(--dim); font-variant-numeric: tabular-nums; }
 
         /* 世界地圖選擇：浮層錨定整條工具列（§4.4b），蓋在內容上方不推擠版面 */
         .rf-bar { position: relative; }

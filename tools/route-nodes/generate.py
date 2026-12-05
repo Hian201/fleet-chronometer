@@ -2,16 +2,17 @@
 """常規導航的節點資料：抓 wikiwiki 各海域頁，產生 utils/route-nodes-data.ts。
 
 wikiwiki.jp/kancolle/<大區>/<海域> 取下列事實資料（不取艦名以外的文案，見 THIRD-PARTY-NOTICES.md）：
-- 「敵編成」表：每個節點各編成（パターン）的敵制空値、EXP、基地航空隊半徑（有該欄的圖），以及「出現場所」
-  欄裡的戰鬥種類（夜戦、対潜戦、空襲戦等）。
+- 「敵編成」表：每個節點各編成（パターン）的敵制空値、EXP、基地航空隊半徑（有該欄的圖）、「出現場所」
+  欄裡的戰鬥種類（夜戦、対潜戦、空襲戦等），以及「出現艦船」出現過哪幾種深海棲艦（不分 elite／flagship 與
+  (A)(B) 等變體，同名歸為一種，換成 start2 同名深海艦中最小的 id）。
 - 「ドロップ」表：只取紅字（入手機会の比較的少ない艦）與藍字（期間限定ドロップ艦），換成 start2 的艦船 id。
 - 海域概要的「主な出現アイテム」。
 
 制空門檻規則（wikiwiki「航空戦」）：己方制空值 ≥ 敵 ×3 為制空権確保、≥ 敵 ×1.5 為航空優勢。表上的優勢／確保欄
 就是這兩條線；產生時逐格核對，表上數值與公式不符的列照表收錄並列出來，請人工確認。
 
-沒有收的欄位與理由：敵艦名單與陣形（面板的節點遭遇預覽用自己的出擊紀錄，wiki 的艦名帶 (A)(B) 等變體標記，
-對不到唯一的深海艦 id）、戰力ゲージ與基地航空隊數（封包就有）、作戦内容／備考／攻略文（文案）、BGM、任務列表
+沒有收的欄位與理由：各編成的艦數、順序與陣形（面板的節點遭遇預覽用自己的出擊紀錄；wiki 的艦名帶 (A)(B) 等
+變體標記，對不到唯一的深海艦 id，所以只收「這一點會出現哪幾種」）、戰力ゲージ與基地航空隊數（封包就有）、作戦内容／備考／攻略文（文案）、BGM、任務列表
 （任務導覽另有資料）。
 
 ── 抓取負擔 ────────────────────────────────────────────────────────
@@ -149,8 +150,23 @@ def tables(page: str, marker: str):
         yield page[start:end]
 
 
-def extract_enemy(map_key: str, page: str, nodes: dict, problems: list[str]) -> None:
-    """敵編成表：敵制空值、EXP、半徑、戰鬥種類。"""
+# 「出現艦船」欄裡看起來是深海棲艦名稱、卻對不到 start2 時要回報（其餘是備註文字，例如「敵影を見ず。」）
+ENEMY_LIKE = re.compile(r'[級姫鬼群塞]')
+
+
+def enemy_id(word: str, enemies: dict[str, int]) -> int | None:
+    """「出現艦船」的一個艦名 → 同名深海艦的最小 id。去掉 (A)(艦載機白) 等括號、「」台詞、空白與 elite／flagship；
+    整格對不到時再逐個空白分隔的詞試（「離島基地 離島棲姫」）。"""
+    word = re.sub(r'[\(（][^)）]*[\)）]|「[^」]*」', ' ', word)
+    for cand in [word, *word.split()]:
+        base = re.sub(r'(elite|flagship)$', '', re.sub(r'\s+', '', cand))
+        if base in enemies:
+            return enemies[base]
+    return None
+
+
+def extract_enemy(map_key: str, page: str, nodes: dict, enemies: dict[str, int], problems: list[str]) -> None:
+    """敵編成表：敵制空值、EXP、半徑、戰鬥種類、出現的深海棲艦。"""
     for table in tables(page, '敵制空値'):
         grid = parse_table(table)
         if not grid:
@@ -163,6 +179,7 @@ def extract_enemy(map_key: str, page: str, nodes: dict, problems: list[str]) -> 
             # 基地空襲表（沒有出現場所）與內文提到「敵制空値」的其他表不屬於節點敵編成
             continue
         ci_exp = head.index('EXP') if 'EXP' in head else None
+        ci_ships = head.index('出現艦船') if '出現艦船' in head else None
         ci_rad = head.index('半径') if '半径' in head else None
         for row in grid[1:]:
             if len(row) <= max(ci_air, ci_yu, ci_ka, ci_node):
@@ -184,6 +201,21 @@ def extract_enemy(map_key: str, page: str, nodes: dict, problems: list[str]) -> 
                 info.setdefault('exp', set()).add(int(row[ci_exp]))
             if ci_rad is not None and len(row) > ci_rad and (r := parse_int(row[ci_rad])):
                 info['radius'] = max(info.get('radius', 0), r)
+            if ci_ships is not None and len(row) > ci_ships:
+                for word in re.split(r'\s*[、,]\s*', row[ci_ships]):
+                    if (eid := enemy_id(word, enemies)) is not None:
+                        info.setdefault('enemies', set()).add(eid)
+                    elif ENEMY_LIKE.search(word):
+                        problems.append(f'{map_key} {nm.group(1)}：對不到深海艦「{word}」')
+
+
+def enemy_names() -> dict[str, int]:
+    """深海棲艦日文名 → 同名中最小的艦船 id（elite／flagship 與各變體同名）。"""
+    out: dict[str, int] = {}
+    for ship in json.loads(START2.read_text(encoding='utf-8'))['api_mst_ship']:
+        if ship['api_id'] >= 1500:
+            out[ship['api_name']] = min(out.get(ship['api_name'], ship['api_id']), ship['api_id'])
+    return out
 
 
 def ship_names() -> dict[str, int]:
@@ -260,13 +292,14 @@ def main() -> None:
     offline = '--offline' in sys.argv
     spots_src = (ROOT / 'utils' / 'map-spots.ts').read_text(encoding='utf-8')
     names = ship_names()
+    enemies = enemy_names()
     data: dict[str, dict[str, dict]] = {}
     items: dict[str, list[str]] = {}
     problems: list[str] = []
     for map_key in MAPS:
         page = fetch(map_key, refresh, offline)
         nodes: dict[str, dict] = {}
-        extract_enemy(map_key, page, nodes, problems)
+        extract_enemy(map_key, page, nodes, enemies, problems)
         extract_drops(map_key, page, nodes, names, problems)
         items[map_key] = extract_items(page)
         # 節點字母必須存在於該圖（utils/map-spots.ts）
@@ -290,6 +323,8 @@ def main() -> None:
             for key in ('rare', 'limited'):
                 if info.get(key):
                     row[key] = info[key]
+            if info.get('enemies'):
+                row['enemies'] = sorted(info['enemies'])
             if row:
                 out[node] = row
         data[map_key] = out
@@ -301,7 +336,8 @@ def main() -> None:
         '//\n'
         '// 取自 wikiwiki.jp/kancolle 各海域頁的「敵編成」「ドロップ」表與海域概要（見 THIRD-PARTY-NOTICES.md）。\n'
         '// air：各編成的敵制空值（由小到大、去重，只列大於 0 者）；exp：各編成基本經驗值的最小與最大；kinds：戰鬥種類；\n'
-        '// radius：基地航空隊到該點需要的行動半徑；rare／limited：較難撈到／期間限定的掉落艦（艦船 id，未改造形態）。\n'
+        '// radius：基地航空隊到該點需要的行動半徑；rare／limited：較難撈到／期間限定的掉落艦（艦船 id，未改造形態）；\n'
+        '// enemies：會出現的深海棲艦（同名歸為一種，取同名中最小的艦船 id）。\n'
         "export type RouteNodeKind = 'night' | 'sub' | 'raid' | 'aerial' | 'recon' | 'landing' | 'whirlpool' | 'item' | 'none';\n"
         "export type RouteItem = 'fuel' | 'ammo' | 'steel' | 'bauxite' | 'torch' | 'drum' | 'devmat' | 'furniture';\n"
         'export interface RouteNodeInfo {\n'
@@ -311,6 +347,7 @@ def main() -> None:
         '    radius?: number;\n'
         '    rare?: readonly number[];\n'
         '    limited?: readonly number[];\n'
+        '    enemies?: readonly number[];\n'
         '}\n\n'
         f'export const ROUTE_NODES: Readonly<Record<string, Readonly<Record<string, RouteNodeInfo>>>> = {{\n{lines},\n}};\n\n'
         '/** 海域概要「主な出現アイテム」：資源點可撿到的道具種類。 */\n'
@@ -318,7 +355,8 @@ def main() -> None:
         '/** 掉落艦的日文原名：譯名表缺譯時的回退。 */\n'
         f'export const DROP_SHIP_JA: Readonly<Record<number, string>> = {json.dumps({i: by_id[i] for i in used}, ensure_ascii=False, separators=(",", ":"))};\n',
         encoding='utf-8')
-    print(f'寫入 {OUT.relative_to(ROOT)}：{sum(len(v) for v in data.values())} 個節點、掉落艦 {len(used)} 種')
+    kinds = len({i for nodes in data.values() for row in nodes.values() for i in row.get('enemies', [])})
+    print(f'寫入 {OUT.relative_to(ROOT)}：{sum(len(v) for v in data.values())} 個節點、掉落艦 {len(used)} 種、深海棲艦 {kinds} 種')
     for p in problems:
         print('!', p)
 

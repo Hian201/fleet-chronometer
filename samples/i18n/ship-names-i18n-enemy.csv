@@ -1,47 +1,47 @@
 ﻿master_id,type_abbr,name_ja,name_en,name_tw
-1501,DD,駆逐イ級,Destroyer I-Class,
-1502,DD,駆逐ロ級,Destroyer Ro-Class,
-1503,DD,駆逐ハ級,Destroyer Ha-Class,
-1504,DD,駆逐ニ級,Destroyer Ni-Class,
-1505,CL,軽巡ホ級,Light Cruiser Ho-Class,
-1506,CL,軽巡ヘ級,Light Cruiser He-Class,
-1507,CL,軽巡ト級,Light Cruiser To-Class,
-1508,CLT,雷巡チ級,Torpedo Cruiser Chi-Class,
-1509,CA,重巡リ級,Heavy Cruiser Ri-Class,
-1510,CVL,軽母ヌ級,Light Carrier Nu-Class,
-1511,BB,戦艦ル級,Battleship Ru-Class,
-1512,CV,空母ヲ級,Standard Carrier Wo-Class,
-1513,AP,輸送ワ級,Transport Ship Wa-Class,
-1514,DD,駆逐イ級,Destroyer I-Class Elite,
-1515,DD,駆逐ロ級,Destroyer Ro-Class Elite,
-1516,DD,駆逐ハ級,Destroyer Ha-Class Elite,
-1517,DD,駆逐ニ級,Destroyer Ni-Class Elite,
-1518,CL,軽巡ホ級,Light Cruiser Ho-Class Elite,
-1519,CL,軽巡ヘ級,Light Cruiser He-Class Elite,
-1520,CL,軽巡ト級,Light Cruiser To-Class Elite,
-1521,CLT,雷巡チ級,Torpedo Cruiser Chi-Class Elite,
-1522,CA,重巡リ級,Heavy Cruiser Ri-Class Elite,
-1523,CVL,軽母ヌ級,Light Carrier Nu-Class Elite,
-1524,BB,戦艦ル級,Battleship Ru-Class Elite,
-1525,CV,空母ヲ級,Standard Carrier Wo-Class Elite,
-1526,AP,輸送ワ級,Transport Ship Wa-Class Elite,
-1527,CA,重巡リ級,Heavy Cruiser Ri-Class Flagship,
-1528,CV,空母ヲ級,Standard Carrier Wo-Class Flagship,
-1529,BB,戦艦ル級,Battleship Ru-Class Flagship,
-1530,SS,潜水カ級,Submarine Ka-Class,
-1531,SS,潜水ヨ級,Submarine Yo-Class,
-1532,SS,潜水カ級,Submarine Ka-Class Elite,
-1533,SS,潜水ヨ級,Submarine Yo-Class Elite,
-1534,SS,潜水カ級,Submarine Ka-Class Flagship,
-1535,SS,潜水ヨ級,Submarine Yo-Class Flagship,
+1501,DD,駆逐イ級,Destroyer I-Class,驅逐イ級
+1502,DD,駆逐ロ級,Destroyer Ro-Class,驅逐ロ級
+1503,DD,駆逐ハ級,Destroyer Ha-Class,驅逐ハ級
+1504,DD,駆逐ニ級,Destroyer Ni-Class,驅逐ニ級
+1505,CL,軽巡ホ級,Light Cruiser Ho-Class,輕巡ホ級
+1506,CL,軽巡ヘ級,Light Cruiser He-Class,輕巡ヘ級
+1507,CL,軽巡ト級,Light Cruiser To-Class,輕巡ト級
+1508,CLT,雷巡チ級,Torpedo Cruiser Chi-Class,雷巡チ級
+1509,CA,重巡リ級,Heavy Cruiser Ri-Class,重巡リ級
+1510,CVL,軽母ヌ級,Light Carrier Nu-Class,輕母ヌ級
+1511,BB,戦艦ル級,Battleship Ru-Class,戰艦ル級
+1512,CV,空母ヲ級,Standard Carrier Wo-Class,空母ヲ級
+1513,AP,輸送ワ級,Transport Ship Wa-Class,輸送ワ級
+1514,DD,駆逐イ級,Destroyer I-Class Elite,驅逐イ級
+1515,DD,駆逐ロ級,Destroyer Ro-Class Elite,驅逐ロ級
+1516,DD,駆逐ハ級,Destroyer Ha-Class Elite,驅逐ハ級
+1517,DD,駆逐ニ級,Destroyer Ni-Class Elite,驅逐ニ級
+1518,CL,軽巡ホ級,Light Cruiser Ho-Class Elite,輕巡ホ級
+1519,CL,軽巡ヘ級,Light Cruiser He-Class Elite,輕巡ヘ級
+1520,CL,軽巡ト級,Light Cruiser To-Class Elite,輕巡ト級
+1521,CLT,雷巡チ級,Torpedo Cruiser Chi-Class Elite,雷巡チ級
+1522,CA,重巡リ級,Heavy Cruiser Ri-Class Elite,重巡リ級
+1523,CVL,軽母ヌ級,Light Carrier Nu-Class Elite,輕母ヌ級
+1524,BB,戦艦ル級,Battleship Ru-Class Elite,戰艦ル級
+1525,CV,空母ヲ級,Standard Carrier Wo-Class Elite,空母ヲ級
+1526,AP,輸送ワ級,Transport Ship Wa-Class Elite,輸送ワ級
+1527,CA,重巡リ級,Heavy Cruiser Ri-Class Flagship,重巡リ級
+1528,CV,空母ヲ級,Standard Carrier Wo-Class Flagship,空母ヲ級
+1529,BB,戦艦ル級,Battleship Ru-Class Flagship,戰艦ル級
+1530,SS,潜水カ級,Submarine Ka-Class,潛水カ級
+1531,SS,潜水ヨ級,Submarine Yo-Class,潛水ヨ級
+1532,SS,潜水カ級,Submarine Ka-Class Elite,潛水カ級
+1533,SS,潜水ヨ級,Submarine Yo-Class Elite,潛水ヨ級
+1534,SS,潜水カ級,Submarine Ka-Class Flagship,潛水カ級
+1535,SS,潜水ヨ級,Submarine Yo-Class Flagship,潛水ヨ級
 1536,BBV,浮遊要塞,Floating Fortress,浮遊要塞
 1537,BBV,浮遊要塞,Floating Fortress II,浮遊要塞
 1538,BBV,浮遊要塞,Floating Fortress III,浮遊要塞
 1539,BBV,泊地棲鬼,Anchorage Demon,泊地棲鬼
 1540,BBV,泊地棲姫,Anchorage Princess,泊地棲姫
-1541,FBB,戦艦タ級,Battleship Ta-Class,
-1542,FBB,戦艦タ級,Battleship Ta-Class Elite,
-1543,FBB,戦艦タ級,Battleship Ta-Class Flagship,
+1541,FBB,戦艦タ級,Battleship Ta-Class,戰艦タ級
+1542,FBB,戦艦タ級,Battleship Ta-Class Elite,戰艦タ級
+1543,FBB,戦艦タ級,Battleship Ta-Class Flagship,戰艦タ級
 1544,BBV,装甲空母鬼,Armored Carrier Demon,裝甲空母鬼
 1545,BBV,装甲空母姫,Armored Carrier Princess,裝甲空母姫
 1546,BBV,南方棲鬼,Southern Demon,南方棲鬼
@@ -50,31 +50,31 @@
 1549,BBV,護衛要塞,Escort Fortress,護衞要塞
 1550,BBV,護衛要塞,Escort Fortress II,護衞要塞
 1551,BBV,護衛要塞,Escort Fortress III,護衞要塞
-1552,DD,駆逐ロ級,Destroyer Ro-Class Flagship,
-1553,DD,駆逐ハ級,Destroyer Ha-Class Flagship,
-1554,CL,軽巡ホ級,Light Cruiser Ho-Class Flagship,
-1555,CL,軽巡ヘ級,Light Cruiser He-Class Flagship,
+1552,DD,駆逐ロ級,Destroyer Ro-Class Flagship,驅逐ロ級
+1553,DD,駆逐ハ級,Destroyer Ha-Class Flagship,驅逐ハ級
+1554,CL,軽巡ホ級,Light Cruiser Ho-Class Flagship,輕巡ホ級
+1555,CL,軽巡ヘ級,Light Cruiser He-Class Flagship,輕巡ヘ級
 1556,BBV,飛行場姫,Airfield Princess,飛行場姫
 1557,BB,戦艦棲姫,Battleship Princess,戰艦棲姫
-1558,AP,輸送ワ級,Transport Ship Wa-Class Flagship,
-1559,CLT,雷巡チ級,Torpedo Cruiser Chi-Class Flagship,
-1560,CVL,軽母ヌ級,Light Carrier Nu-Class Flagship,
-1561,BBV,戦艦レ級,Battleship Re-Class,
-1562,BBV,戦艦レ級,Battleship Re-Class Elite,
-1564,DD,駆逐イ級,Destroyer I-Class Flagship,
-1565,CV,空母ヲ級改,Standard Carrier Wo-Class Kai Flagship,
-1566,CA,重巡リ級改,Heavy Cruiser Ri-Class Kai Flagship,
-1567,BB,戦艦ル級改,Battleship Ru-Class Kai Flagship,
-1570,SS,潜水ソ級,Submarine So-Class,
-1571,SS,潜水ソ級,Submarine So-Class Elite,
-1572,SS,潜水ソ級,Submarine So-Class Flagship,
+1558,AP,輸送ワ級,Transport Ship Wa-Class Flagship,輸送ワ級
+1559,CLT,雷巡チ級,Torpedo Cruiser Chi-Class Flagship,雷巡チ級
+1560,CVL,軽母ヌ級,Light Carrier Nu-Class Flagship,輕母ヌ級
+1561,BBV,戦艦レ級,Battleship Re-Class,戰艦レ級
+1562,BBV,戦艦レ級,Battleship Re-Class Elite,戰艦レ級
+1564,DD,駆逐イ級,Destroyer I-Class Flagship,驅逐イ級
+1565,CV,空母ヲ級改,Standard Carrier Wo-Class Kai Flagship,空母ヲ級改
+1566,CA,重巡リ級改,Heavy Cruiser Ri-Class Kai Flagship,重巡リ級改
+1567,BB,戦艦ル級改,Battleship Ru-Class Kai Flagship,戰艦ル級改
+1570,SS,潜水ソ級,Submarine So-Class,潛水ソ級
+1571,SS,潜水ソ級,Submarine So-Class Elite,潛水ソ級
+1572,SS,潜水ソ級,Submarine So-Class Flagship,潛水ソ級
 1573,BBV,港湾棲姫,Harbour Princess,港灣棲姫
 1574,BBV,離島棲鬼,Isolated Island Demon,離島棲鬼
-1575,DD,駆逐イ級後期型,Destroyer I-Class Late Model,
-1576,DD,駆逐ロ級後期型,Destroyer Ro-Class Late Model,
-1577,DD,駆逐ハ級後期型,Destroyer Ha-Class Late Model,
-1578,DD,駆逐ニ級後期型,Destroyer Ni-Class Late Model,
-1579,CV,空母ヲ級,Standard Carrier Wo-Class Flagship II,
+1575,DD,駆逐イ級後期型,Destroyer I-Class Late Model,驅逐イ級後期型
+1576,DD,駆逐ロ級後期型,Destroyer Ro-Class Late Model,驅逐ロ級後期型
+1577,DD,駆逐ハ級後期型,Destroyer Ha-Class Late Model,驅逐ハ級後期型
+1578,DD,駆逐ニ級後期型,Destroyer Ni-Class Late Model,驅逐ニ級後期型
+1579,CV,空母ヲ級,Standard Carrier Wo-Class Flagship II,空母ヲ級
 1581,BBV,北方棲姫,Northern Princess,北方棲姫
 1582,BBV,北方棲姫,Northern Princess II,北方棲姫
 1583,BBV,中間棲姫,Midway Princess,中間棲姫
@@ -85,10 +85,10 @@
 1588,BBV,北方棲姫,Northern Princess IV,北方棲姫
 1589,BBV,北方棲姫,Northern Princess V,北方棲姫
 1590,BBV,北方棲姫,Northern Princess VI,北方棲姫
-1591,CL,軽巡ツ級,Light Cruiser Tsu-Class,
-1592,CL,軽巡ツ級,Light Cruiser Tsu-Class Elite,
-1594,CA,重巡ネ級,Heavy Cruiser Ne-Class,
-1595,CA,重巡ネ級,Heavy Cruiser Ne-Class Elite,
+1591,CL,軽巡ツ級,Light Cruiser Tsu-Class,輕巡ツ級
+1592,CL,軽巡ツ級,Light Cruiser Tsu-Class Elite,輕巡ツ級
+1594,CA,重巡ネ級,Heavy Cruiser Ne-Class,重巡ネ級
+1595,CA,重巡ネ級,Heavy Cruiser Ne-Class Elite,重巡ネ級
 1597,DD,駆逐棲姫,Destroyer Princess,驅逐棲姫
 1598,DD,駆逐棲姫,Destroyer Princess II,驅逐棲姫
 1599,CV,空母水鬼,Aircraft Carrier Water Demon,空母水鬼
@@ -106,17 +106,17 @@
 1611,BBV,泊地水鬼,Anchorage Water Demon III,泊地水鬼
 1612,BBV,泊地水鬼,Anchorage Water Demon IV,泊地水鬼
 1613,BBV,港湾棲姫,Harbour Princess II,港灣棲姫
-1614,CV,空母ヲ級,Standard Carrier Wo-Class Flagship III,
-1615,CV,空母ヲ級,Standard Carrier Wo-Class Flagship IV,
-1616,CV,空母ヲ級改,Standard Carrier Wo-Class Kai Flagship II,
-1617,CV,空母ヲ級改,Standard Carrier Wo-Class Kai Flagship III,
-1618,CV,空母ヲ級改,Standard Carrier Wo-Class Kai Flagship IV,
+1614,CV,空母ヲ級,Standard Carrier Wo-Class Flagship III,空母ヲ級
+1615,CV,空母ヲ級,Standard Carrier Wo-Class Flagship IV,空母ヲ級
+1616,CV,空母ヲ級改,Standard Carrier Wo-Class Kai Flagship II,空母ヲ級改
+1617,CV,空母ヲ級改,Standard Carrier Wo-Class Kai Flagship III,空母ヲ級改
+1618,CV,空母ヲ級改,Standard Carrier Wo-Class Kai Flagship IV,空母ヲ級改
 1619,CV,空母棲鬼,Aircraft Carrier Demon II,空母棲鬼
 1620,CV,空母棲姫,Aircraft Carrier Princess II,空母棲姫
-1621,DD,駆逐イ級後期型,Destroyer I-Class Late Model Elite,
-1622,DD,駆逐ロ級後期型,Destroyer Ro-Class Late Model Elite,
-1623,DD,駆逐ハ級後期型,Destroyer Ha-Class Late Model Elite,
-1624,DD,駆逐ニ級後期型,Destroyer Ni-Class Late Model Elite,
+1621,DD,駆逐イ級後期型,Destroyer I-Class Late Model Elite,驅逐イ級後期型
+1622,DD,駆逐ロ級後期型,Destroyer Ro-Class Late Model Elite,驅逐ロ級後期型
+1623,DD,駆逐ハ級後期型,Destroyer Ha-Class Late Model Elite,驅逐ハ級後期型
+1624,DD,駆逐ニ級後期型,Destroyer Ni-Class Late Model Elite,驅逐ニ級後期型
 1625,AV,水母棲姫,Seaplane Tender Princess,水母棲姫
 1626,AV,水母棲姫,Seaplane Tender Princess II,水母棲姫
 1627,AV,水母棲姫,Seaplane Tender Princess III,水母棲姫
@@ -206,8 +206,8 @@
 1711,CV,深海海月姫,Abyssal Jellyfish Princess,深海海月姫
 1712,CV,深海海月姫,Abyssal Jellyfish Princess II,深海海月姫
 1713,CV,深海海月姫,Abyssal Jellyfish Princess III,深海海月姫
-1714,CV,空母ヲ級改,Standard Carrier Wo-Class Kai Flagship V,
-1715,CV,空母ヲ級改,Standard Carrier Wo-Class Kai Flagship VI,
+1714,CV,空母ヲ級改,Standard Carrier Wo-Class Kai Flagship V,空母ヲ級改
+1715,CV,空母ヲ級改,Standard Carrier Wo-Class Kai Flagship VI,空母ヲ級改
 1716,BBV,深海双子棲姫,Abyssal Twin Princesses,深海雙子棲姫
 1717,BBV,深海双子棲姫,Abyssal Twin Princesses II,深海雙子棲姫
 1718,BBV,深海双子棲姫,Abyssal Twin Princesses III,深海雙子棲姫
@@ -226,8 +226,8 @@
 1731,BBV,北方水姫-壊,Northern Water Princess Damaged,北方水姫-壞
 1732,BBV,北方水姫-壊,Northern Water Princess Damaged II,北方水姫-壞
 1733,BBV,北方水姫-壊,Northern Water Princess Damaged III,北方水姫-壞
-1734,CVL,軽母ヌ級改,Light Carrier Nu-Class Kai Elite,
-1735,CVL,軽母ヌ級改,Light Carrier Nu-Class Kai Flagship,
+1734,CVL,軽母ヌ級改,Light Carrier Nu-Class Kai Elite,輕母ヌ級改
+1735,CVL,軽母ヌ級改,Light Carrier Nu-Class Kai Flagship,輕母ヌ級改
 1736,SS,潜水新棲姫,New Submarine Princess Flagship,潛水新棲姫
 1737,SS,潜水新棲姫,New Submarine Princess Flagship II,潛水新棲姫
 1738,SS,潜水新棲姫,New Submarine Princess Flagship III,潛水新棲姫
@@ -253,12 +253,12 @@
 1758,BBV,欧州棲姫-壊,European Princess Damaged,歐洲棲姫-壞
 1759,BBV,欧州棲姫-壊,European Princess Damaged II,歐洲棲姫-壞
 1760,BBV,欧州棲姫-壊,European Princess Damaged III,歐洲棲姫-壞
-1761,CAV,重巡ネ級,Heavy Cruiser Ne-Class Flagship,
-1762,CVL,軽母ヌ級,Light Carrier Nu-Class Elite II,
-1763,CVL,軽母ヌ級,Light Carrier Nu-Class Flagship II,
-1764,CVL,軽母ヌ級,Light Carrier Nu-Class Flagship III,
-1765,CVL,軽母ヌ級改,Light Carrier Nu-Class Kai Elite II,
-1766,CVL,軽母ヌ級改,Light Carrier Nu-Class Kai Flagship II,
+1761,CAV,重巡ネ級,Heavy Cruiser Ne-Class Flagship,重巡ネ級
+1762,CVL,軽母ヌ級,Light Carrier Nu-Class Elite II,輕母ヌ級
+1763,CVL,軽母ヌ級,Light Carrier Nu-Class Flagship II,輕母ヌ級
+1764,CVL,軽母ヌ級,Light Carrier Nu-Class Flagship III,輕母ヌ級
+1765,CVL,軽母ヌ級改,Light Carrier Nu-Class Kai Elite II,輕母ヌ級改
+1766,CVL,軽母ヌ級改,Light Carrier Nu-Class Kai Flagship II,輕母ヌ級改
 1767,BBV,海峡夜棲姫,Night Strait Princesses,海峽夜棲姫
 1768,BBV,海峡夜棲姫,Night Strait Princesses II,海峽夜棲姫
 1769,BBV,海峡夜棲姫,Night Strait Princesses III,海峽夜棲姫
@@ -268,11 +268,11 @@
 1773,BBV,防空埋護姫,Entombed Anti-Air Guardian Princess,防空埋護姫
 1774,BBV,防空埋護姫,Entombed Anti-Air Guardian Princess II,防空埋護姫
 1775,BBV,防空埋護姫,Entombed Anti-Air Guardian Princess III,防空埋護姫
-1776,CVL,軽母ヌ級,Light Carrier Nu-Class Elite III,
-1777,CVL,軽母ヌ級,Light Carrier Nu-Class Elite IV,
-1778,CVL,軽母ヌ級改,Light Carrier Nu-Class Kai Elite III,
-1779,CVL,軽母ヌ級改,Light Carrier Nu-Class Kai Flagship III,
-1780,CVL,軽母ヌ級改,Light Carrier Nu-Class Kai Flagship IV,
+1776,CVL,軽母ヌ級,Light Carrier Nu-Class Elite III,輕母ヌ級
+1777,CVL,軽母ヌ級,Light Carrier Nu-Class Elite IV,輕母ヌ級
+1778,CVL,軽母ヌ級改,Light Carrier Nu-Class Kai Elite III,輕母ヌ級改
+1779,CVL,軽母ヌ級改,Light Carrier Nu-Class Kai Flagship III,輕母ヌ級改
+1780,CVL,軽母ヌ級改,Light Carrier Nu-Class Kai Flagship IV,輕母ヌ級改
 1781,CV,空母棲姫,Aircraft Carrier Princess III,空母棲姫
 1782,CV,空母棲姫,Aircraft Carrier Princess IV,空母棲姫
 1783,CVL,護衛棲水姫,Escort Water Princess,護衞棲水姫
@@ -353,7 +353,7 @@
 1859,DD,駆逐ニ級改後期型,Destroyer Ni-Class Kai Late Model,
 1860,DD,駆逐ニ級改後期型,Destroyer Ni-Class Kai Late Model Elite,
 1861,DD,駆逐ニ級改後期型,Destroyer Ni-Class Kai Late Model Flagship,
-1862,CL,軽巡ツ級,Light Cruiser Tsu-Class Flagship,
+1862,CL,軽巡ツ級,Light Cruiser Tsu-Class Flagship,輕巡ツ級
 1863,CA,重巡棲姫,Heavy Cruiser Princess VII,重巡棲姫
 1864,CA,重巡棲姫,Heavy Cruiser Princess VIII,重巡棲姫
 1865,BBV,北方棲妹,Northern Little Sister,北方棲妹
@@ -389,14 +389,14 @@
 1895,CA,重巡ネ級改,Heavy Cruiser Ne-Class Kai,
 1896,CA,重巡ネ級改,Heavy Cruiser Ne-Class Kai II,
 1897,CA,重巡ネ級改,Heavy Cruiser Ne-Class Kai III,
-1898,FBB,バタビア沖棲姫,Batavia Princess,
-1899,FBB,バタビア沖棲姫,Batavia Princess II,
-1900,FBB,バタビア沖棲姫,Batavia Princess III,
-1901,FBB,バタビア沖棲姫-壊,Batavia Princess Damaged,
-1902,FBB,バタビア沖棲姫-壊,Batavia Princess Damaged II,
-1903,FBB,バタビア沖棲姫-壊,Batavia Princess Damaged III,
-1904,CL,軽巡ヘ級改,Light Cruiser He-Class Kai Flagship,
-1905,CL,軽巡ヘ級改,Light Cruiser He-Class Kai Flagship II,
+1898,FBB,バタビア沖棲姫,Batavia Princess,巴達維亞沖棲姫
+1899,FBB,バタビア沖棲姫,Batavia Princess II,巴達維亞沖棲姫
+1900,FBB,バタビア沖棲姫,Batavia Princess III,巴達維亞沖棲姫
+1901,FBB,バタビア沖棲姫-壊,Batavia Princess Damaged,巴達維亞沖棲姫-壞
+1902,FBB,バタビア沖棲姫-壊,Batavia Princess Damaged II,巴達維亞沖棲姫-壞
+1903,FBB,バタビア沖棲姫-壊,Batavia Princess Damaged III,巴達維亞沖棲姫-壞
+1904,CL,軽巡ヘ級改,Light Cruiser He-Class Kai Flagship,輕巡ヘ級改
+1905,CL,軽巡ヘ級改,Light Cruiser He-Class Kai Flagship II,輕巡ヘ級改
 1906,CV,空母棲姫改,Aircraft Carrier Princess Kai,空母棲姫改
 1907,CV,空母棲姫改,Aircraft Carrier Princess Kai II,空母棲姫改
 1908,CV,空母棲姫改,Aircraft Carrier Princess Kai III,空母棲姫改
@@ -489,7 +489,7 @@
 1995,BBV,集積地棲姫II-壊,Supply Depot Princess B Damaged IV,集積地棲姫II-壞
 1996,SS,潜水棲姫改II,Submarine Princess Kai B Flagship IV,潛水棲姫改II
 1997,CV,空母棲姫改,Aircraft Carrier Princess Kai IV,空母棲姫改
-1998,CL,軽巡ト級,Light Cruiser To-Class Flagship,
+1998,CL,軽巡ト級,Light Cruiser To-Class Flagship,輕巡ト級
 1999,CA,重巡リ級II,Heavy Cruiser Ri-Class B Flagship,
 2000,FBB,ルンガ沖重巡棲姫,Lunga Point Heavy Cruiser Princess,
 2001,FBB,ルンガ沖重巡棲姫,Lunga Point Heavy Cruiser Princess II,
@@ -503,7 +503,7 @@
 2009,CL,軽巡新棲姫-壊,New Light Cruiser Princess Damaged,輕巡新棲姫-壞
 2010,CL,軽巡新棲姫-壊,New Light Cruiser Princess Damaged II,輕巡新棲姫-壞
 2011,CL,軽巡新棲姫-壊,New Light Cruiser Princess Damaged III,輕巡新棲姫-壞
-2012,CL,軽巡ト級,Light Cruiser To-Class Elite II,
+2012,CL,軽巡ト級,Light Cruiser To-Class Elite II,輕巡ト級
 2013,AP,輸送ワ級II,Transport Ship Wa-Class B Elite,
 2014,AP,輸送ワ級II,Transport Ship Wa-Class B Flagship,
 2015,BBV,集積地棲姫II バカンスmode,Supply Depot Princess B Vacation Mode,
@@ -550,10 +550,10 @@
 2056,SS,潜水鮫水鬼-壊,Submarine Shark Water Demon Flagship Damaged,潛水鮫水鬼-壞
 2057,SS,潜水鮫水鬼-壊,Submarine Shark Water Demon Flagship Damaged II,潛水鮫水鬼-壞
 2058,SS,潜水鮫水鬼-壊,Submarine Shark Water Demon Flagship Damaged III,潛水鮫水鬼-壞
-2059,CVL,ヒ船団棲姫,Hi Convoy Princess,
-2060,CVL,ヒ船団棲姫,Hi Convoy Princess II,
-2061,CVL,ヒ船団棲姫-壊,Hi Convoy Princess Damaged,
-2062,CVL,ヒ船団棲姫-壊,Hi Convoy Princess Damaged II,
+2059,CVL,ヒ船団棲姫,Hi Convoy Princess,ヒ船團棲姫
+2060,CVL,ヒ船団棲姫,Hi Convoy Princess II,ヒ船團棲姫
+2061,CVL,ヒ船団棲姫-壊,Hi Convoy Princess Damaged,ヒ船團棲姫-壞
+2062,CVL,ヒ船団棲姫-壊,Hi Convoy Princess Damaged II,ヒ船團棲姫-壞
 2063,DD,深海梅棲姫,Abyssal Plum Princess,深海梅棲姫
 2064,DD,深海梅棲姫,Abyssal Plum Princess II,深海梅棲姫
 2065,DD,深海梅棲姫,Abyssal Plum Princess III,深海梅棲姫
@@ -800,7 +800,7 @@
 2307,BBV,飛行場棲姫,Occupied Airfield Princess,飛行場棲姫
 2308,BBV,飛行場棲姫,Occupied Airfield Princess II,飛行場棲姫
 2309,BBV,飛行場棲姫,Occupied Airfield Princess III,飛行場棲姫
-2310,CVL,軽母ヌ級,Light Carrier Nu-Class Elite V,
+2310,CVL,軽母ヌ級,Light Carrier Nu-Class Elite V,輕母ヌ級
 2311,CAV,重巡新棲姫,New Heavy Cruiser Princess,重巡新棲姫
 2312,CAV,重巡新棲姫,New Heavy Cruiser Princess II,重巡新棲姫
 2313,CAV,重巡新棲姫,New Heavy Cruiser Princess III,重巡新棲姫

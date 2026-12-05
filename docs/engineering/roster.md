@@ -21,6 +21,8 @@ worker 會頻繁休眠重啟、反覆付解析成本。**註冊不得搬回 `ui-
 （`utils/name-search-data.ts`，同一個產生器從 CSV 的 `name_ja`／`yomi_ja` 產生，與 start2 的 `api_name`／`api_yomi`
 逐筆一致），再加上呼叫端手上的名稱（封包原名、顯示名，新艦尚未進 CSV 時靠它們），與介面語言無關。
 所以華語介面輸入 yahagi、やはぎ、ヤハギ 都找得到矢矧；外國艦的日文原名是拉丁字母（Warspite），也能用片假名讀音找到。
+深海棲艦只收華語與英文譯名都齊的（三語都搜得到才收），只有原名、沒有讀音（CSV 的讀音欄對深海棲艦是 elite／flagship）；
+目前齊全的是名稱全漢字的，以及常規海域會出現的（常規導航的艦名搜尋用）。之後補了 `name_tw` 重跑產生器就會進索引。
 `searchKey()`（`utils/search-key.ts`，不匯入資料表，背景頁經任務模組匯入也不會帶進艦名索引）是兩邊共用的正規化：全形＝半形、去拉丁變音符號、小寫、片假名轉平假名、去空白與標點、羅馬字長音
 不分寫法（ou→o、uu→u、oo→o），所以 Yuudachi／yudachi、I-168／i168、Samuel B.Roberts／samuelbroberts 都視為相同。
 艦型搜尋（`utils/ship-class.ts`）、道具搜尋（`utils/item-catalog.ts`）、任務導覽搜尋（`normalizeQuestSearch()`）與遠征紀錄搜尋用同一個正規化；艦型另比對代表艦（艦型中図鑑番號最小者，`GameState.classRepresentativeId()`）的三語名稱與讀音，所以「あがの」找得到阿賀野型。讀音索引只給搜尋用、獨立成檔，

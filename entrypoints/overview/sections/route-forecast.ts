@@ -19,7 +19,8 @@ import { ROUTE_SUGGESTIONS } from '@/utils/route-suggestions';
 import { expandSuggestRoute, suggestionsFor, suggestRouteHops, type SuggestBlock, type SuggestComp } from '@/utils/route-suggest';
 import { losNeeds, nodeAir, routeAir, type LosNeed, type NodeAir } from '@/utils/route-needs';
 import { DROP_SHIP_JA, ROUTE_ITEMS, ROUTE_NODES } from '@/utils/route-nodes-data';
-import { findDrops } from '@/utils/route-drops';
+import { findDrops, findEnemies } from '@/utils/route-ship-search';
+import { SHIP_JA } from '@/utils/name-search-data';
 import { localizeShip } from '@/utils/gamedata-i18n';
 import { buildStypeLabels, stypeDisplayLabel } from '@/utils/stype-label';
 import { esc, loadJsonPrefs, saveJsonPrefs } from '../lib';
@@ -453,18 +454,38 @@ function needsHtml(map: string, node: string, los: readonly LosNeed[]): string {
     return `<h3>${esc(t('route.needs', { node }))}</h3><ul class="rf-needs">${items.join('')}</ul>`;
 }
 
-const DROP_LIST_MAX = 12;
+const FIND_LIST_MAX = 12;
 
-/** 稀有掉落搜尋結果：每艘艦一列，列出會掉的海域與節點（點了跳過去）。 */
-function dropResultsHtml(query: string): string {
-    const found = findDrops(query);
-    if (!found.length) return `<p class="rf-note">${esc(t('route.drop.none'))}</p>`;
-    const rows = found.slice(0, DROP_LIST_MAX).map(({ id, hits }) => {
-        const chips = hits.map((h) => `<button type="button" class="rf-wchip rf-drop-hit${h.limited ? ' rf-drop-limited' : ''}" data-map="${esc(h.map)}" data-node="${esc(h.node)}"${h.limited ? ` title="${esc(t('route.drop.limited'))}"` : ''}>${esc(`${h.map} ${h.node}`)}${h.limited ? `<span class="rf-drop-tag">${esc(t('route.drop.limitedTag'))}</span>` : ''}</button>`).join('');
+/**
+ * 敵艦種類的顯示名：搜尋結果把 elite／flagship 歸為一種，但只有 elite／flagship 形態的種類（空母ヲ級改等）
+ * 取到的英文名帶這個字尾（Light Carrier Nu-Class Kai Elite），所以拿掉；華語與日文名本來就沒有。
+ */
+const enemyName = (id: number) => localizeShip(id, SHIP_JA[id]?.[0]).replace(/\s+(?:Elite|Flagship)(?:\s+[IVX]+)?$/, '');
+
+const hitChip = (map: string, node: string, label: string, extra = '', title = '') =>
+    `<button type="button" class="rf-wchip rf-drop-hit" data-map="${esc(map)}" data-node="${esc(node)}"${title ? ` title="${esc(title)}"` : ''}>${esc(label)}${extra}</button>`;
+
+/** 一組搜尋結果：標題＋每艘艦一列（超過上限提示輸入更完整的名稱）。 */
+function findGroupHtml(titleKey: string, moreKey: string, rows: readonly string[]): string {
+    if (!rows.length) return '';
+    const more = rows.length > FIND_LIST_MAX ? `<p class="rf-note">${esc(t(moreKey, { n: rows.length - FIND_LIST_MAX }))}</p>` : '';
+    return `<h3 class="rf-find-h">${esc(t(titleKey))}</h3><ul class="rf-drop-list">${rows.slice(0, FIND_LIST_MAX).join('')}</ul>${more}`;
+}
+
+/** 艦名搜尋結果：會掉落這艘艦的節點、會出現這種深海棲艦的節點（點了跳過去）。 */
+function findResultsHtml(query: string): string {
+    const drops = findDrops(query).map(({ id, hits }) => {
+        const chips = hits.map((h) => hitChip(h.map, h.node, `${h.map} ${h.node}`,
+            h.limited ? `<span class="rf-drop-tag">${esc(t('route.drop.limitedTag'))}</span>` : '', h.limited ? t('route.drop.limited') : '')).join('');
         return `<li><b class="rf-drop-name">${esc(shipList([id]))}</b><span class="rf-drop-hits">${chips}</span></li>`;
-    }).join('');
-    const more = found.length > DROP_LIST_MAX ? `<p class="rf-note">${esc(t('route.drop.more', { n: found.length - DROP_LIST_MAX }))}</p>` : '';
-    return `<ul class="rf-drop-list">${rows}</ul>${more}`;
+    });
+    const enemies = findEnemies(query).map(({ id, maps }) => {
+        const groups = maps.map(({ map, nodes }) =>
+            `<span class="rf-enemy-map"><span class="rf-enemy-mapname">${esc(map)}</span>${nodes.map((n) => hitChip(map, n, n)).join('')}</span>`).join('');
+        return `<li><b class="rf-drop-name">${esc(enemyName(id))}</b><span class="rf-drop-hits">${groups}</span></li>`;
+    });
+    if (!drops.length && !enemies.length) return `<p class="rf-note">${esc(t('route.drop.none'))}</p>`;
+    return findGroupHtml('route.find.drops', 'route.drop.more', drops) + findGroupHtml('route.find.enemies', 'route.find.moreEnemies', enemies);
 }
 
 /** 這張圖資源點可撿到的道具（海域概要）。 */
@@ -594,7 +615,7 @@ export const routeForecastSection: OverviewSection = {
                 <div class="rf-world-foot"><span class="rf-note">${esc(t('route.worldHint'))}</span><button type="button" class="ov-btn rf-world-close">${esc(t('route.worldDone'))}</button></div>
             </div></details>
             <label class="rs-inline rf-stage-wrap" hidden><span>${esc(t('route.stage'))}</span><select class="rf-stage"></select></label>
-            <label class="rs-inline rf-drop-find"><span>${esc(t('route.drop.search'))}</span><input class="rs-search rf-drop-q" type="search" autocomplete="off" placeholder="${esc(t('route.drop.placeholder'))}"></label>
+            <label class="rs-inline rf-drop-find"><span>${esc(t('route.drop.search'))}</span><input class="rs-search rf-drop-q" type="search" autocomplete="off" placeholder="${esc(t('route.drop.placeholder'))}" title="${esc(t('route.drop.tip'))}"></label>
         </div><div class="rf-drop" hidden></div><div class="rf-body"><section class="rf-mapcard"><div class="ov-empty">${esc(t('ov.loading'))}</div></section>
             <aside class="rf-side"><div class="rf-fleet-head"><span class="rf-fleet-label">${esc(t('route.currentFleet'))}</span>
                 <div class="rf-fleet-tabs" role="group" aria-label="${esc(t('route.fleet'))}">${[0, 1, 2, 3].map((i) =>
@@ -731,11 +752,11 @@ export const routeForecastSection: OverviewSection = {
         mapSel.addEventListener('change', () => {
             prefs.map = mapSel.value; selected = null; saveJsonPrefs(PREFS_KEY, prefs); syncStage(); draw(); drawSuggest();
         });
-        // 稀有掉落搜尋：只重畫結果區，輸入框不重建
+        // 艦名搜尋（掉落艦、敵艦）：只重畫結果區，輸入框不重建
         dropQ.addEventListener('input', () => {
             const query = dropQ.value;
             dropBox.hidden = !query.trim();
-            dropBox.innerHTML = query.trim() ? dropResultsHtml(query) : '';
+            dropBox.innerHTML = query.trim() ? findResultsHtml(query) : '';
         });
         dropBox.addEventListener('click', (event) => {
             const hit = (event.target as Element).closest<HTMLButtonElement>('.rf-drop-hit');

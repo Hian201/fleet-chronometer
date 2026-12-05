@@ -9,7 +9,7 @@
 兩層都補不到的（日文原名含假名，見 fill-mechanical-tw.py 開頭說明）留空，回退封包日文名。
 輸出：utils/gamedata-names.ts —— SHIP_NAMES／GEAR_NAMES，形狀為
       utils/gamedata-i18n.ts 的 NameTable（Record<masterId, Partial<Record<Lang,string>>>）
-      utils/name-search-data.ts —— 搜尋用的日文原名與讀音（艦娘）、日文原名（裝備），只給 utils/name-search.ts；
+      utils/name-search-data.ts —— 搜尋用的日文原名與讀音（艦娘）、日文原名（譯名齊全的深海棲艦、裝備），只給 utils/name-search.ts；
       顯示名稱不經這裡（日文顯示仍用封包原名），所以分開一檔，不用搜尋的頁面不必帶它
 
 只寫「有值」的語言欄——缺譯不補空字串，讓 localizeShip()/localizeGear() 的既有 fallback
@@ -84,9 +84,13 @@ export const GEAR_NAMES: NameTable = {{
 }};
 """, encoding='utf-8')
 
-    # 搜尋索引：艦娘只收玩家艦（深海棲艦沒有搜尋情境），裝備只收玩家裝備（id < 1500）
+    # 搜尋索引：玩家艦收原名＋讀音；深海棲艦只收華語與英文譯名都齊的（三語都搜得到才收，讀音欄是
+    # elite／flagship 不是讀音，不收）；裝備只收玩家裝備（id < 1500）
     ships = {int(r['master_id']): [r['name_ja'].strip(), r['yomi_ja'].strip()]
              for r in read_rows('ship-names-i18n-player.csv') if r['name_ja'].strip()}
+    ships.update({int(r['master_id']): [r['name_ja'].strip()]
+                  for r in read_rows('ship-names-i18n-enemy.csv')
+                  if r['name_ja'].strip() and r['name_tw'].strip() and r['name_en'].strip()})
     gears = {int(r['master_id']): r['name_ja'].strip()
              for r in gear_rows if int(r['master_id']) < 1500 and r['name_ja'].strip()}
     ship_lines = '\n'.join(f'    {mid}: {json.dumps([n for n in v if n], ensure_ascii=False)},' for mid, v in sorted(ships.items()))
@@ -96,7 +100,7 @@ export const GEAR_NAMES: NameTable = {{
 // **本檔由 tools/gamedata-names/generate.py 產生，請勿手改**——來源是 samples/i18n/*.csv 的 name_ja／yomi_ja 欄
 // （與 start2 api_name／api_yomi 逐筆一致）。繁中與英文名在 utils/gamedata-names.ts；三者合起來的搜尋見 utils/name-search.ts。
 
-/** 艦娘 master id → [日文原名, 讀音]（讀音是平假名，外國艦是片假名）。 */
+/** 艦船 master id → [日文原名, 讀音]（讀音是平假名，外國艦是片假名）；深海棲艦（id ≥ 1500）只有原名。 */
 export const SHIP_JA: Readonly<Record<number, readonly string[]>> = {{
 {ship_lines}
 }};
