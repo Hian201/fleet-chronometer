@@ -8,7 +8,7 @@ import type { GameState } from '@/utils/state';
 import { akashiToday, akashiUnconfirmed, jstWeekday, type AkashiTodayRow } from '@/utils/akashi-schedule';
 import { groupHelpers, heldGearCounts, ownedShipMasterIds } from '@/utils/akashi-owned';
 import { esc, gearIconHtml } from '@/utils/html-escape';
-import { gearMatchesQuery } from '@/utils/gamedata-i18n';
+import { gearMatchesQuery } from '@/utils/name-search';
 import { t } from '@/utils/ui-i18n';
 
 /** 右側最多直接顯示幾艘改修秘書艦；其餘只收進 title，列高不因艦名多寡而變。 */
@@ -42,7 +42,7 @@ export function factoryTodayView(state: GameState, now: number, open: TodayOpen 
         return { head: esc(day), list: `<div class="empty">${esc(t('factory.todayNoData'))}</div>`, foot: '' };
     }
     const searching = query.trim() !== '';
-    const matches = (mst: number) => gearMatchesQuery(mst, state.gearNameJa(mst), query);
+    const matches = (mst: number) => gearMatchesQuery(mst, query, state.gearNameJa(mst));
     const all = akashiToday(weekday, held, ownedShipMasterIds(state)).filter(row => matches(row.gearMst));
     const ready = all.filter(row => row.solo || row.helpers.some(helper => helper.owned));
     const blocked = all.filter(row => !ready.includes(row));

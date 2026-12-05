@@ -16,6 +16,7 @@
 // · 艦種 id：`api_mst_stype` 22 種。注意「高速戦艦」**不是艦種**——id 8 與 9 都叫「戦艦」，
 //   高速/低速要靠 api_soku 合判，故本檔把它做成航速篩選 × 艦種篩選的組合，不另立艦種。
 
+import { shipMatchesQuery } from './name-search';
 import { NATIONS, type Nation } from './ship-nationality';
 
 /** 裝備類別 id（`api_mst_slotitem_equiptype`），已用真實 start2 核對名稱。 */
@@ -73,6 +74,8 @@ export const emptyFilter = (): ShipFilterState => ({
 export interface FilterableShip {
     id: number;
     name: string;
+    /** 艦船 master id：名稱搜尋用它查三語名稱（utils/name-search.ts）；未提供時只比對 name。 */
+    masterId?: number;
     stypeId: number;
     /** 艦型 api_ctype；0 或未提供＝不可考。 */
     ctype?: number;
@@ -148,7 +151,6 @@ export function matchEquip(types: number[], f: EquipFilter): boolean {
 export function filterShips<T extends FilterableShip>(
     ships: T[], filter: ShipFilterState, sort: ShipSortKey = 'level',
 ): T[] {
-    const needle = filter.search.trim().toLocaleLowerCase();
     const stypes = new Set(filter.stypeIds);
     const ctypes = new Set(filter.ctypes ?? []);
     const nations = new Set(filter.nations);
@@ -161,7 +163,7 @@ export function filterShips<T extends FilterableShip>(
         && (nations.size === 0 || filterNationsOf(s).some(n => nations.has(n)))
         && matchEquip(s.equipTypes, filter.equip)
         && (filter.sallyArea == null || s.sallyArea === filter.sallyArea)
-        && (!needle || s.name.toLocaleLowerCase().includes(needle)));
+        && shipMatchesQuery(s.masterId, filter.search, s.name));
 
     return out.sort((a, b) => {
         if (sort === 'name') return a.name.localeCompare(b.name, undefined, { sensitivity: 'base' }) || compareGameOrder(a, b);

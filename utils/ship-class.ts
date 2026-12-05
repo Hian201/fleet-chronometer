@@ -23,6 +23,7 @@
 export type ShipClassLang = 'zh-TW' | 'ja' | 'en';
 
 import type { Nation } from './ship-nationality';
+import { namesMatch } from './name-search';
 
 export interface ShipClassDef {
     ja: string;
@@ -195,18 +196,15 @@ export function shipClassLabel(ctype: number, lang: ShipClassLang, fallbackRep?:
     return `#${ctype}`;
 }
 
-/** 艦型搜尋比對：大小寫不敏感，同時比對三語名稱、aliases、退路代表艦名與 ctype 編號。 */
+/**
+ * 艦型搜尋比對：三語名稱、aliases、退路代表艦名（正規化同 utils/name-search.ts 的 searchKey：
+ * 大小寫、全形半形、片假名平假名、羅馬字長音都不分）與 ctype 編號。
+ */
 export function matchShipClassQuery(ctype: number, query: string, fallbackRep?: string | null): boolean {
     const needle = query.trim().toLocaleLowerCase();
     if (!needle) return true;
     const entry = SHIP_CLASSES[ctype];
-    if (entry) {
-        if (entry.ja.toLocaleLowerCase().includes(needle)) return true;
-        if (entry['zh-TW'].toLocaleLowerCase().includes(needle)) return true;
-        if (entry.en.toLocaleLowerCase().includes(needle)) return true;
-        if (entry.aliases?.some(a => a.toLocaleLowerCase().includes(needle))) return true;
-    }
-    if (fallbackRep && fallbackRep.toLocaleLowerCase().includes(needle)) return true;
+    if (namesMatch([entry?.ja, entry?.['zh-TW'], entry?.en, ...entry?.aliases ?? [], fallbackRep ?? undefined], query)) return true;
     return `#${ctype}`.includes(needle);
 }
 

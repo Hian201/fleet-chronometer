@@ -2,6 +2,7 @@
 // 司令部等級不以目前 state 回填，明確顯示為不可考。
 import type { OverviewSection } from './types';
 import { db, type FactoryLogRow } from '@/utils/db';
+import { shipMatchesQuery } from '@/utils/name-search';
 import {
     buildLogCsvText, BuildLogImportError, importBuildLogRows, mergeBuildRows, parseBuildLogCsv,
 } from '@/utils/build-log-import';
@@ -9,7 +10,7 @@ import { reverseShipLookup } from '@/utils/drop-log-import';
 import { t } from '@/utils/ui-i18n';
 import { bindImportPanel, importPanelHtml, importToggleHtml } from '../import-panel';
 import {
-    copyWithFeedback, dateEnd, dateStart, downloadText, esc, fmtTs, fuzzyMatch,
+    copyWithFeedback, dateEnd, dateStart, downloadText, esc, fmtTs,
     loadJsonPrefs, matIconHtml, paginate, parseColumnIds, parsePageSize, saveJsonPrefs,
 } from '../lib';
 
@@ -139,8 +140,8 @@ export const buildLogSection: OverviewSection = {
             const from = dateStart(fromFilter.value);
             const to = dateEnd(toFilter.value);
             return rows.filter(row =>
-                fuzzyMatch(secretaryCell(row, ctx), secretaryFilter.value)
-                && fuzzyMatch(shipCell(row, ctx), shipFilter.value)
+                shipMatchesQuery(row.secretary || undefined, secretaryFilter.value, secretaryCell(row, ctx))
+                && shipMatchesQuery(row.shipMst || undefined, shipFilter.value, shipCell(row, ctx))
                 && (from == null || row.ts >= from) && (to == null || row.ts <= to));
         };
         const draw = () => {

@@ -4,6 +4,7 @@
 // 鎖定／快照／觀測規則同 utils/event-plan.ts；本檔只負責 DOM。
 import type { OverviewSection, SectionContext } from './types';
 import type { GameState, OwnedShipView } from '@/utils/state';
+import { shipMatchesQuery } from '@/utils/name-search';
 import { db, type EventPlanRow } from '@/utils/db';
 import {
     ensureUniqueStageKeys, establishedTags, grantedTagsOf, isEventBoardExpired, liveEventAreas,
@@ -54,6 +55,8 @@ const EQUIP_KEYS: Record<EquipFilter, string> = {
 interface BoardShip {
     id: number;
     name: string;
+    /** 艦船 master id（三語名稱搜尋用）；查不到時為 undefined。 */
+    masterId?: number;
     lv: number;
     stypeId: number;
     sallyArea: number;
@@ -343,7 +346,7 @@ export const tagBoardSection: OverviewSection = {
             boardShips = ships.map(s => {
                 const o = ownedById.get(s.id);
                 return {
-                    id: s.id, name: s.name, lv: o?.lv ?? 0,
+                    id: s.id, name: s.name, masterId: o?.masterId, lv: o?.lv ?? 0,
                     stypeId: o?.stypeId ?? 0, sallyArea: s.sallyArea,
                     soku: o?.soku ?? 0, equipTypes: o?.equipTypes ?? [],
                 };
@@ -487,8 +490,7 @@ export const tagBoardSection: OverviewSection = {
             if (stypeFilter && stypeGroupKey(s.stypeId) !== stypeFilter) return false;
             if (!matchSpeed(s.soku, speedFilter)) return false;
             if (!matchEquip(s.equipTypes, equipFilter)) return false;
-            if (!query) return true;
-            return s.name.toLocaleLowerCase().includes(query.trim().toLocaleLowerCase());
+            return shipMatchesQuery(s.masterId, query, s.name);
         };
 
         const fleetShipIds = (): number[] => {

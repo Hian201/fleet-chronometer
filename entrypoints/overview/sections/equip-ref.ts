@@ -6,6 +6,7 @@
 import type { OverviewSection } from './types';
 import { t } from '../../../utils/ui-i18n';
 import { localizeEquipmentType } from '../../../utils/gamedata-i18n';
+import { shipMatchesQuery } from '../../../utils/name-search';
 import { nationOf } from '../../../utils/ship-nationality';
 import { buildStypeLabels, stypeDisplayLabel } from '../../../utils/stype-label';
 import {
@@ -205,10 +206,9 @@ export const equipRefSection: OverviewSection = {
         }
 
         const visibleShips = () => {
-            const needle = q.trim().toLowerCase();
             return ships.filter(s => {
                 if (stype && s.stype !== stype) return false;
-                if (needle && !s.name.toLowerCase().includes(needle) && !s.nameJa.toLowerCase().includes(needle)) return false;
+                if (!shipMatchesQuery(s.masterId, q, s.name, s.nameJa)) return false;
                 if (onlyKnown && s.n === 0) return false;
                 return true;
             });

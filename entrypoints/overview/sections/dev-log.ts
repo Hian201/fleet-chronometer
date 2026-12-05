@@ -2,8 +2,9 @@
 import type { OverviewSection } from './types';
 import { db, type FactoryLogRow } from '@/utils/db';
 import { t } from '@/utils/ui-i18n';
+import { gearMatchesQuery, shipMatchesQuery } from '@/utils/name-search';
 import {
-    dateEnd, dateStart, esc, fmtTs, fuzzyMatch, loadJsonPrefs, paginate, parseColumnIds, parsePageSize, saveJsonPrefs,
+    dateEnd, dateStart, esc, fmtTs, loadJsonPrefs, paginate, parseColumnIds, parsePageSize, saveJsonPrefs,
 } from '../lib';
 
 const PREFS_KEY = 'kc-dev-log-view';
@@ -86,8 +87,8 @@ export const devLogSection: OverviewSection = {
             const from = dateStart(fromFilter.value);
             const to = dateEnd(toFilter.value);
             const filtered = rows.filter(row =>
-                fuzzyMatch(ctx.state.shipName(row.secretary), secretaryFilter.value)
-                && fuzzyMatch(resultName(row, ctx), resultFilter.value)
+                shipMatchesQuery(row.secretary, secretaryFilter.value, ctx.state.shipName(row.secretary))
+                && gearMatchesQuery(row.resultMst != null && row.resultMst > 0 ? row.resultMst : undefined, resultFilter.value, resultName(row, ctx))
                 && (from == null || row.ts >= from) && (to == null || row.ts <= to));
             const p = paginate(filtered, prefs.size, page);
             page = p.page;

@@ -18,7 +18,7 @@ import {
 import { akashiDataDate, groupHelpers, heldGearCounts, ownedShipMasterIds } from '@/utils/akashi-owned';
 import { formatDateTime } from '@/utils/date-format';
 import { esc, gearIconHtml } from '../lib';
-import { gearMatchesQuery } from '@/utils/gamedata-i18n';
+import { gearMatchesQuery } from '@/utils/name-search';
 import { buildStypeLabels } from '@/utils/stype-label';
 
 export interface PlanOptions {
@@ -43,8 +43,8 @@ export function weekRows(state: GameState, opts: PlanOptions): WeekRow[] {
     return AKASHI_SCHEDULE.flatMap(([gearMst]) => {
         const count = held.get(gearMst) ?? 0;
         if (opts.heldOnly && count <= 0) return [];
-        // 繁中／日文／英文名稱都能搜，與面板「今日改修」共用同一支比對
-        if (!gearMatchesQuery(gearMst, state.gearNameJa(gearMst), opts.query)) return [];
+        // 繁中／日文／英文名稱都能搜（utils/name-search.ts）
+        if (!gearMatchesQuery(gearMst, opts.query, state.gearNameJa(gearMst))) return [];
         const week = akashiWeek(gearMst, owned);
         if (opts.day !== 'all' && !week[opts.day].solo && !week[opts.day].helpers.length) return [];
         return [{ gearMst, held: count, week }];

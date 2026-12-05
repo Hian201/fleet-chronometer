@@ -17,7 +17,7 @@
 | [backup.md](backup.md) | 母港快照、備份格式 v1–v8 與還原規則、FSA 資料夾備份、`viewer.html`、重播保留規則 | `utils/backup.ts`、`utils/retention.ts`、`entrypoints/overview/fsa.ts`、`tests/backup*` |
 | [quests.md](quests.md) | 任務動作計數（退路）、條件表與可信度、伺服器對照、重用編號防護、任務導覽的前置推論與介面 | `utils/quest-progress.ts`、`quest-tracking.ts`、`quest-goals.ts`、`quest-flow.ts`、`quest-identity.ts`、`quest-seen.ts`、`tools/quest-graph/`、`tools/quest-goal/` |
 | [event-ops.md](event-ops.md) | 活動作戰板（介面「活動配船板」）：出擊標籤機制、三層結構、planByShip 計畫、自由池 × 標籤欄網格、出擊檢查、實際貼標觀測、master 海域對應 | `utils/event-plan.ts`、`utils/tag-board.ts`、`entrypoints/overview/sections/tag-board.ts`、`tests/event-plan.test.ts`、`tests/tag-board.test.ts` |
-| [roster.md](roster.md) | 艦名／裝備名譯名表、全船篩選、艦娘全覽、先制對潛、國籍、裝備全覽、配裝參考、收藏日誌兩個日期 | `utils/ship-filter.ts`、`ship-roster.ts`、`opening-asw.ts`、`ship-nationality.ts`、`gear-inventory.ts`、`equip-ref.ts`、`stype-label.ts`、`gamedata-i18n.ts` |
+| [roster.md](roster.md) | 艦名／裝備名譯名表、艦名／裝備三語搜尋、全船篩選、艦娘全覽、先制對潛、國籍、裝備全覽、配裝參考、收藏日誌兩個日期 | `utils/ship-filter.ts`、`ship-roster.ts`、`opening-asw.ts`、`ship-nationality.ts`、`gear-inventory.ts`、`equip-ref.ts`、`stype-label.ts`、`gamedata-i18n.ts`、`name-search.ts` |
 | [resources.md](resources.md) | 資源序列擷取、量表里程碑、趨勢圖、活動資源消耗切分 | `utils/resource-capture.ts`、`resource-log.ts`、`line-chart.ts`、`event-calendar.ts` |
 | [expeditions.md](expeditions.md) | 遠征大發加成公式、遠征資料完整性與 EO 條件轉寫、期間彙總、組合建議、開放檢查 | `utils/expedition-bonus.ts`、`expedition-data.ts`、`expedition-stats.ts`、`expedition-plan.ts`、`expedition-unlock.ts` |
 | [fleet-status.md](fleet-status.md) | 基地航空隊疲勞推論、泊地修理與野埼給糧、士氣回到 49 的倒數、登出前閒置檢查、疲勞回復通知 | `utils/lbas-cond.ts`、`repair.ts`、`cond.ts`、`idle-check.ts`、`tests/repair.test.ts`、`tests/lbas-cond.test.ts`、`tests/idle-check.test.ts` |

@@ -1,3 +1,5 @@
+import { namesMatch } from './name-search';
+
 export type ItemInventory = 'standard' | 'expansion' | 'other';
 export type ItemCountSource =
     | { kind: 'useitem'; id: number }
@@ -77,9 +79,9 @@ export const itemCatalog: readonly CatalogItem[] = [
     { inventory: 'other', id: 103, countSource: { kind: 'useitem', id: 103 }, names: { 'zh-TW': '工廠開放鑰匙', ja: '工廠開放キー', en: 'Arsenal Key' } },
     { inventory: 'other', id: 16, countSource: { kind: 'payitem', id: 16 }, names: { 'zh-TW': '母港擴張', ja: '母港拡張', en: 'Port Expansion' } },
 ];
+/** 三語名稱任一符合（正規化見 utils/name-search.ts 的 searchKey）。 */
 export function itemMatches(item: CatalogItem, input: string): boolean {
-    const term = input.normalize('NFKC').toLocaleLowerCase().trim();
-    return !term || Object.values(item.names).some(name => name.normalize('NFKC').toLocaleLowerCase().includes(term));
+    return namesMatch(Object.values(item.names), input);
 }
 
 /** useitem id 的顯示名：目錄有就用該語言，沒有就用遊戲主檔的日文原名，都沒有才顯示 id。 */

@@ -130,11 +130,6 @@ export function dateEnd(value: string): number | null {
     return Number.isFinite(ts) ? ts : null;
 }
 
-/** 不分大小寫的子字串比對（query 先 trim）；空 query 仍比對（空字串為任何字串的子字串）。 */
-export function fuzzyMatch(name: string, query: string): boolean {
-    return name.toLocaleLowerCase().includes(query.trim().toLocaleLowerCase());
-}
-
 export interface Page<T> {
     rows: T[];
     /** 1-based；資料變少時會被夾回最後一頁，故呼叫端要用回傳值而非自己記的值。 */

@@ -10,6 +10,7 @@
 // 才保得住展開狀態與輸入焦點。按鈕一律走事件委派。
 import type { OverviewSection, SectionContext } from './types';
 import type { GameState } from '@/utils/state';
+import { shipMatchesQuery } from '@/utils/name-search';
 import { getLang, t } from '@/utils/ui-i18n';
 import { itemCatalog } from '@/utils/item-catalog';
 import {
@@ -22,7 +23,7 @@ import { normalizeSamples } from '@/utils/resource-log';
 import { DAY_MS, formatDate } from '@/utils/date-format';
 import { db, type GoalRow, type ResourceRow } from '@/utils/db';
 import { STOCKPILE_GOAL_KEY, isStockpileDate, stockpileFromRows, stockpileOutlook, stockpileToRow, type StockpileGoal, type StockpileLine } from '@/utils/stockpile';
-import { clearHashParams, dateStart, esc, fmtNum, fuzzyMatch, hashParams } from '../lib';
+import { clearHashParams, dateStart, esc, fmtNum, hashParams } from '../lib';
 
 /** 消耗項的顯示名：資材走既有文案，道具走道具目錄，缶走裝備譯名；查不到不自編名稱。 */
 export function goalCostName(state: GameState, key: RemodelCostKey): string {
@@ -268,7 +269,7 @@ export function goalCandidatesHtml(state: GameState, goals: readonly RemodelGoal
         const next = remodelStep(state, ship.masterId);
         if (!targets.length || !next) return [];
         const name = state.shipName(ship.masterId);
-        return fuzzyMatch(name, query) ? [{ ship, name, targets, next: next.level, gap: Math.max(0, next.level - ship.lv) }] : [];
+        return shipMatchesQuery(ship.masterId, query, name) ? [{ ship, name, targets, next: next.level, gap: Math.max(0, next.level - ship.lv) }] : [];
     }).sort((a, b) => a.gap - b.gap || b.ship.lv - a.ship.lv || a.ship.id - b.ship.id);
     if (!rows.length) return `<div class="ov-empty">${esc(t(query.trim() ? 'ov.glNoMatch' : 'ov.glNoCandidates'))}</div>`;
     const heads = ['ov.glColShip', 'ov.glColLv', 'ov.glColNext', 'ov.glColTarget', ''];

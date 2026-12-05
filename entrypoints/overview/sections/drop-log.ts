@@ -6,6 +6,7 @@
 // 活動篩選與出擊紀錄共用 planEventMapFilter：歷次活動以年份＋季節區分，關卡數跟紀錄走。
 import type { ShipObtainedRow, SortieLogRow } from '@/utils/db';
 import { db } from '@/utils/db';
+import { shipMatchesQuery } from '@/utils/name-search';
 import { nodeLabel } from '@/utils/map-node-letters';
 import { newShipDropKeys } from '@/utils/drop-new-ship';
 import {
@@ -20,7 +21,7 @@ import { bindImportPanel, importPanelHtml, importToggleHtml } from '../import-pa
 import {
     copyWithFeedback, dateEnd, dateStart, downloadText, dropName, esc, eventDisplayName,
     eventDisplayTitle, eventFilterSelectHtml, eventNameOf, eventTermForFilter, fmtTs,
-    fuzzyMatch, hashParams, loadJsonPrefs, mapFilterSelectHtml, paginate, parseColumnIds, parsePageSize, rankClassSuffix,
+    hashParams, loadJsonPrefs, mapFilterSelectHtml, paginate, parseColumnIds, parsePageSize, rankClassSuffix,
     readEventWorldFilter, saveJsonPrefs,
 } from '../lib';
 import { itemCatchSection } from './item-catch';
@@ -184,8 +185,7 @@ const shipDropSection: OverviewSection = {
             return item.event === (prefs.cat === 'event')
                 && (eventFilter === 'all' || item.world === eventFilter)
                 && (mapFilter === 'all' || item.map === mapFilter)
-                && (fuzzyMatch(dropName(row, ctx.state) ?? '', keyword.value)
-                    || fuzzyMatch(row.drop ?? '', keyword.value))
+                && shipMatchesQuery(row.dropMst, keyword.value, dropName(row, ctx.state) ?? undefined, row.drop ?? undefined)
                 && (from == null || row.ts >= from) && (to == null || row.ts <= to)
                 && (newShip === 'all' || (newShipEventIds.has(row.eventId) === (newShip === 'new')));
         };

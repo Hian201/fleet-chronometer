@@ -16,6 +16,7 @@
 // GearGroup.stats 直接來自 master（api_mst_slotitem），**未含改修 ★ 加成**。改修加成的
 // 公式依裝備類別與戰鬥情境而異，本專案不自行推導未經封包驗證的公式，故只呈現遊戲直接
 // 給的數字；UI 必須標示這點，不可讓人誤讀成「這顆 ★10 的實際火力」。
+import { gearMatchesQuery } from './name-search';
 import type { GearHolderView, GearStats, OwnedGearView } from './state';
 
 /** 改修上限。遊戲的 ★ 上限為 10（★max）。 */
@@ -185,12 +186,11 @@ export const emptyGearFilter = (): GearFilter => ({
  * 符合，展開列逐顆顯示 ★ 與持有者。
  */
 export function filterGears(groups: GearGroup[], filter: GearFilter): GearGroup[] {
-    const search = filter.search.trim().toLowerCase();
     const icons = filter.icons.length ? new Set(filter.icons) : null;
 
     return groups.filter(g => {
         if (icons && !icons.has(g.icon)) return false;
-        if (search && !g.name.toLowerCase().includes(search) && !g.catName.toLowerCase().includes(search)) return false;
+        if (!gearMatchesQuery(g.mst, filter.search, g.name, g.catName)) return false;
         if (filter.usage === 'equipped' && g.equipped === 0) return false;
         if (filter.usage === 'idle' && g.idle === 0) return false;
         if (filter.consumable === 'hide' && g.consumable) return false;
