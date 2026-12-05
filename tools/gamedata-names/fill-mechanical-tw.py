@@ -23,6 +23,10 @@
 只補「目前是空的」name_tw，不覆蓋已有資料（無論是人工填的還是先前已產生的）。
 執行後請重跑 `tools/gamedata-names/generate.py` 讓 utils/gamedata-names.ts 生效。
 
+字形：jp2t 輸出的是 OpenCC 繁體字形，部分字不合台灣教育部標準字形（例：闘→鬭、衛→衞），
+另有幾個日文新字體會原樣留下（鋭、転、戸、内、産、猫）；轉換結果一律再經 TW_GLYPH
+對照成台灣標準字（鬥、衛、銳、轉、戶、內、產、貓…），新增列才不會再帶回異體字。
+
 依賴：pip install opencc（不是 opencc-python-reimplemented——後者沒有 jp2t 設定檔）。
 """
 import csv
@@ -41,6 +45,17 @@ ENEMY = I18N_DIR / 'ship-names-i18n-enemy.csv'
 GEAR = I18N_DIR / 'equipment-names-i18n.csv'
 
 CC = opencc.OpenCC('jp2t')
+# jp2t 輸出→台灣教育部標準字形（見檔頭「字形」）。
+TW_GLYPH = str.maketrans({
+    '鬭': '鬥', '衞': '衛', '鋭': '銳', '廻': '迴', '転': '轉',
+    '戸': '戶', '内': '內', '産': '產', '猫': '貓',
+})
+
+
+def to_tw(text):
+    return CC.convert(text).translate(TW_GLYPH)
+
+
 # ひらがな＋カタカナ：唯一視為「需要真人翻譯」的訊號。
 KANA = re.compile(r'[぀-ヿ]')
 
@@ -86,7 +101,7 @@ def fill_kana_free(rows, base_only=False):
             continue
         ja = r['name_ja']
         if not KANA.search(ja):
-            r['name_tw'] = CC.convert(ja)
+            r['name_tw'] = to_tw(ja)
             n += 1
     return n
 
@@ -110,7 +125,7 @@ def fill_remodel_suffix(player_rows):
             if ja.startswith(base_ja):
                 suffix = ja[len(base_ja):]
                 if suffix and not KANA.search(suffix):
-                    m['name_tw'] = base_tw + CC.convert(suffix)
+                    m['name_tw'] = base_tw + to_tw(suffix)
                     n += 1
     return n
 

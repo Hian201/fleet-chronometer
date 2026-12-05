@@ -146,9 +146,9 @@
 23,45,2,488,由良改二,ゆら,軽巡洋艦,Nagara #4,CL,Yura Kai Ni,由良改二
 23,45,3,750,由良改二偵,ゆら,軽巡洋艦,Nagara #4,CL,Yura Kai Ni Tei,由良改二偵
 54,46,0,54,川内,せんだい,軽巡洋艦,Sendai #1,CL,Sendai,川內
-54,46,1,222,川内改,せんだい,軽巡洋艦,Sendai #1,CL,Sendai Kai,川内改
-54,46,2,158,川内改二,せんだい,軽巡洋艦,Sendai #1,CL,Sendai Kai Ni,川内改二
-54,46,3,751,川内改二偵,せんだい,軽巡洋艦,Sendai #1,CL,Sendai Kai Ni Tei,川内改二偵
+54,46,1,222,川内改,せんだい,軽巡洋艦,Sendai #1,CL,Sendai Kai,川內改
+54,46,2,158,川内改二,せんだい,軽巡洋艦,Sendai #1,CL,Sendai Kai Ni,川內改二
+54,46,3,751,川内改二偵,せんだい,軽巡洋艦,Sendai #1,CL,Sendai Kai Ni Tei,川內改二偵
 55,47,0,55,神通,じんつう,軽巡洋艦,Sendai #2,CL,Jintsuu,神通
 55,47,1,223,神通改,じんつう,軽巡洋艦,Sendai #2,CL,Jintsuu Kai,神通改
 55,47,2,159,神通改二,じんつう,軽巡洋艦,Sendai #2,CL,Jintsuu Kai Ni,神通改二
@@ -629,7 +629,7 @@
 565,365,0,565,福江,ふかえ,海防艦,Etorofu #10,DE,Fukae,福江
 565,365,1,685,福江改,ふかえ,海防艦,Etorofu #10,DE,Fukae Kai,福江改
 570,370,0,570,平戸,ひらと,海防艦,Etorofu #9,DE,Hirato,平戶
-570,370,1,684,平戸改,ひらと,海防艦,Etorofu #9,DE,Hirato Kai,平戸改
+570,370,1,684,平戸改,ひらと,海防艦,Etorofu #9,DE,Hirato Kai,平戶改
 571,371,0,571,Nelson,ネルソン,戦艦,Nelson #1,BB,Nelson,納爾遜
 571,371,1,576,Nelson改,ネルソン,戦艦,Nelson #1,BB,Nelson Kai,納爾遜改
 572,372,0,572,Rodney,ロドニー,戦艦,Nelson #2,BB,Rodney,羅德尼

@@ -143,7 +143,7 @@
 142,15m二重測距儀+21号電探改二,11,Large Radar (II),15m Duplex Rangefinder + Type 21 Radar Kai 2,15m二重測距儀+21號電探改二,1
 143,九七式艦攻(村田隊),8,Carrier-based Torpedo Bomber,Type 97 Torpedo Bomber (Murata Squadron),九七式艦攻(村田隊),1
 144,天山一二型(村田隊),8,Carrier-based Torpedo Bomber,Tenzan Model 12 (Murata Squadron),天山一二型(村田隊),1
-145,戦闘糧食,34,Combat Ration,Combat Ration,戰鬭糧食,1
+145,戦闘糧食,34,Combat Ration,Combat Ration,戰鬥糧食,1
 146,洋上補給,35,Supplies,Underway Replenishment,洋上補給,1
 147,120mm/50 連装砲,1,Small Caliber Main Gun,120mm/50 Twin Gun Mount,120mm/50 連裝砲,1
 148,試製南山,7,Carrier-based Dive Bomber,Prototype Nanzan,試製南山,1
@@ -162,10 +162,10 @@
 161,16inch三連装砲 Mk.7,3,Large Caliber Main Gun,16inch Triple Gun Mount Mk.7,16inch三連裝砲 Mk.7,1
 162,203mm/53 連装砲,2,Medium Caliber Main Gun,203mm/53 Twin Gun Mount,203mm/53 連裝砲,1
 163,Ro.43水偵,10,Reconnaissance Seaplane,Ro.43 Reconnaissance Seaplane,Ro.43水偵,1
-164,Ro.44水上戦闘機,43,Seaplane Fighter,Ro.44 Seaplane Fighter,Ro.44水上戰鬭機,1
+164,Ro.44水上戦闘機,43,Seaplane Fighter,Ro.44 Seaplane Fighter,Ro.44水上戰鬥機,1
 165,二式水戦改,43,Seaplane Fighter,Type 2 Seaplane Fighter Kai,二式水戰改,1
 166,大発動艇(八九式中戦車&陸戦隊),20,Landing Craft,Daihatsu Landing Craft (Type 89 Medium Tank & Landing Force),大發動艇(八九式中戰車&陸戰隊),1
-167,特二式内火艇,36,Special Amphibious Tank,Special Type 2 Amphibious Tank,特二式内火艇,1
+167,特二式内火艇,36,Special Amphibious Tank,Special Type 2 Amphibious Tank,特二式內火艇,1
 168,九六式陸攻,37,Land-based Attack Aircraft,Type 96 Land-based Attack Aircraft,九六式陸攻,1
 169,一式陸攻,37,Land-based Attack Aircraft,Type 1 Land-based Attack Aircraft,一式陸攻,1
 170,一式陸攻(野中隊),37,Land-based Attack Aircraft,Type 1 Land-based Attack Aircraft (Nonaka Squadron),一式陸攻(野中隊),1
@@ -213,7 +213,7 @@
 212,彩雲(東カロリン空),9,Carrier-based Reconnaissance Aircraft,Saiun (Eastern Caroline Air Group),,1
 213,後期型艦首魚雷(6門),5,Submarine Torpedo,Late Model Bow Torpedo Mount (6 tubes),後期型艦首魚雷(6門),1
 214,熟練聴音員+後期型艦首魚雷(6門),5,Submarine Torpedo,Skilled Sonar Personnel + Late Model Bow Torpedo Mount (6 tubes),熟練聽音員+後期型艦首魚雷(6門),1
-215,Ro.44水上戦闘機bis,43,Seaplane Fighter,Ro.44 Seaplane Fighter bis,Ro.44水上戰鬭機bis,1
+215,Ro.44水上戦闘機bis,43,Seaplane Fighter,Ro.44 Seaplane Fighter bis,Ro.44水上戰鬥機bis,1
 216,二式水戦改(熟練),43,Seaplane Fighter,Type 2 Seaplane Fighter Kai (Skilled),二式水戰改(熟練),1
 217,強風改,43,Seaplane Fighter,Kyoufuu Kai,強風改,1
 218,四式戦 疾風,44,Land-based Fighter,Type 4 Fighter Hayate,四式戰 疾風,1
@@ -261,9 +261,9 @@
 260,Type124 ASDIC,18,Small Sonar,Type124 ASDIC,Type124 ASDIC,1
 261,Type144/147 ASDIC,18,Small Sonar,Type144/147 ASDIC,Type144/147 ASDIC,1
 262,HF/DF + Type144/147 ASDIC,18,Small Sonar,HF/DF + Type144/147 ASDIC,HF/DF + Type144/147 ASDIC,1
-263,紫電改(三四三空) 戦闘301,38,Land-based Fighter,Shiden Kai (343 Air Group) 301st Fighter Squadron,紫電改(三四三空) 戰鬭301,1
-264,紫電改(三四三空) 戦闘701,38,Land-based Fighter,Shiden Kai (343 Air Group) 701st Fighter Squadron,紫電改(三四三空) 戰鬭701,1
-265,紫電改(三四三空) 戦闘407,38,Land-based Fighter,Shiden Kai (343 Air Group) 407th Fighter Squadron,紫電改(三四三空) 戰鬭407,1
+263,紫電改(三四三空) 戦闘301,38,Land-based Fighter,Shiden Kai (343 Air Group) 301st Fighter Squadron,紫電改(三四三空) 戰鬥301,1
+264,紫電改(三四三空) 戦闘701,38,Land-based Fighter,Shiden Kai (343 Air Group) 701st Fighter Squadron,紫電改(三四三空) 戰鬥701,1
+265,紫電改(三四三空) 戦闘407,38,Land-based Fighter,Shiden Kai (343 Air Group) 407th Fighter Squadron,紫電改(三四三空) 戰鬥407,1
 266,12.7cm連装砲C型改二,1,Small Caliber Main Gun,12.7cm Twin Gun Mount Model C Kai 2,12.7cm連裝砲C型改二,1
 267,12.7cm連装砲D型改二,1,Small Caliber Main Gun,12.7cm Twin Gun Mount Model D Kai 2,12.7cm連裝砲D型改二,1
 268,北方迷彩(+北方装備),23,Extra Armor (Medium),Arctic Camouflage (+ Arctic Equipment),北方迷彩(+北方裝備),1
@@ -410,7 +410,7 @@
 410,21号対空電探改二,11,Large Radar,Type 21 Air Radar Kai 2,21號對空電探改二,1
 411,42号対空電探改二,11,Large Radar,Type 42 Air Radar Kai 2,42號對空電探改二,1
 412,水雷戦隊 熟練見張員,32,Surface Ship Personnel,Torpedo Squadron Skilled Lookouts,水雷戰隊 熟練見張員,1
-413,精鋭水雷戦隊 司令部,28,Command Facility,Elite Torpedo Squadron Command Facility,精鋭水雷戰隊 司令部,1
+413,精鋭水雷戦隊 司令部,28,Command Facility,Elite Torpedo Squadron Command Facility,精銳水雷戰隊 司令部,1
 414,SOC Seagull,10,Reconnaissance Seaplane,SOC Seagull,SOC Seagull,1
 415,SO3C Seamew改,10,Reconnaissance Seaplane,SO3C Seamew Kai,SO3C Seamew改,1
 416,零式艦戦21型(台南空),38,Land-based Fighter,Type 0 Fighter Model 21 (Tainan Air Group),零式艦戰21型(臺南空),1
@@ -420,7 +420,7 @@
 420,SB2C-3,7,Carrier-based Dive Bomber,SB2C-3,SB2C-3,1
 421,SB2C-5,7,Carrier-based Dive Bomber,SB2C-5,SB2C-5,1
 422,FR-1 Fireball,6,Carrier-based Fighter,FR-1 Fireball,FR-1 Fireball,1
-423,Fulmar(戦闘偵察/熟練),9,Carrier-based Reconnaissance Aircraft,Fulmar (Reconnaissance Fighter/Skilled),Fulmar(戰鬭偵察/熟練),1
+423,Fulmar(戦闘偵察/熟練),9,Carrier-based Reconnaissance Aircraft,Fulmar (Reconnaissance Fighter/Skilled),Fulmar(戰鬥偵察/熟練),1
 424,Barracuda Mk.II,8,Carrier-based Torpedo Bomber,Barracuda Mk.II,Barracuda Mk.II,1
 425,Barracuda Mk.III,8,Carrier-based Torpedo Bomber,Barracuda Mk.III,Barracuda Mk.III,1
 426,305mm/46 連装砲,3,Large Caliber Main Gun,305mm/46 Twin Gun Mount,305mm/46 連裝砲,1
@@ -481,7 +481,7 @@
 483,三式弾改二,12,Anti-Aircraft Shell,Type 3 Shell Kai 2,三式彈改二,1
 484,四式重爆 飛龍(熟練)+イ号一型甲 誘導弾,37,Land-based Attack Aircraft,Type 4 Heavy Bomber Hiryuu (Skilled) + No.1 Model 1A Guided Missile,,1
 485,強風改二,43,Seaplane Fighter,Kyoufuu Kai 2,強風改二,1
-486,零式艦戦64型(制空戦闘機仕様),6,Carrier-based Fighter,Type 0 Fighter Model 64 (Air Superiority Fighter Specification),零式艦戰64型(制空戰鬭機仕樣),1
+486,零式艦戦64型(制空戦闘機仕様),6,Carrier-based Fighter,Type 0 Fighter Model 64 (Air Superiority Fighter Specification),零式艦戰64型(制空戰鬥機仕樣),1
 487,零式艦戦64型(熟練爆戦),7,Carrier-based Dive Bomber,Type 0 Fighter Model 64 (Skilled Fighter-bomber),零式艦戰64型(熟練爆戰),1
 488,二式爆雷改二,17,Depth Charge,Type 2 Depth Charge Kai 2,二式爆雷改二,1
 489,一式戦 隼II型改(20戦隊),22,Anti-submarine Patrol Aircraft,Type 1 Fighter Hayabusa Model II Kai (20th Squadron),一式戰 隼II型改(20戰隊),1
@@ -520,8 +520,8 @@
 522,零式小型水上機,10,Reconnaissance Seaplane,Type 0 Small Reconnaissance Seaplane,零式小型水上機,1
 523,零式小型水上機(熟練),10,Reconnaissance Seaplane,Type 0 Small Reconnaissance Seaplane (Skilled),零式小型水上機(熟練),1
 524,12cm単装高角砲+25mm機銃増備,16,Secondary Gun,12cm Single High-angle Gun Mount + 25mm Machine Guns Additions,12cm單裝高角砲+25mm機銃增備,1
-525,特四式内火艇,36,Special Amphibious Tank,Special Type 4 Amphibious Tank,特四式内火艇,1
-526,特四式内火艇改,36,Special Amphibious Tank,Special Type 4 Amphibious Tank Kai,特四式内火艇改,1
+525,特四式内火艇,36,Special Amphibious Tank,Special Type 4 Amphibious Tank,特四式內火艇,1
+526,特四式内火艇改,36,Special Amphibious Tank,Special Type 4 Amphibious Tank Kai,特四式內火艇改,1
 527,Type281 レーダー,11,Large Radar,Type 281 Radar,,1
 528,Type274 射撃管制レーダー,11,Large Radar,Type 274 Fire Control Radar,,1
 529,12.7cm連装砲C型改三H,1,Small Caliber Main Gun,12.7cm Twin Gun Mount Model C Kai 3 H,12.7cm連裝砲C型改三H,1
@@ -541,7 +541,7 @@
 543,SBD VS-2(偵察飛行隊),9,Carrier-based Reconnaissance Aircraft,SBD VS-2 (Reconnaissance Squadron),SBD VS-2(偵察飛行隊),1
 544,SBD VB-2(爆撃飛行隊),7,Carrier-based Dive Bomber,SBD VB-2 (Bomber Squadron),SBD VB-2(爆擊飛行隊),1
 545,天山一二型甲改二(村田隊/電探装備),46,Carrier-based Torpedo Bomber,Tenzan Model 12A Kai 2 (Murata Squadron w/ Radar),天山一二型甲改二(村田隊/電探裝備),1
-546,試製 震電(局地戦闘機),57,Land-based Fighter,Prototype Shinden (Land-based Fighter),試製 震電(局地戰鬭機),1
+546,試製 震電(局地戦闘機),57,Land-based Fighter,Prototype Shinden (Land-based Fighter),試製 震電(局地戰鬥機),1
 547,震電改二(艦戦型改二),6,Carrier-based Fighter,Shinden Kai 2 (Carrier-based Fighter Model Kai 2),震電改二(艦戰型改二),1
 548,震電改三(試製 噴式震電),60,Jet-powered Fighter,Shinden Kai 3 (Prototype Jet Shinden),震電改三(試製 噴式震電),1
 549,三式指揮連絡機改二,22,Anti-submarine Patrol Aircraft,Type 3 Command Liaison Aircraft Kai 2,三式指揮聯絡機改二,1
@@ -630,7 +630,7 @@
 1544,深海爆雷投射機 Mk.II,17,,,深海爆雷投射機 Mk.II,0
 1545,深海ソナー Mk.II,18,,,,0
 1546,飛び魚艦爆,7,,,,0
-1547,深海猫艦戦,6,,,深海猫艦戰,0
+1547,深海猫艦戦,6,,,深海貓艦戰,0
 1548,深海地獄艦爆,7,,,深海地獄艦爆,0
 1549,深海復讐艦攻,8,,,深海復讐艦攻,0
 1550,5inch連装両用莢砲,16,,,5inch連裝兩用莢砲,0
@@ -639,7 +639,7 @@
 1553,4inch連装両用砲+CIC,16,,,4inch連裝兩用砲+CIC,0
 1554,深海水上攻撃機,10,,,深海水上攻擊機,0
 1555,深海水上攻撃機改,10,,,深海水上攻擊機改,0
-1556,深海猫艦戦改,6,,,深海猫艦戰改,0
+1556,深海猫艦戦改,6,,,深海貓艦戰改,0
 1557,深海地獄艦爆改,7,,,深海地獄艦爆改,0
 1558,深海復讐艦攻改,8,,,深海復讐艦攻改,0
 1559,深海FCS+CIC,18,,,深海FCS+CIC,0
@@ -649,13 +649,13 @@
 1563,8inch長射程連装砲,2,,,8inch長射程連裝砲,0
 1564,深海水上偵察観測機,10,,,深海水上偵察觀測機,0
 1565,5inch沿岸設置砲,1,,,5inch沿岸設置砲,0
-1566,深海猫艦戦(爆装),7,,,深海猫艦戰(爆裝),0
+1566,深海猫艦戦(爆装),7,,,深海貓艦戰(爆裝),0
 1567,沿岸設置レーダー,11,,,,0
 1568,16inch三連装砲,3,,,16inch三連裝砲,0
 1569,深海偵察飛行艇,10,,,深海偵察飛行艇,0
 1570,高速深海魚雷 mod.2,5,,,高速深海魚雷 mod.2,0
 1571,深海水母小鬼機,10,,,深海水母小鬼機,0
-1572,深海熊猫艦戦,6,,,深海熊猫艦戰,0
+1572,深海熊猫艦戦,6,,,深海熊貓艦戰,0
 1573,深海潜水下駄履き,10,,,,0
 1574,深海攻撃哨戒鷹,8,,,深海攻擊哨戒鷹,0
 1575,深海攻撃哨戒鷹改,8,,,深海攻擊哨戒鷹改,0
@@ -664,7 +664,7 @@
 1578,深海15inch連装砲後期型,16,,,深海15inch連裝砲後期型,0
 1579,深海14inch海峡連装砲,1,,,深海14inch海峽連裝砲,0
 1580,深海待伏魚雷,5,,,深海待伏魚雷,0
-1581,夜猫深海艦戦,45,,,夜猫深海艦戰,0
+1581,夜猫深海艦戦,45,,,夜貓深海艦戰,0
 1582,夜深海艦爆,7,,,夜深海艦爆,0
 1583,夜復讐深海艦攻,46,,,夜復讐深海艦攻,0
 1584,深海14inch連装砲改,3,,,深海14inch連裝砲改,0
@@ -694,13 +694,13 @@
 1608,深海夜間航空作戦装備,11,,,深海夜間航空作戰裝備,0
 1609,深海16inch三連装砲 Mk6,2,,,深海16inch三連裝砲 Mk6,0
 1610,深海カモメ水偵,10,,,,0
-1611,深海海猫水偵,10,,,深海海猫水偵,0
+1611,深海海猫水偵,10,,,深海海貓水偵,0
 1612,深海6inch三連装主砲 Mk.16,2,,,深海6inch三連裝主砲 Mk.16,0
 1613,地中海12inch/46 連装砲,3,,,地中海12inch/46 連裝砲,0
 1614,地中海12inch/46 三連装砲,3,,,地中海12inch/46 三連裝砲,0
 1615,地中海12.6inch/44 連装砲,3,,,地中海12.6inch/44 連裝砲,0
 1616,地中海12.6inch/44 三連装砲,3,,,地中海12.6inch/44 三連裝砲,0
-1617,夜猫深海艦戦II,45,,,夜猫深海艦戰II,0
+1617,夜猫深海艦戦II,45,,,夜貓深海艦戰II,0
 1618,夜深海艦爆II,7,,,夜深海艦爆II,0
 1619,夜復讐深海艦攻II,46,,,夜復讐深海艦攻II,0
 1620,深海戦爆複座鷹,7,,,深海戰爆複座鷹,0
@@ -729,7 +729,7 @@
 1645,深海533mm 5連装魚雷+深海SG,5,,,深海533mm 5連裝魚雷+深海SG,0
 1646,深海Hedgehog Mk.10,17,,,深海Hedgehog Mk.10,0
 1647,GFCS+深海5inch連装砲 Mk.32,16,,,GFCS+深海5inch連裝砲 Mk.32,0
-1648,深海対戦回転翼海鴎,21,,,深海對戰廻転翼海鷗,0
+1648,深海対戦回転翼海鴎,21,,,深海對戰迴轉翼海鷗,0
 1649,15.2cm深海三連装砲,2,,,15.2cm深海三連裝砲,0
 1650,深海野牛艦戦 Mk.II,45,,,深海野牛艦戰 Mk.II,0
 1651,深海不屈艦爆 Mk.II,7,,,深海不屈艦爆 Mk.II,0

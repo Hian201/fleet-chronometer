@@ -868,7 +868,7 @@ const STRINGS: Record<Lang, Dict> = {
         // 單艦退避（遊撃部隊／水雷戦隊）：只有大破艦離場，**不需要護衛艦**，故與連合的
         // 護衛退避分開講——共用一套說明會讓單艦隊玩家去找根本不存在的護衛艦。
         'sortie.taihaRetreatSoloStriking': '遊撃部隊艦隊司令部：\n大破艦可單艦退避，\n剩下的船繼續進擊',
-        'sortie.taihaRetreatSoloTorpedo': '精鋭水雷戦隊司令部：\n大破艦可單艦退避，\n剩下的船繼續進擊',
+        'sortie.taihaRetreatSoloTorpedo': '精銳水雷戰隊司令部：\n大破艦可單艦退避，\n剩下的船繼續進擊',
         'sortie.taihaRetreatSoloTitle': '單艦退避：只有大破艦離場，不需要護衛艦（那是連合艦隊「護衛退避」才有的機制）。退避後該艦燃料歸0、cond 變 22（回港再-15）。編制條件（遊撃部隊七艘／水雷戦隊為輕巡系旗艦帶小型艦）為使用者提供之遊戲設定、未經實際資料驗證，是否成立仍以遊戲畫面為準。',
         'sortie.taihaRetreatNoEscort': '注意，不可退避',
         'sortie.taihaRetreatNoEscortTitle': '護衛艦只能從第2艦隊 2 號艦以後、完全未損傷的驅逐艦裡自動挑選；第1艦隊的驅逐艦與第2艦隊旗艦都不能當護衛艦。挑不到人時遊戲就不會給退避選項——「沒出現護衛退避」不等於「沒有人大破」。',

@@ -4,6 +4,10 @@ Changes for each Chrome Web Store release. While a version is in store review, i
 
 ## [Unreleased] — 1.1.1.4
 
+### Highlights
+
+- Traditional Chinese names of ships, Abyssal ships and equipment now use the standard character forms used in Taiwan (for example 戰鬭糧食 → 戰鬥糧食, 護衞要塞 → 護衛要塞).
+
 ## [1.1.1.3] - 2026-12-05
 
 ### Highlights

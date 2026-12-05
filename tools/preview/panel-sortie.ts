@@ -1141,7 +1141,7 @@ const TORPEDO_FCF_SIDE_HTML = tacticalSideHtml({
     fighterFriend: '0', fighterFriendLost: '0', fighterEnemy: '110', fighterEnemyLost: '−12',
     bomberFriend: '0', bomberFriendLost: '0', bomberEnemy: '68', bomberEnemyLost: '−8',
     nightEffects: { searchlight: 'on', 'night-contact': 'off', 'star-shell': 'on' }, nightEntry: 'main',
-    nightTitle: '水雷戰隊夜戰突入；旗艦帶精鋭水雷戰隊司令部',
+    nightTitle: '水雷戰隊夜戰突入；旗艦帶精銳水雷戰隊司令部',
     warning: true, retreatAvailable: true, retreatKind: 'torpedo',
 });
 
@@ -1919,8 +1919,8 @@ const SCENES = [
     },
     {
         id: 'fcf-torpedo',
-        label: '大破退避｜水雷戰隊（精鋭水雷戰隊 司令部）',
-        note: '水雷戰隊旗艦裝備「精鋭水雷戰隊 司令部」(413) 時，大破提示顯示「精鋭水雷戰隊司令部已裝備，可退避」。',
+        label: '大破退避｜水雷戰隊（精銳水雷戰隊 司令部）',
+        note: '水雷戰隊旗艦裝備「精銳水雷戰隊 司令部」(413) 時，大破提示顯示「精銳水雷戰隊司令部已裝備，可退避」。',
         current: `<div class="sortie-container">
           <div class="s-header">
             <div class="s-map-id">E3<i>甲</i></div>
