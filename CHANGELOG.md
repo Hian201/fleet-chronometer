@@ -12,6 +12,55 @@ Changes for each Chrome Web Store release. While a version is in store review, i
 - The game raises morale every 3 minutes at fixed times. The panel now learns those times from your returns to port, so after a few returns the countdown can be up to about 3 minutes shorter. Until then it waits for the latest possible time, so it never shows morale as recovered before the game does.
 - Morale notifications use the same timing as the panel. After a bucket, teammates keep the recovery they have already made instead of restarting from their morale at port, and fleets out on an expedition or sortie no longer get a 49 notification.
 
+**Sortie panel**
+- Battle details for land base squadrons, support fleets and friendly fleets: planes sent and lost, enemy planes shot down, damage to each enemy ship, criticals and sinks. Jet strikes and each support wave are listed separately. A friendly fleet whose roster is unknown still shows its total damage.
+- When a combined-fleet night battle does not say which enemy fleet was hit, the panel says so and does not guess the remaining HP or the battle rank.
+- Air state and engagement are colored in five tiers from best to worst, and the tooltips share one style and open from the keyboard.
+- During a battle, each damaged ship's HP bar shows the HP lost in the current phase in gray, with a red −N next to its max HP. Bars keep their width when a battle starts, goes to night or ends.
+- After moving to a new node and before you pick a formation, the battle area lists the enemy fleets you have met at that node before, from your sortie log. Event maps filter by difficulty and gauge phase. At a branch you choose, each candidate node is listed; the game's own enemy preview comes first when there is one.
+
+**Battle predictions**
+- Air raid and radar ambush nodes use the air raid rank rules, which look only at your own damage.
+- Radar ambush nodes in a single fleet are recorded and shown like other battles, and cost 4% fuel and no ammo.
+- Emergency Repair Personnel now revive a ship to 20% of its max HP (was 50%).
+- Reaching the goal of 1-6 marks it cleared for the month and counts its ranking points right away.
+
+**Event map node letters**
+- Nodes revealed partway through an event show their letters, read from the game's own map data, instead of raw numbers.
+
+**Normal Map Routes**
+- Selecting a node lists its battle type, the air superiority and supremacy lines from the enemy air power, the LoS your fleet needs to reach it (and the random branch when reaching it is down to chance), the land base radius, base EXP, and the hard-to-get and limited-time drops. Air lines and LoS needs are also marked under the nodes, and the items the map's resource nodes give are listed under the legend.
+- Boss route suggestions show the boss's air lines (and the highest one on the way) and the LoS each composition needs. When a suggested route can also go elsewhere, the card names the random branch.
+- A search box finds where a ship drops or where an enemy appears, by name in any language. Click a node to jump to it.
+
+**Search in any language**
+- Ship and equipment searches match the Chinese, English and Japanese names and the Japanese reading, whatever the UI language: "yahagi", "やはぎ" and "矢矧" all find the same ship. Case, full- or half-width, hiragana or katakana, punctuation and romaji long vowels (Yuudachi or Yudachi) do not matter.
+- Ship class filters also match the class's lead ship, so "あがの" finds the Agano class.
+- Quest Flow search ignores punctuation and kana type, so a Japanese title pasted with brackets still matches. Expedition Log search matches the Japanese and English names and the in-game number (A1).
+- Abyssal ships seen on normal maps have Chinese names; the class kana is kept (驅逐イ級).
+
+**Ship class filter**
+- The Order tab and All Ships can filter by ship class, with a search box and counts. All Ships can also show a Class column.
+- Ro-500 counts as German. Verniy, Ro-500, I-504 and I-503 match both of their nations in nation filters.
+
+**Quests**
+- Progress tracking is more accurate for daily-reset and seasonal practice quests, quests that check your whole roster, and B138「羽黒」「神風」、出撃せよ！, which accepts either of its compositions.
+- B135 近海哨戒を実施せよ！, B136 精鋭「二四駆逐隊」出撃せよ！ and B138 are one-time quests.
+- Daily-reset quests show the same status on the panel and in HQ Overview. A quest completed before the reset is labeled as completed earlier until the game reports on it again.
+- C16 給糧艦「伊良湖」の支援 counts a Combat Ration in an unlocked expansion slot, and F144【雷装強化工廠任務】夜戦突撃装備の強化【I】 shows what to prepare.
+- 2611F2 超秋刀魚祭り【局戦震電持ち専用】特別拡張任務 opens only after 2611F1 秋刀魚祭り【拡張任務】新秋刀魚を美味しく料理！ and 2611B3 秋刀魚漁：どんな逆境でも、大漁にしてみせます！.
+
+**Other**
+- Construction Log shows a build and its instant completion as one row.
+- Material colors match the in-game icons across the resource chart, the build and development logs, and the panel supply bars.
+- HQ Overview loads each section only when you open it. If the extension was updated while the page was open, it reloads itself once.
+
+### Data compatibility
+
+- IndexedDB schema goes from v18 to v19: a new table for node letters read from the game's map data. It is not included in backups, and nothing is backfilled.
+- Sortie log rows can carry the enemy formation and gauge number. The backup format version is unchanged.
+- No permission changes.
+
 ## [1.1.1.2] - 2026-11-25
 
 ### Highlights
