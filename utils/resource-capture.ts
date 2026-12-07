@@ -55,16 +55,28 @@ export interface ResourceMarkLike {
  */
 export function readMaterials(path: string, api: unknown): number[] | null {
     if (!MATERIAL_PATHS.has(path)) return null;
-    const list = (api as { api_material?: unknown } | null | undefined)?.api_material;
+    // api_get_member/material 的回應主體直接是 8 筆 { api_id: 1–8, api_value } 陣列
+    // （KC3Kai Kcsapi.js、ElectronicObserver Data/MaterialData.cs、poi resources.ts 三方一致）；
+    // api_port/port 則包在 api_material 裡。
+    const list = path === 'api_get_member/material' && Array.isArray(api)
+        ? api
+        : (api as { api_material?: unknown } | null | undefined)?.api_material;
     if (!Array.isArray(list) || list.length < MATERIAL_COUNT) return null;
-    const out: number[] = [];
-    for (let i = 0; i < MATERIAL_COUNT; i++) {
+    const out = new Array<number | undefined>(MATERIAL_COUNT);
+    for (let i = 0; i < list.length; i++) {
         const raw = list[i];
         const value = typeof raw === 'number' ? raw : (raw as { api_value?: unknown } | null)?.api_value;
         if (typeof value !== 'number' || !Number.isFinite(value) || value < 0) return null;
-        out.push(value);
+        const rawId = typeof raw === 'object' && raw !== null ? (raw as { api_id?: unknown }).api_id : undefined;
+        let idx = i;
+        if (rawId !== undefined) {
+            if (!Number.isInteger(rawId) || (rawId as number) < 1 || (rawId as number) > MATERIAL_COUNT) return null;
+            idx = (rawId as number) - 1;
+        }
+        if (idx < 0 || idx >= MATERIAL_COUNT || out[idx] !== undefined) return null;
+        out[idx] = value;
     }
-    return out;
+    return out.every((v): v is number => v !== undefined) ? out : null;
 }
 
 /**

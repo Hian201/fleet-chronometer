@@ -11,10 +11,9 @@
 import type { OverviewSection, SectionContext } from './types';
 import type { GameState } from '@/utils/state';
 import { shipMatchesQuery } from '@/utils/name-search';
-import { getLang, t } from '@/utils/ui-i18n';
-import { itemCatalog } from '@/utils/item-catalog';
+import { t } from '@/utils/ui-i18n';
+import { remodelCostName } from '@/utils/remodel-cost-label';
 import {
-    BOILER_NAME_JA, REMODEL_MATERIAL_ID, REMODEL_USEITEM_ID,
     goalsFromRows, goalsToRows, planRemodelGoals, remodelStep, remodelStockOf, remodelTargets,
     type GoalCostLine, type GoalPlan, type GoalShip, type GoalTotalLine, type RemodelCostKey, type RemodelGoal,
 } from '@/utils/remodel-goals';
@@ -25,20 +24,8 @@ import { db, type GoalRow, type ResourceRow } from '@/utils/db';
 import { STOCKPILE_GOAL_KEY, isStockpileDate, stockpileFromRows, stockpileOutlook, stockpileToRow, type StockpileGoal, type StockpileLine } from '@/utils/stockpile';
 import { clearHashParams, dateStart, esc, fmtNum, hashParams } from '../lib';
 
-/** 消耗項的顯示名：資材走既有文案，道具走道具目錄，缶走裝備譯名；查不到不自編名稱。 */
-export function goalCostName(state: GameState, key: RemodelCostKey): string {
-    if (REMODEL_MATERIAL_ID[key] !== undefined) return t(`mat.${key}.full`);
-    const itemId = REMODEL_USEITEM_ID[key];
-    if (itemId !== undefined) {
-        const item = itemCatalog.find(row => row.countSource.kind === 'useitem' && row.countSource.id === itemId);
-        return item ? item.names[getLang()] : `#${itemId}`;
-    }
-    if (key === 'boiler') {
-        const id = [...state.masterGears].find(([, gear]) => gear.name === BOILER_NAME_JA)?.[0];
-        return id === undefined ? BOILER_NAME_JA : state.gearName(id);
-    }
-    return key;
-}
+/** 消耗項的顯示名：委派共用函式，保留既有匯出名稱。 */
+export const goalCostName = remodelCostName;
 
 /** 到達日推算的輸入：觀測流量（不足一週為 null）與推算的起點時刻。 */
 export interface GoalEta { flow: ObservedFlow | null; now: number }

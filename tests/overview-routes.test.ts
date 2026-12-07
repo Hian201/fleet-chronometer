@@ -26,9 +26,9 @@ describe('分區登錄', () => {
         }
     });
 
-    it('子分頁依序是 建造｜開發｜改修，各自對應原來的分區', () => {
-        expect(FACTORY_SUBS.map(sub => sub.key)).toEqual(['build', 'develop', 'improve']);
-        expect(FACTORY_SUBS.map(sub => sub.section.id)).toEqual(['build-log', 'dev-log', 'improve-plan']);
+    it('子分頁依序是 建造｜開發｜改修｜改造，各自對應所屬分區', () => {
+        expect(FACTORY_SUBS.map(sub => sub.key)).toEqual(['build', 'develop', 'improve', 'remodel']);
+        expect(FACTORY_SUBS.map(sub => sub.section.id)).toEqual(['build-log', 'dev-log', 'improve-plan', 'remodel-log']);
     });
 });
 
@@ -61,8 +61,9 @@ describe('舊網址轉向', () => {
     it('工廠分區宣告的舊 id 都能解到對應子頁', () => {
         const redirects = factorySection.redirects!;
         expect(Object.keys(redirects).sort()).toEqual(['build-log', 'dev-log', 'improve-plan']);
-        for (const sub of FACTORY_SUBS) {
-            const canonical = resolveRoute(`#/${sub.section.id}`, sections).canonical!;
+        for (const legacyId of Object.keys(redirects)) {
+            const sub = FACTORY_SUBS.find(item => item.section.id === legacyId)!;
+            const canonical = resolveRoute(`#/${legacyId}`, sections).canonical!;
             expect(new URLSearchParams(canonical.split('?')[1]).get('sub')).toBe(sub.key);
         }
     });
@@ -92,10 +93,10 @@ describe('工廠文案與子分頁列', () => {
     });
 
     for (const { code } of LANGS) {
-        it(`${code}：子分頁列三顆、只有選取的那顆 aria-selected、沒有鍵名外露`, () => {
+        it(`${code}：子分頁列四顆、只有選取的那顆 aria-selected、沒有鍵名外露`, () => {
             setLang(code);
             const html = factoryNavHtml('develop');
-            expect(html.match(/role="tab"/g)).toHaveLength(3);
+            expect(html.match(/role="tab"/g)).toHaveLength(4);
             expect(html.match(/aria-selected="true"/g)).toHaveLength(1);
             expect(html).toMatch(/data-sub="develop"[^>]*aria-selected="true"/);
             expect(html).not.toMatch(/ov\.fac/);

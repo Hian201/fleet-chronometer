@@ -42,6 +42,8 @@ const scenes = [
     { key: 'old-improve-plan', query: '', hash: '#/improve-plan' },
     { key: 'factory-develop', query: '', hash: '#/factory?sub=develop' },
     { key: 'improve-760', query: '?w=760', hash: '#/factory?sub=improve' },
+    { key: 'develop-edit', query: '?edit=1', hash: '#/factory?sub=develop' },
+    { key: 'develop-edit-760', query: '?edit=1&w=760', hash: '#/factory?sub=develop' },
 ];
 const chrome = ['/Applications/Google Chrome.app/Contents/MacOS/Google Chrome', '/Applications/Microsoft Edge.app/Contents/MacOS/Microsoft Edge'].find(existsSync);
 if (!chrome) console.log('找不到 Chrome／Edge，未量測；請用瀏覽器開上面的頁面（可加 #/build-log 等 hash）。');

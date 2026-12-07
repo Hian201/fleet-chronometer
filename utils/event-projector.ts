@@ -4,6 +4,7 @@ import {
 } from './db';
 import { parsePacketInt } from './gauge-clear';
 import { appendBattle, setDifficulty, startReplay } from './replay';
+import { readMaterials } from './resource-capture';
 import {
     airSupplyCost, billShipFromApi, keepsMaterialsTracked, sortieBill, supportBill, supportPlanesLost, type BillShip, type SupportShip,
 } from './sortie-bill';
@@ -172,7 +173,9 @@ export class EventProjector {
             await this.archiveSortieBill(id, ts, path, api);
             await this.detectClear(path, ts);
             // 放在所有歸檔步驟之後：各步驟看到的是「這筆封包之前」的可信度。
-            this.materialsTracked = path === 'api_port/port' || (this.materialsTracked && keepsMaterialsTracked(path));
+            this.materialsTracked = path === 'api_port/port'
+                || (path === 'api_get_member/material' && readMaterials(path, api) !== null)
+                || (this.materialsTracked && keepsMaterialsTracked(path));
         } finally {
             this.activeMode = previousMode;
             this.inFlight = false;

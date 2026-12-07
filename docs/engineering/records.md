@@ -444,6 +444,11 @@ node 純函式＋`fake-indexeddb` 驗證，同 `sortie-import.test.ts` 的手法
 
 - 開發（`createitem`）與裝備改修（`remodel_slot`，含成功／確実化／失敗）的回應與請求欄位皆已用
   真封包驗證。
+- 開發消耗（`used`）優先取請求的單次配方 `api_item1`～`api_item4` × 試行次數（`api_get_items.length`），
+  開發資材只在成功時每件消耗 1 顆、失敗不消耗（wikiwiki「開発」、KC3Kai `Kcsapi.js`、ElectronicObserver
+  `DevelopmentData.cs`）；缺請求配方時才以 `api_material` 餘額差回退基本資源。裝備改修優先取先前
+  `remodel_slotlist`（基本資源）與同配方同裝備的 `remodel_slotlist_detail`（一般／確実化的開發與改修資材），
+  缺席時才退回 `api_after_material` 餘額差。如此改造、入渠或自然回復等前置餘額變動不會混入工廠紀錄。
 - 建造以 `api_get_member/kdock` 快照比對取得：每個渠自帶 `api_item1`～`api_item5` 的實際投入量，
   不從 `createship` 請求推測（曾猜測的 `api_large_flag`／`api_highspeed` 不在這個資料源）。
 - `createship_speedchange`（高速建造材完工）的消耗依使用者提供之遊戲設定：普通 1 個、大型 10 個；
@@ -452,9 +457,23 @@ node 純函式＋`fake-indexeddb` 驗證，同 `sortie-import.test.ts` 的手法
   建造紀錄分區（`sections/build-log.ts`）與 CSV 匯出入由 `mergeBuildRows()`（`utils/build-log-import.ts`）
   把同建造渠、同艦、12 小時內緊接的 `speedup` 併回原 `build` 列的 `used[4]`（時間、旗艦與司令部等級沿用
   建造發起當下），呈現與匯出為同一筆建造，未配對的孤立 `speedup` 保留原列。
-- 三種紀錄與改修日程合併成情報總括的「工廠」分區（`sections/factory.ts`，子分頁建造｜開發｜改修，
-  預設改修、選擇存 localStorage），對齊遊戲工廠畫面與面板工廠分頁的結構。合併前的舊網址
+- 工廠記錄與改修日程合併成情報總括的「工廠」分區（`sections/factory.ts`，子分頁建造｜開發｜改修｜改造，
+  預設改修、選擇存 localStorage），對齊面板工廠看板的結構。「改造」子分頁（`sections/remodel-log.ts`）與
+  面板看板的「最新改造」卡不另開資料表，直接讀既有 `db.materialUse` 的 `remodel` 列與 `GameState.lastRemodel`，
+  以 `remodelStep()` 解析確定消耗（彈藥、鋼材與設計圖等 7 種道具）與推算消耗（開發資材、高速建造材、
+  改修資材與砲熕等，介面加 `≈`），查不到時顯示不可考。合併前的舊網址
   `#/build-log`、`#/dev-log`、`#/improve-plan` 由 `entrypoints/overview/routes.ts` 轉成
   `#/factory?sub=…`（`replaceState`，舊網址自帶的其他參數保留），書籤不會壞。
+- `db.factory` 一次開發只存一筆（三連開發的 `used` 是三次總和、`results` 有三件）。開發紀錄子分頁把每件成果拆成一列，
+  每列只顯示該次試行的消耗（`attemptUsed()`）：四項資源為總和 ÷ 試行次數；開發資材在總和等於成功件數時逐件記 1／0，
+  否則（現行規則之前的舊列）平均分攤，各列加總仍等於原紀錄。
+- 開發紀錄子分頁（`sections/dev-log.ts`）工具列的「欄位」旁提供單顆「編輯／取消」切換鈕，修正與刪除共用同一個
+  編輯模式，按「儲存（N）」才於單一交易寫回 `db.factory`（不經投影、不動 raw events）。商店版使用者無法改備份檔，
+  被前置餘額變動污染的舊紀錄只能在這裡修。
+  - **修正**：每次開發第一列的燃／彈／鋼／鋁換成單次配方輸入框（預設為消耗 ÷ 試行次數，除不盡保留小數），
+    儲存時依現行規則重算——四項資源＝配方 × 試行次數、開發資材＝成功件數。配方須為 10～300 的整數（遊戲開發畫面的
+    範圍），不合範圍的框以 `:invalid` 標出，被改過且不合範圍時不能儲存；沒改的舊列不擋儲存。
+  - **刪除**：勾選列首方框刪除整次開發，三連開發的三列共用同一個 `eventId` 一起勾選。開發確實花了資源，
+    刪除會讓資材帳本少記這筆消耗，所以不提供只刪三連開發其中幾件。同一筆既刪除又修正時以刪除為準。
 - 改修列的 `secretary` 是第一艦隊旗艦（明石／明石改），不是改修秘書艦；繁中介面因此把建造與開發
   的該欄標為「旗艦」，避免與改修秘書艦混淆。

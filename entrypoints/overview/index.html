@@ -469,6 +469,10 @@
             transition: border-color 100ms ease-out, color 100ms ease-out, transform 100ms ease-out;
         }
 
+        .ov-btn[hidden] {
+            display: none;
+        }
+
         .ov-btn:hover {
             border-color: var(--sparkle);
             color: var(--sparkle);
@@ -3893,7 +3897,7 @@
         :is(.bl-table, .dl-table, .el-table, .vl-table) tbody tr:last-child td { border-bottom: 0; }
         :is(.bl-table, .dl-table, .el-table, .vl-table) tbody tr:hover td { background: color-mix(in srgb, var(--brass) 8%, transparent); }
         :is(.bl-c-time, .dl-c-time, .el-c-time, .vl-c-time) { color: var(--dim); font-variant-numeric: tabular-nums; }
-        :is(.bl-table, .dl-table, .el-table, .vl-table) :is(.bl-c-fuel, .bl-c-ammo, .bl-c-steel, .bl-c-bauxite, .bl-c-devmat, .bl-c-torch, .bl-c-hq, .dl-c-fuel, .dl-c-ammo, .dl-c-steel, .dl-c-bauxite, .dl-c-devmat, .el-c-fuel, .el-c-ammo, .el-c-steel, .el-c-bauxite, .vl-c-fuel, .vl-c-ammo, .vl-c-steel, .vl-c-bauxite, .vl-c-devmat) { text-align: right; }
+        :is(.bl-table, .dl-table, .el-table, .vl-table) :is(.bl-c-fuel, .bl-c-ammo, .bl-c-steel, .bl-c-bauxite, .bl-c-devmat, .bl-c-torch, .bl-c-hq, .dl-c-fuel, .dl-c-ammo, .dl-c-steel, .dl-c-bauxite, .dl-c-devmat, .el-c-fuel, .el-c-ammo, .el-c-steel, .el-c-bauxite, .vl-c-fuel, .vl-c-ammo, .vl-c-steel, .vl-c-bauxite, .vl-c-devmat, .vl-c-torch, .vl-c-screw) { text-align: right; }
         :is(.bl-date, .dl-date, .el-date, .vl-date) input { min-height: 30px; padding: 4px 6px; border: 1px solid var(--line); border-radius: 6px; background: var(--panel); color: var(--text); font: inherit; }
         :is(.bl-none, .dl-none, .el-none, .vl-none) { color: var(--stub); }
         :is(.bl-unknown, .el-unknown) { color: var(--stub); border-bottom: 1px dashed currentColor; cursor: help; }
@@ -3909,8 +3913,17 @@
         .bl-mat-bauxite, .vl-mat-bauxite { color: var(--mat-bauxite); }
         .vl-mat { display: inline-block; min-width: 3ch; font-variant-numeric: tabular-nums; }
         .vl-mat-devmat { color: var(--mat-devmat); }
+        .vl-mat-torch { color: var(--mat-torch); }
+        .vl-mat-screw { color: var(--mat-screw); }
+        .vl-remodel-arrow { color: var(--dim); }
         .vl-result { color: var(--text); font-weight: 600; }
         .vl-fail { color: #e08b3d; }
+        .vl-c-sel { width: 28px; text-align: center; }
+        .vl-edit-hint { margin: 0 0 8px; color: var(--dim); font-size: 12px; line-height: 1.5; }
+        .vl-recipe { width: 8ch; min-height: 26px; padding: 2px 4px; border: 1px solid var(--line); border-radius: 6px; background: var(--panel); color: var(--text); font: inherit; font-variant-numeric: tabular-nums; text-align: right; }
+        .vl-recipe:invalid { outline: 2px solid var(--sparkle); }
+        .vl-pick { cursor: pointer; accent-color: var(--brass); }
+        .vl-table tbody tr.vl-selected td { background: color-mix(in srgb, var(--sparkle) 12%, transparent); }
 
         /* ── 遠征紀錄 ── */
         .e-deck {

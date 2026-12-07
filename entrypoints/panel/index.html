@@ -5994,7 +5994,8 @@
             color: var(--dim);
             font-weight: 600;
             display: flex;
-            gap: 8px;
+            flex-wrap: wrap;
+            gap: 2px 8px;
             align-items: baseline;
         }
 
@@ -6004,6 +6005,13 @@
             align-items: center;
             font-size: 12px;
             padding: 2px 0;
+        }
+
+        .fac-remodel-items {
+            flex-wrap: wrap;
+            gap: 2px 4px;
+            font-size: 10px;
+            color: var(--dim);
         }
 
         /* 紀錄列：沿用 .h-row 節奏（斑馬紋、圓角、11px） */

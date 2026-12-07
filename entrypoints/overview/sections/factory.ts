@@ -12,6 +12,7 @@ import { esc, hashParams, loadJsonPrefs, saveJsonPrefs } from '../lib';
 import { buildLogSection } from './build-log';
 import { devLogSection } from './dev-log';
 import { improvePlanSection } from './improve-plan';
+import { remodelLogSection } from './remodel-log';
 
 export const FACTORY_SECTION_ID = 'factory';
 export const FACTORY_PREFS_KEY = 'kc-factory-view';
@@ -20,6 +21,7 @@ export const FACTORY_SUBS = [
     { key: 'build', labelKey: 'ov.facSubBuild', section: buildLogSection },
     { key: 'develop', labelKey: 'ov.facSubDevelop', section: devLogSection },
     { key: 'improve', labelKey: 'ov.facSubImprove', section: improvePlanSection },
+    { key: 'remodel', labelKey: 'ov.facSubRemodel', section: remodelLogSection },
 ] as const;
 export type FactorySub = typeof FACTORY_SUBS[number]['key'];
 /** 今天能做什麼是最常看的，沒有網址參數與偏好時先看改修。 */

@@ -41,12 +41,16 @@
 - **性質**：遊戲機制數值（裝備加成百分比、公式），屬事實性資訊非著作權標的，記錄來源供
   日後校對，非授權義務。
 
-## 1c. 跨艦移裝封包
+## 1c. 跨艦移裝、資材快照與工廠配方封包
 
-- **用途**：`utils/state.ts` 的 `api_req_kaisou/slot_deprive` 讀取 `api_ship_data.api_set_ship`
-  與 `api_ship_data.api_unset_ship`，同步裝入與卸下裝備的兩艘艦。
-- **來源**：KC3Kai [`src/library/modules/Kcsapi.js`](https://github.com/KC3Kai/KC3Kai/blob/master/src/library/modules/Kcsapi.js)
-  的 `slot_deprive` 解析。僅參考封包欄位，獨立實作。
+- **用途**：
+  - `utils/state.ts` 的 `api_req_kaisou/slot_deprive` 讀取 `api_ship_data.api_set_ship` 與 `api_ship_data.api_unset_ship`，同步裝入與卸下裝備的兩艘艦。
+  - `utils/state.ts` 與 `utils/resource-capture.ts` 解析 `api_get_member/material` 的頂層 `{ api_id: 1–8, api_value }[]` 結構；`utils/state.ts` 讀取 `api_req_kousyou/createitem` 請求欄位 `api_item1`–`api_item4`（搭配 wikiwiki「開発」失敗不耗開發資材規則）與 `api_req_kousyou/remodel_slotlist`／`remodel_slotlist_detail` 的資源及資材需求欄位。
+- **來源**：
+  - KC3Kai [`src/library/modules/Kcsapi.js`](https://github.com/KC3Kai/KC3Kai/blob/master/src/library/modules/Kcsapi.js)（MIT License）
+  - ElectronicObserver [`ElectronicObserver/Data/MaterialData.cs`](https://github.com/andanteyk/ElectronicObserver/blob/master/ElectronicObserver/Data/MaterialData.cs)、[`ElectronicObserver/Data/DevelopmentData.cs`](https://github.com/andanteyk/ElectronicObserver/blob/master/ElectronicObserver/Data/DevelopmentData.cs) 與 [`apilist.txt`](https://github.com/andanteyk/ElectronicObserver/blob/master/ElectronicObserver/Other/Information/apilist.txt)（MIT License）
+  - poi [`views/redux/info/resources.ts`](https://github.com/poooi/poi/blob/master/views/redux/info/resources.ts)（MIT License）
+  - 僅參考封包欄位與語意，依 clean-room 獨立實作。
 
 ## 2. 戰鬥預測邏輯 (Battle prediction logic)
 

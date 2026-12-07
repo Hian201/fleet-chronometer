@@ -35,6 +35,9 @@ const rows: FactoryLogRow[] = [];
 let eventId = 1;
 for (let i = 0; i < 14; i++) rows.push({ eventId: eventId++, ts: NOW - i * 3_600_000, kind: 'build', used: [30, 30, 30, 30, 1, 0, 0, 0], secretary: ships[i % 4], hqLv: 120, shipMst: ships[i] });
 for (let i = 0; i < 14; i++) rows.push({ eventId: eventId++, ts: NOW - i * 5_400_000, kind: 'develop', used: [10, 30, 30, 10, 0, 0, 1, 0], secretary: ships[i % 4], results: [{ mst: i % 5 ? heldMasters[i] : -1 }] });
+// 開發編輯模式用：改造後被污染的單次開發、三連開發各一筆（放最新，排在第一頁）
+rows.push({ eventId: eventId++, ts: NOW + 60_000, kind: 'develop', used: [20, 2560, 3010, 100, 0, 0, 1, 0], secretary: ships[1], results: [{ mst: heldMasters[2] }] });
+rows.push({ eventId: eventId++, ts: NOW + 120_000, kind: 'develop', used: [30, 90, 90, 30, 0, 0, 2, 0], secretary: ships[0], results: [{ mst: -1 }, { mst: heldMasters[3] }, { mst: heldMasters[4] }] });
 for (let i = 0; i < 10; i++) rows.push({ eventId: eventId++, ts: NOW - i * 86_400_000, kind: 'improve', used: [0, 0, 0, 0, 0, 0, 3, 1], secretary: ships[0], gearMst: heldMasters[i % 8], success: i % 3 !== 0, certain: i % 4 === 0, levelBefore: 1, levelAfter: 2 });
 document.title = 'stage:db';
 await db.factory.clear();
@@ -88,6 +91,36 @@ if (host.querySelector('.ip-search')) {
     measure.afterClickHash = developHash;
     measure.afterClickSaved = developSaved;
     measure.developRows = developRows;
+}
+
+// ?edit=1：開發子頁進編輯模式，把被污染那筆的彈藥改回 60（鋼材留著）、勾選三連開發刪除
+if (new URLSearchParams(location.search).get('edit') === '1' && host.querySelector('.vl-edit-toggle')) {
+    const vl = host.querySelector<HTMLElement>('.fa-page:not([hidden]) .vl')!;
+    vl.querySelector<HTMLButtonElement>('.vl-edit-toggle')!.click();
+    const polluted = rows.find(row => row.kind === 'develop' && row.used[1] === 2560)!.eventId;
+    const tripled = polluted + 1;
+    const set = (mat: number, value: string) => {
+        const input = vl.querySelector<HTMLInputElement>(`.vl-recipe[data-event-id="${polluted}"][data-mat="${mat}"]`)!;
+        input.value = value;
+        input.dispatchEvent(new Event('input', { bubbles: true }));
+    };
+    // 只改彈藥、鋼材仍是 3010：儲存應停用、該框標出不合理
+    set(1, '60');
+    const box = vl.querySelector<HTMLInputElement>(`.vl-pick[data-event-id="${tripled}"]`)!;
+    box.checked = true;
+    box.dispatchEvent(new Event('change', { bubbles: true }));
+    const bar = vl.querySelector<HTMLElement>('.vl-bar')!;
+    measure.edit = {
+        hintVisible: !vl.querySelector<HTMLElement>('.vl-edit-hint')!.hidden,
+        toggle: vl.querySelector('.vl-edit-toggle')!.textContent,
+        save: vl.querySelector('.vl-edit-save')!.textContent,
+        saveDisabled: vl.querySelector<HTMLButtonElement>('.vl-edit-save')!.disabled,
+        recipeInputs: vl.querySelectorAll('.vl-recipe').length,
+        invalidInputs: vl.querySelectorAll('.vl-recipe:invalid').length,
+        checked: vl.querySelectorAll('.vl-pick:checked').length,
+        barOverflow: bar.scrollWidth > bar.clientWidth,
+        tableOverflow: (() => { const w = vl.querySelector<HTMLElement>('.vl-table-wrap')!; return w.scrollWidth > w.clientWidth; })(),
+    };
 }
 
 document.getElementById('measure')!.textContent = JSON.stringify(measure);

@@ -491,6 +491,10 @@ export interface MapGaugeView {
 //   api_create_flag：0/1，至少一項成功即為 1（與各 api_get_items 逐項判定重複，未使用）
 //   api_get_items：恆為陣列（單發也是長度1的陣列，無另一種舊格式）
 //   api_material：8 項資材「回應後餘額」，皆為純數字（非 {api_value} 物件）
+//   請求 req.api_item1~api_item4 為單次投入的燃／彈／鋼／鋁（KC3Kai Kcsapi.js、
+//   ElectronicObserver DevelopmentData.cs 交叉確認）；開發資材只在成功時消耗 1 顆，
+//   失敗不消耗（wikiwiki「開発」、KC3Kai Kcsapi.js）。以此直接計算消耗，避免改造、入渠或
+//   自然回復等前置餘額變動混進開發紀錄。
 // remodel_slot **已完整驗證**（回應與請求皆有真封包核對，見 samples/remodel_1.json／
 // remodel_2.json 系列，含成功／確実化／失敗三種案例，其中最後一組是同一顆裝備先
 // 成功（req.api_slot_id=20581 → ★9）、緊接著再次挑戰同一顆卻失敗的真實配對）：
@@ -502,6 +506,8 @@ export interface MapGaugeView {
 //     下方 applyEvent 分支本就用 optional chaining／回退鏈處理，兩種案例皆已驗證通過。
 //   確実化在回應中無任何可辨識欄位（跟一般成功長得一樣，僅資材消耗量較高），
 //   純靠 req.api_certain_flag 判斷，此欄位名現已確認無誤。
+//   若先前收到對應的 remodel_slotlist 與 remodel_slotlist_detail，消耗直接取自該配方
+//   （KC3Kai Kcsapi.js、ElectronicObserver apilist.txt 交叉確認）；缺席時才退回餘額差。
 //
 // createship（建造發起）回應不含投入量；api_get_member/kdock 的渠物件帶
 // api_item1~api_item5，分別表示燃彈、鋼、鋁與開發資材的實際投入。封包沒有標示大型建造
@@ -532,6 +538,11 @@ export interface BuildStartView {
 // 不帶資料，無法用差分校正，屬固定常數）。
 export interface SpeedupView {
     kdockId: number; shipMst: number; qty: number; secretary: number;
+}
+export interface RemodelView {
+    shipId: number;
+    fromMst: number;
+    toMst: number;   // 0＝master 尚未載入或查無改造後形態
 }
 // repairAnchor：全帳號共用的泊地修理計時器（見 GameState.repairAnchor），遠征中的艦隊為 null；
 // moraleAnchor：全帳號共用的給糧計時器（見 GameState.moraleAnchor），出門中的艦隊為 null。
@@ -969,6 +980,14 @@ export class GameState {
     missionList: { ts: number; states: Map<number, number>; resetAt: number | null } | null = null;
     // 最近一次改修確認畫面（slotlist_detail）的 useitem 需求，等 remodel_slot 對上才扣。
     pendingRemodelUseItems: { recipeId: string; slotId: string; items: [unknown, unknown][] } | null = null;
+    // 最近一次改修選單（remodel_slotlist）各配方的基本資源消耗（燃／彈／鋼／鋁）。
+    private remodelRecipeBasics = new Map<string, [number, number, number, number]>();
+    // 最近一次改修確認畫面（remodel_slotlist_detail）的開發資材／改修資材消耗（一般與確実化）。
+    private pendingRemodelCost: {
+        recipeId: string; slotId: string;
+        reqBuildkit: number; reqRemodelkit: number;
+        certainBuildkit: number; certainRemodelkit: number;
+    } | null = null;
     slotItemInventoryKnown = false;
     decks: any[] = [];
     ndockData: any[] = [];
@@ -1087,6 +1106,7 @@ export class GameState {
     // 確保 EventProjector 不會漏記除了最後一筆以外的建造。
     newBuilds: BuildStartView[] = [];
     lastSpeedup: SpeedupView | null = null;
+    lastRemodel: RemodelView | null = null;
     // 各艦隊「上次執行的遠征」master mission id（key: deckIdx）。遠征回港後 api_mission 會歸零，
     // 故在發遠征/母港時捕捉，供遠征分頁切到該艦隊時預設帶出上次的遠征。
     // EventProjector 的遠征紀錄擷取也要讀，故公開（唯讀用途）。
@@ -1621,6 +1641,11 @@ export class GameState {
                 Array.isArray(v) && v.length >= 2 && Number.isInteger(v[1]) && v[1] >= 0 ? v[1] as number : null;
             this.maxChara = cap(api.api_ship) ?? this.maxChara;
             this.maxSlotitem = cap(api.api_slotitem) ?? this.maxSlotitem;
+        } else if (path === 'api_get_member/material') {
+            // 改造、建造、任務領獎後遊戲會直接送最新八項餘額而不經母港。回應主體為 8 筆
+            // { api_id: 1–8, api_value } 陣列（KC3Kai Kcsapi.js、ElectronicObserver
+            // Data/MaterialData.cs、poi views/redux/info/resources.ts 三方一致）。
+            this.updateMaterials(Array.isArray(api) ? api : api?.api_material);
         } else if (path === 'api_get_member/useitem') {
             this.observeUseItems(api);
         } else if (path === 'api_get_member/payitem') {
@@ -1646,6 +1671,10 @@ export class GameState {
             this.onReqKousyouCreateitem(path, api, req, ts);
         } else if (path === 'api_req_member/itemuse') {
             this.onReqMemberItemuse(path, api, req, ts);
+        } else if (path === 'api_req_kousyou/remodel_slotlist') {
+            this.onReqKousyouRemodelSlotlist(api);
+        } else if (path === 'api_req_kousyou/remodel_slotlist_detail' && req) {
+            this.onReqKousyouRemodelSlotlistDetail(api, req);
         } else if (path === 'api_req_kousyou/remodel_slot' && req) {
             this.onReqKousyouRemodelSlot(path, api, req, ts);
         } else if (path === 'api_get_member/questlist') {
@@ -1707,8 +1736,14 @@ export class GameState {
         } else if (path === 'api_req_kousyou/destroyitem2' && req) {
             this.onReqKousyouDestroyitem2(path, api, req, ts);
         } else if (path === 'api_req_kaisou/remodeling') {
-            // 現代真封包樣本仍缺席，回應欄位不可拿來覆蓋完整艦／艦隊／裝備狀態。
-            // 原始事件照常保存；後續已驗證的 port／require_info 快照會完成校正。
+            // 現代真封包樣本仍缺席，回應欄位不可拿來覆蓋完整艦／艦隊／裝備狀態；
+            // 只記下請求艦的改造前形態供面板看板顯示，後續 ship3／slot_item／material 會完成校正。
+            const shipId = GameState.positiveId(req?.api_id);
+            const fromMst = shipId == null ? null : GameState.positiveId(this.ships.get(shipId)?.api_ship_id);
+            if (shipId != null && fromMst != null) {
+                const toMst = this.master.get(fromMst)?.afterShipId ?? 0;
+                this.lastRemodel = { shipId, fromMst, toMst: toMst > 0 ? toMst : 0 };
+            }
         } else if (path === 'api_req_kaisou/powerup' && req) {
             this.onReqKaisouPowerup(path, api, req, ts);
         } else if (path === 'api_req_kaisou/slot_exchange_index' && req) {
@@ -2109,15 +2144,58 @@ export class GameState {
             this.upsertSlotItem(it);
             results.push({ mst: mst > 0 ? mst : -1 });
         }
-        const used = this.updateMaterials(api?.api_material);
-        // 開發資材每次嘗試固定消耗 1 顆（日wiki明載的固定常數，非估算）；資材尚未
-        // 播種（未回過母港，updateMaterials 差分讀不到）時才用此值補上。
-        if (!used[6]) used[6] = results.length;
+        const diffUsed = this.updateMaterials(api?.api_material);
+        // 優先讀請求的單次配方 api_item1~4 × 試行次數（KC3Kai Kcsapi.js、ElectronicObserver
+        // DevelopmentData.cs 交叉確認），避免改造、入渠或自然回復等前置餘額變動混入開發消耗。
+        // 開發資材只在成功時消耗 1 顆、失敗不消耗（wikiwiki「開発」、KC3Kai Kcsapi.js）。
+        const recipe = [
+            GameState.nonNegativeIntOrNull(req?.api_item1),
+            GameState.nonNegativeIntOrNull(req?.api_item2),
+            GameState.nonNegativeIntOrNull(req?.api_item3),
+            GameState.nonNegativeIntOrNull(req?.api_item4),
+        ];
+        const trials = results.length;
+        const successCount = results.filter(r => r.mst > 0).length;
+        const used = recipe.every((v): v is number => v !== null)
+            ? [recipe[0] * trials, recipe[1] * trials, recipe[2] * trials, recipe[3] * trials, 0, 0, successCount, 0]
+            : [diffUsed[0], diffUsed[1], diffUsed[2], diffUsed[3], 0, 0, successCount, 0];
         this.lastDevelop = { results, secretary: this.secretaryMst(), used };
         // 開發任務常註明「失敗もOK」，故不論成敗都算；三連開發算 3 次（poi quests-cross-slice.ts
         // 以 api_get_items 件數計、KC3Kai Kcsapi.js 逐件累加，兩者一致）。
         this.bumpQuestProgress('development', results.length);
         this.countQuestFactory({ event: 'create_item', amount: results.length }, ts);
+    }
+
+    private onReqKousyouRemodelSlotlist(api: any) {
+        // 改修工廠選單：記錄各配方的燃／彈／鋼／鋁消耗（KC3Kai Kcsapi.js、
+        // ElectronicObserver apilist.txt 交叉確認），供 remodel_slot 直接取用。
+        if (!Array.isArray(api)) return;
+        for (const entry of api) {
+            const id = GameState.positiveId(entry?.api_id);
+            const fuel = GameState.nonNegativeIntOrNull(entry?.api_req_fuel);
+            const bull = GameState.nonNegativeIntOrNull(entry?.api_req_bull);
+            const steel = GameState.nonNegativeIntOrNull(entry?.api_req_steel);
+            const bauxite = GameState.nonNegativeIntOrNull(entry?.api_req_bauxite);
+            if (id !== null && fuel !== null && bull !== null && steel !== null && bauxite !== null) {
+                this.remodelRecipeBasics.set(String(id), [fuel, bull, steel, bauxite]);
+            }
+        }
+    }
+
+    private onReqKousyouRemodelSlotlistDetail(api: any, req: Record<string, string>) {
+        // 改修確認畫面：記錄該配方＋裝備的開發資材與改修資材消耗（一般與確実化，
+        // KC3Kai Kcsapi.js、ElectronicObserver apilist.txt 交叉確認）。
+        const recipeId = req.api_id;
+        const slotId = req.api_slot_id;
+        const reqBuildkit = GameState.nonNegativeIntOrNull(api?.api_req_buildkit);
+        const reqRemodelkit = GameState.nonNegativeIntOrNull(api?.api_req_remodelkit);
+        const certainBuildkit = GameState.nonNegativeIntOrNull(api?.api_certain_buildkit);
+        const certainRemodelkit = GameState.nonNegativeIntOrNull(api?.api_certain_remodelkit);
+        this.pendingRemodelCost = recipeId && slotId
+            && reqBuildkit !== null && reqRemodelkit !== null
+            && certainBuildkit !== null && certainRemodelkit !== null
+            ? { recipeId, slotId, reqBuildkit, reqRemodelkit, certainBuildkit, certainRemodelkit }
+            : null;
     }
 
     private onReqMemberItemuse(path: string, api: any, req: Record<string, string> | undefined, ts: number) {
@@ -2150,14 +2228,25 @@ export class GameState {
             const id = GameState.positiveId(cid);
             if (id != null) this.slotItems.delete(id);
         }
-        const used = this.updateMaterials(api?.api_after_material);
+        const diffUsed = this.updateMaterials(api?.api_after_material);
+        const pendingCost = this.pendingRemodelCost;
+        this.pendingRemodelCost = null;
+        const certain = req.api_certain_flag === '1';
+        const basics = req.api_id ? this.remodelRecipeBasics.get(req.api_id) : undefined;
+        const used = basics && pendingCost && pendingCost.recipeId === req.api_id && pendingCost.slotId === req.api_slot_id
+            ? [
+                basics[0], basics[1], basics[2], basics[3], 0, 0,
+                certain ? pendingCost.certainBuildkit : pendingCost.reqBuildkit,
+                certain ? pendingCost.certainRemodelkit : pendingCost.reqRemodelkit,
+            ]
+            : [diffUsed[0], diffUsed[1], diffUsed[2], diffUsed[3], 0, 0, diffUsed[6], diffUsed[7]];
         const remodelSuccess = Number(api?.api_remodel_flag ?? 0) === 1;
         this.lastImprove = {
             gearMst: afterItem?.mst ?? before?.mst ?? 0,
             levelBefore,
             levelAfter: afterItem?.level ?? levelBefore,
             success: remodelSuccess,
-            certain: req.api_certain_flag === '1',
+            certain,
             secretary: this.secretaryMst(),
             used,
         };
@@ -3941,10 +4030,15 @@ export class GameState {
         if (!Array.isArray(list)) return used;
         list.forEach((m: any, i: number) => {
             const v = typeof m === 'number' ? m : m?.api_value;
-            if (typeof v !== 'number') return;
-            const prev = this.materials[i];
-            if (typeof prev === 'number' && prev > v) used[i] = prev - v;
-            this.materials[i] = v;
+            if (typeof v !== 'number' || !Number.isFinite(v) || v < 0) return;
+            const idx = typeof m === 'object' && m !== null
+                && Number.isInteger(m.api_id) && m.api_id >= 1 && m.api_id <= 8
+                ? m.api_id - 1
+                : i;
+            if (idx < 0 || idx >= 8) return;
+            const prev = this.materials[idx];
+            if (typeof prev === 'number' && prev > v) used[idx] = prev - v;
+            this.materials[idx] = v;
         });
         return used;
     }

@@ -61,9 +61,25 @@ describe('readMaterials', () => {
         expect(readMaterials('api_port/port', objects)).toEqual([100, 200, 300, 400, 500, 600, 700, 800]);
     });
 
-    it('純數字形狀同樣接受', () => {
+    it('純數字形狀與 api_get_member/material 真實頂層陣列同樣接受', () => {
         expect(readMaterials('api_get_member/material', { api_material: [1, 2, 3, 4, 5, 6, 7, 8] }))
             .toEqual([1, 2, 3, 4, 5, 6, 7, 8]);
+        const real = [
+            { api_member_id: 1, api_id: 8, api_value: 800 },
+            { api_member_id: 1, api_id: 1, api_value: 100 },
+            { api_member_id: 1, api_id: 2, api_value: 200 },
+            { api_member_id: 1, api_id: 3, api_value: 300 },
+            { api_member_id: 1, api_id: 4, api_value: 400 },
+            { api_member_id: 1, api_id: 5, api_value: 500 },
+            { api_member_id: 1, api_id: 6, api_value: 600 },
+            { api_member_id: 1, api_id: 7, api_value: 700 },
+        ];
+        expect(readMaterials('api_get_member/material', real))
+            .toEqual([100, 200, 300, 400, 500, 600, 700, 800]);
+        // 重複或越界 api_id 一律整筆放棄
+        expect(readMaterials('api_get_member/material', [
+            ...real.slice(0, 7), { api_member_id: 1, api_id: 1, api_value: 999 },
+        ])).toBeNull();
     });
 
     it('不足八項、含非數字或負值一律整筆放棄——不以 0 頂替', () => {

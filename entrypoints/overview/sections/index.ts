@@ -32,7 +32,7 @@ export const sections: SectionEntry[] = [
     { id: 'drop-log', titleKey: 'ov.dropLog', load: () => import('./drop-log').then((m) => m.dropLogSection) },
     // 遠征（子分頁：紀錄／規劃／開放；hash 仍為 exped-log）
     { id: 'exped-log', titleKey: 'ov.exped', load: () => import('./exped-log').then((m) => m.expedLogSection) },
-    // 工廠（子分頁：建造紀錄／開發紀錄／改修日程；舊 #/build-log 等網址轉進來）
+    // 工廠（子分頁：建造紀錄／開發紀錄／改修日程／改造紀錄；舊 #/build-log 等網址轉進來）
     {
         id: 'factory', titleKey: 'ov.factory',
         redirects: { 'build-log': 'sub=build', 'dev-log': 'sub=develop', 'improve-plan': 'sub=improve' },

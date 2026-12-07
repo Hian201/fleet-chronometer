@@ -48,6 +48,8 @@ import { encounterScopeLabel, encounterVisibleKey, encountersBodyHtml, encounter
 import { summarizeEncounters } from '@/utils/node-encounters';
 import { sortieFriendlyHoverHtml, sortieFriendlyRosterHoverHtml, sortieLbasHoverHtml, sortieSupportAriaLabel, sortieSupportHoverHtml } from './sortie-tactical-hover';
 import { useItemDisplayName } from '@/utils/item-catalog';
+import { remodelStep } from '@/utils/remodel-goals';
+import { remodelItemEntries } from '@/utils/remodel-cost-label';
 import { bossHpReplaySpecificity, observedBossHp } from '@/utils/boss-hp';
 import { NODE_KIND_KEYS, nodeKindKey } from '@/utils/map-node-kind';
 import { formationRects } from '@/utils/formation-geometry';
@@ -2354,6 +2356,32 @@ function renderFactoryLive() {
             <div class="fac-result-row">${facGearHtml(imp.gearMst)}
                 <span class="f-lv">★${imp.levelBefore}→★${imp.levelAfter}</span>
                 ${imp.certain ? `<span class="badge">${t('factory.certain')}</span>` : ''}${okStr}</div></div>`;
+    }
+    const rem = state.lastRemodel;
+    if (rem) {
+        const step = remodelStep(state, rem.fromMst);
+        const fromName = state.shipName(rem.fromMst);
+        const toMst = rem.toMst || step?.to || 0;
+        const toName = toMst > 0 ? state.shipName(toMst) : '';
+        const remMat = (key: string, amount: number | undefined, est: boolean) => amount && amount > 0
+            ? `<span class="f-res" title="${esc(est ? `${t(key + '.full')}（${t('ov.glEst')}）` : t(key + '.full'))}">${matIconHtml(key)}<b>${est ? '≈' : ''}${amount}</b></span>`
+            : '';
+        const remHead = step
+            ? [
+                remMat('mat.ammo', step.cost.ammo, false),
+                remMat('mat.steel', step.cost.steel, false),
+                remMat('mat.torch', step.cost.torch, true),
+                remMat('mat.devmat', step.cost.devmat, true),
+                remMat('mat.screw', step.cost.screw, true),
+            ].join('')
+            : `<span class="f-res" title="${esc(t('ov.remodelUnknownTip'))}">${esc(t('ov.glUnknown'))}</span>`;
+        const remItems = step ? remodelItemEntries(state, step.cost) : [];
+        const remItemsHtml = remItems.length
+            ? `<div class="fac-result-row fac-remodel-items">${remItems.map(item =>
+                `<span${item.estimated ? ` title="${esc(t('ov.glEstTitle'))}"` : ''}>${item.estimated ? '≈' : ''}${esc(item.label)} ×${item.count}</span>`).join(esc(t('ui.listSep')))}</div>`
+            : '';
+        live += `<div class="fac-card"><h4>${t('factory.latestRemodel')}<span class="grow"></span>${remHead}</h4>
+            <div class="fac-result-row"><span title="${esc(fromName)}">${esc(fromName)}</span>${toName ? `<span class="f-lv">→</span><span title="${esc(toName)}">${esc(toName)}</span>` : ''}</div>${remItemsHtml}</div>`;
     }
     // 建造中的渠（與一般分頁同資料）：工廠分頁自成一格，不用切回一般分頁看倒數
     const kd = state.kdocks();
