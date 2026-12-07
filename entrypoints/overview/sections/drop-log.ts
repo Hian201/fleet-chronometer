@@ -17,7 +17,8 @@ import {
     qualifiedEventMapLabel, type EventMapFilterPlan, type EventWorldFilter,
 } from '@/utils/sortie-detail';
 import { t } from '@/utils/ui-i18n';
-import { bindImportPanel, importPanelHtml, importToggleHtml } from '../import-panel';
+import { bindCsvMenu, csvMenuHtml } from '../csv-menu';
+import { bindImportPanel, importPanelHtml } from '../import-panel';
 import {
     copyWithFeedback, dateEnd, dateStart, downloadText, dropName, esc, eventDisplayName,
     eventDisplayTitle, eventFilterSelectHtml, eventNameOf, eventTermForFilter, fmtTs,
@@ -142,9 +143,11 @@ const shipDropSection: OverviewSection = {
                     <div class="rs-colbox">${COLUMNS.map(c =>
                         `<label class="eo-chip"><input type="checkbox" class="dl-col" value="${c.id}" ${prefs.cols.includes(c.id) ? 'checked' : ''}>${esc(t(c.labelKey))}</label>`).join('')}</div>
                 </details>
-                <button type="button" class="ov-btn dl-csv">${esc(t('ov.rsExportCsv'))}</button>
-                <button type="button" class="ov-btn dl-copy">${esc(t('ov.rsCopyCsv'))}</button>
-                ${importToggleHtml('dl', t('ov.dropImport'))}
+                ${csvMenuHtml([
+                    { cls: 'dl-csv', label: t('ov.csvDownload') },
+                    { cls: 'dl-copy', label: t('ov.csvCopy'), keepOpen: true },
+                    { cls: 'dl-import-toggle', label: t('ov.csvImport'), attrs: 'aria-expanded="false"' },
+                ])}
             </div>
             ${importPanelHtml('dl', '.csv,text/csv', {
                 hint: t('ov.dropImportHint'), go: t('ov.dropImportGo'),
@@ -269,6 +272,7 @@ const shipDropSection: OverviewSection = {
 
         // ── CSV 匯出 ──────────────────────────────────────────────────
         const visibleRows = () => rows.filter(matchesRow);
+        bindCsvMenu(el, ctx.signal);
         el.querySelector<HTMLButtonElement>('.dl-csv')!.addEventListener('click', () =>
             downloadText('kanmusu-drops.csv', dropLogCsvText(visibleRows()), 'text/csv'));
         el.querySelector<HTMLButtonElement>('.dl-copy')!.addEventListener('click', e =>

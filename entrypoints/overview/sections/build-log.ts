@@ -8,7 +8,8 @@ import {
 } from '@/utils/build-log-import';
 import { reverseShipLookup } from '@/utils/drop-log-import';
 import { t } from '@/utils/ui-i18n';
-import { bindImportPanel, importPanelHtml, importToggleHtml } from '../import-panel';
+import { bindCsvMenu, csvMenuHtml } from '../csv-menu';
+import { bindImportPanel, importPanelHtml } from '../import-panel';
 import {
     copyWithFeedback, dateEnd, dateStart, downloadText, esc, fmtTs,
     loadJsonPrefs, matIconHtml, paginate, parseColumnIds, parsePageSize, saveJsonPrefs,
@@ -116,9 +117,11 @@ export const buildLogSection: OverviewSection = {
                     <div class="rs-colbox">${COLUMNS.map(c =>
                         `<label class="eo-chip"><input type="checkbox" class="bl-col" value="${c.id}" ${prefs.cols.includes(c.id) ? 'checked' : ''}>${esc(t(c.labelKey))}</label>`).join('')}</div>
                 </details>
-                <button type="button" class="ov-btn bl-csv">${esc(t('ov.rsExportCsv'))}</button>
-                <button type="button" class="ov-btn bl-copy">${esc(t('ov.rsCopyCsv'))}</button>
-                ${importToggleHtml('bl', t('ov.buildImport'))}
+                ${csvMenuHtml([
+                    { cls: 'bl-csv', label: t('ov.csvDownload') },
+                    { cls: 'bl-copy', label: t('ov.csvCopy'), keepOpen: true },
+                    { cls: 'bl-import-toggle', label: t('ov.csvImport'), attrs: 'aria-expanded="false"' },
+                ])}
             </div>
             ${importPanelHtml('bl', '.csv,text/csv', {
                 hint: t('ov.buildImportHint'), go: t('ov.buildImportGo'),
@@ -197,6 +200,7 @@ export const buildLogSection: OverviewSection = {
 
             // ── CSV 匯出 ──────────────────────────────────────────────
             const shipNameOf = (mst: number | undefined) => ctx.state.shipName(mst);
+            bindCsvMenu(el, ctx.signal);
             el.querySelector<HTMLButtonElement>('.bl-csv')!.addEventListener('click', () =>
                 downloadText('kanmusu-builds.csv', buildLogCsvText(filteredRows(), shipNameOf), 'text/csv'));
             el.querySelector<HTMLButtonElement>('.bl-copy')!.addEventListener('click', e =>

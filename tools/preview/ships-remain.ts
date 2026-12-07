@@ -13,6 +13,7 @@ import { remodelTargets } from '../../utils/remodel-goals';
 import { buildRoster, rosterTableHtml, COLUMNS, type StatMode, type TableView } from '../../entrypoints/overview/sections/ships';
 import { sortRoster } from '../../utils/ship-roster';
 import { esc } from '../../entrypoints/overview/lib';
+import { csvMenuHtml } from '../../entrypoints/overview/csv-menu';
 import { setLang, t } from '../../utils/ui-i18n';
 
 // 離線預覽也要顯示艦名與介面文案：安裝 state.ts 的顯示命名（見 utils/state-format.ts）。
@@ -55,8 +56,10 @@ for (const lang of langs) {
                 <select class="rs-mode">${(['shown', 'bare', 'remain'] as const).map(m =>
         `<option ${m === mode ? 'selected' : ''}>${esc(t(m === 'shown' ? 'ov.rsModeShown' : m === 'bare' ? 'ov.rsBare' : 'ov.rsModeRemain'))}</option>`).join('')}</select></label>
             <span class="grow"></span>
-            <button type="button" class="ov-btn rs-csv">${esc(t('ov.rsExportCsv'))}</button>
-            <button type="button" class="ov-btn rs-copy">${esc(t('ov.rsCopyCsv'))}</button>
+            ${csvMenuHtml([
+                { cls: 'rs-csv', label: t('ov.csvDownload') },
+                { cls: 'rs-copy', label: t('ov.csvCopy'), keepOpen: true },
+            ])}
             <button type="button" class="ov-btn rs-reset">${esc(t('ov.rsReset'))}</button>
         </div>`;
     const section = (title: string, mode: StatMode, rows: typeof roster) => `

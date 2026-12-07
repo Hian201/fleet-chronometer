@@ -27,6 +27,7 @@ import {
     copyWithFeedback, downloadText, esc, fmtNum, fmtShortTs, fmtTs, loadJsonPrefs, matIconHtml,
     paginate, parsePageSize, saveJsonPrefs,
 } from '../lib';
+import { bindCsvMenu, csvMenuHtml } from '../csv-menu';
 import { multiChartGeometry, nearestIndex, type ChartBox, type MultiChartGeometry } from '@/utils/line-chart';
 import {
     buildBasicLedger, remodelBasicCostResolver, type BasicLedger, type BasicLedgerInputs,
@@ -708,8 +709,7 @@ export function shellHtml(prefs = defaultPrefs()): string {
                 <select class="rl-size">${PAGE_SIZES.map(s =>
                 `<option value="${s}">${s === 0 ? esc(t('ov.rlAll')) : s}</option>`).join('')}</select></label>
             <span class="grow"></span>
-            <button type="button" class="ov-btn rl-csv">${esc(t('ov.rlExportCsv'))}</button>
-            <button type="button" class="ov-btn rl-copy">${esc(t('ov.rlCopyCsv'))}</button>
+            ${csvMenuHtml([{ cls: 'rl-csv', label: t('ov.csvDownload') }, { cls: 'rl-copy', label: t('ov.csvCopy'), keepOpen: true }])}
         </div>
         <div class="rl-body"><div class="rl-top"></div>
             <div class="rl-overflow" hidden></div>
@@ -1051,6 +1051,7 @@ export const resourceLogSection: OverviewSection = {
             { time: t('ov.rlTime'), mats: MAT_KEYS.map(k => t(k + '.full')) },
             prefs.showDelta,
         );
+        bindCsvMenu(el, ctx.signal);
         el.querySelector<HTMLButtonElement>('.rl-csv')!.addEventListener('click', () =>
             downloadText(`kanmusu-resources-${new Date().toISOString().slice(0, 10)}.csv`, csv(), 'text/csv'));
         el.querySelector<HTMLButtonElement>('.rl-copy')!.addEventListener('click', ev =>

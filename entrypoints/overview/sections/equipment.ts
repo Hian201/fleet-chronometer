@@ -37,6 +37,7 @@ import {
     type ImproveFilter, type UsageFilter,
 } from '../../../utils/gear-inventory';
 import { copyWithFeedback, downloadText, esc, gearIconHtml, loadJsonPrefs, saveJsonPrefs } from '../lib';
+import { bindCsvMenu, csvMenuHtml } from '../csv-menu';
 import { csvCell } from '../../../utils/csv';
 
 // ── 共用小片段 ──────────────────────────────────────────────────────────
@@ -393,8 +394,7 @@ export const equipmentSection: OverviewSection = {
             `<option value="${o.key}" ${o.key === prefs.sort ? 'selected' : ''}>${esc(t(o.labelKey))}</option>`).join('')}</select></label>
                 <button type="button" class="ov-btn eq-dir" title="${esc(t('ov.eqSortDir'))}">${prefs.dir === 'asc' ? '▲' : '▼'}</button>
                 <span class="grow"></span>
-                <button type="button" class="ov-btn eq-csv">${esc(t('ov.rsExportCsv'))}</button>
-                <button type="button" class="ov-btn eq-copy">${esc(t('ov.rsCopyCsv'))}</button>
+                ${csvMenuHtml([{ cls: 'eq-csv', label: t('ov.csvDownload') }, { cls: 'eq-copy', label: t('ov.csvCopy'), keepOpen: true }])}
                 <button type="button" class="ov-btn eq-reset">${esc(t('ov.rsReset'))}</button>
             </div>
 
@@ -633,6 +633,7 @@ export const equipmentSection: OverviewSection = {
             th.click();
         });
 
+        bindCsvMenu(el, ctx.signal);
         q<HTMLButtonElement>('.eq-csv').addEventListener('click', () =>
             downloadText('kanmusu-equipment.csv', gearCsv(visible, view()), 'text/csv'));
         q<HTMLButtonElement>('.eq-copy').addEventListener('click', e =>

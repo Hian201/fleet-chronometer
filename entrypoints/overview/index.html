@@ -4795,6 +4795,37 @@
         .rs-colmenu summary::-webkit-details-marker,
         .eq-colmenu summary::-webkit-details-marker { display: none; }
 
+        /* CSV 選單（下載／複製／匯入）：同欄位下拉，錨定整條工具列、貼齊工具列右緣，
+           按鈕換到哪一列都不會溢出；.csv-menu 本身刻意不設 position。資源紀錄與翻譯缺漏
+           的工具列不是 sticky，另補 relative 當錨點。 */
+        .csv-menu > summary { list-style: none; cursor: pointer; }
+        .csv-menu > summary::-webkit-details-marker { display: none; }
+        .rl-bar,
+        .llm-coverage-bar { position: relative; }
+
+        .csv-menu-list {
+            position: absolute;
+            top: 100%;
+            right: 0;
+            z-index: 7;
+            display: flex;
+            flex-direction: column;
+            gap: 2px;
+            min-width: 140px;
+            margin-top: 4px;
+            padding: 6px;
+            border: 1px solid var(--line);
+            border-radius: 8px;
+            background: var(--panel);
+            box-shadow: 0 6px 18px rgb(0 0 0 / .28);
+        }
+
+        .csv-menu-list .ov-btn {
+            width: 100%;
+            justify-content: flex-start;
+            white-space: nowrap;
+        }
+
         /* 欄位下拉：**釘在工具列下方、左右與工具列同寬**。
            下拉以工具列為錨點，按鈕落在哪一列都不影響，左右兩側不會溢出；欄位多時往下長，
            保持多欄位時的可讀性。 */

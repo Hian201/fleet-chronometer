@@ -35,6 +35,7 @@ import { rowsToCsv } from '@/utils/csv';
 import { t } from '@/utils/ui-i18n';
 import { airRaidLostKindLabel } from '@/utils/air-raid-lost-kind';
 import { esc, fmtTs, downloadText, copyWithFeedback } from '../lib';
+import { bindCsvMenu, csvMenuHtml } from '../csv-menu';
 
 // ── B. 鎮守府概覽（完整報告，Markdown）──────────────────────
 const RESULT_LABELS = ['ov.expedFail', 'ov.expedSuccess', 'ov.expedGreat'];
@@ -311,9 +312,11 @@ export const llmSection: OverviewSection = {
 
             <h3 class="ov-subhead">${esc(t('ov.coverageSectionTitle'))}</h3>
             <p class="ov-note">${esc(t('ov.coverageIntro'))}</p>
-            <div class="ov-toolbar">
-                <button class="ov-btn" id="llm-coverage-dl">${esc(t('ov.downloadCoverage'))}</button>
-                <button class="ov-btn" id="llm-coverage-copy">${esc(t('ov.copyCoverage'))}</button>
+            <div class="ov-toolbar llm-coverage-bar">
+                ${csvMenuHtml([
+                    { cls: 'llm-coverage-dl', label: t('ov.csvDownload') },
+                    { cls: 'llm-coverage-copy', label: t('ov.csvCopy'), keepOpen: true },
+                ])}
                 <span id="llm-coverage-status" class="dim"></span>
             </div>
 
@@ -337,10 +340,11 @@ export const llmSection: OverviewSection = {
         const gapCount = gaps.ships.length + gaps.gears.length;
         coverageStatus.textContent = ctx.state.master.size === 0 ? t('ov.coverageNoMaster')
             : gapCount > 0 ? t('ov.coverageFound', { n: gapCount }) : t('ov.coverageNone');
-        el.querySelector('#llm-coverage-dl')!.addEventListener('click', () => {
+        bindCsvMenu(el, ctx.signal);
+        el.querySelector('.llm-coverage-dl')!.addEventListener('click', () => {
             downloadText(`kanmusu-i18n-gaps-${Date.now()}.csv`, coverageCsv(gaps), 'text/csv');
         });
-        el.querySelector('#llm-coverage-copy')!.addEventListener('click', e => {
+        el.querySelector('.llm-coverage-copy')!.addEventListener('click', e => {
             copyWithFeedback(e.currentTarget as HTMLButtonElement, coverageCsv(gaps), t('ov.copied'));
         });
 

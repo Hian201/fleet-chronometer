@@ -33,6 +33,7 @@ import {
 } from '../../../utils/ship-roster';
 import type { Nation } from '../../../utils/ship-nationality';
 import { copyWithFeedback, downloadText, esc, gearIconHtml, loadJsonPrefs, parsePageSize, saveJsonPrefs } from '../lib';
+import { bindCsvMenu, csvMenuHtml } from '../csv-menu';
 import { csvCell } from '../../../utils/csv';
 
 export interface OwnedShipRow extends OwnedShipView {
@@ -633,8 +634,7 @@ export const shipsSection: OverviewSection = {
                     <select class="rs-mode">${STAT_MODES.map(m =>
             `<option value="${m}" ${m === prefs.mode ? 'selected' : ''}>${esc(t(MODE_LABEL[m]))}</option>`).join('')}</select></label>
                 <span class="grow"></span>
-                <button type="button" class="ov-btn rs-csv">${esc(t('ov.rsExportCsv'))}</button>
-                <button type="button" class="ov-btn rs-copy">${esc(t('ov.rsCopyCsv'))}</button>
+                ${csvMenuHtml([{ cls: 'rs-csv', label: t('ov.csvDownload') }, { cls: 'rs-copy', label: t('ov.csvCopy'), keepOpen: true }])}
                 <button type="button" class="ov-btn rs-reset">${esc(t('ov.rsReset'))}</button>
             </div>
 
@@ -995,6 +995,7 @@ export const shipsSection: OverviewSection = {
         });
 
         // 匯出：目前**篩選後的全部**列（不是只有這一頁）＋目前顯示的欄位。
+        bindCsvMenu(el, ctx.signal);
         q<HTMLButtonElement>('.rs-csv').addEventListener('click', () =>
             downloadText('kanmusu-list.csv', rosterCsv(visible, view(), renderCtx), 'text/csv'));
         q<HTMLButtonElement>('.rs-copy').addEventListener('click', e =>

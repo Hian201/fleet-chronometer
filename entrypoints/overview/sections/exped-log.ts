@@ -35,6 +35,7 @@ import {
     copyWithFeedback, dateEnd, gearIconHtml, dateStart, downloadText, esc, fmtNum, fmtTs, hashParams,
     itemName, loadJsonPrefs, matIconHtml, paginate, USE_ITEM_ICONS, parseColumnIds, parsePageSize, saveJsonPrefs,
 } from '../lib';
+import { bindCsvMenu, csvMenuHtml } from '../csv-menu';
 import { loadGoalFlow, stockpileLinesOf } from './goals';
 import { rowsToCsv } from '@/utils/csv';
 import { unlockPageHtml } from './exped-unlock';
@@ -724,9 +725,11 @@ export const expedLogSection: OverviewSection = {
                     <div class="rs-colbox">${COLUMNS.map(c =>
                     `<label class="eo-chip"><input type="checkbox" class="el-col" value="${c.id}" ${prefs.cols.includes(c.id) ? 'checked' : ''}>${esc(t(c.labelKey))}</label>`).join('')}</div>
                 </details>
-                <button type="button" class="ov-btn el-csv">${esc(t('ov.rsExportCsv'))}</button>
-                <button type="button" class="ov-btn el-copy">${esc(t('ov.rsCopyCsv'))}</button>
-                <button type="button" class="ov-btn el-sum-csv">${esc(t('ov.expedSumCsv'))}</button>
+                ${csvMenuHtml([
+                    { cls: 'el-csv', label: t('ov.csvDownloadDetail') },
+                    { cls: 'el-copy', label: t('ov.csvCopyDetail'), keepOpen: true },
+                    { cls: 'el-sum-csv', label: t('ov.csvDownloadSummary') },
+                ])}
             </div>
             <div class="el-body"><div class="ov-empty">${esc(t('ov.loading'))}</div></div>
             <div class="rs-pager el-pager" hidden></div>
@@ -1088,6 +1091,7 @@ export const expedLogSection: OverviewSection = {
             ]);
         };
         const stamp = () => new Date().toISOString().slice(0, 10);
+        bindCsvMenu(el, ctx.signal);
         el.querySelector<HTMLButtonElement>('.el-sum-csv')!.addEventListener('click', () =>
             downloadText(`kanmusu-expedition-stats-${stamp()}.csv`, statsCsvText(), 'text/csv'));
         el.querySelector<HTMLButtonElement>('.el-csv')!.addEventListener('click', () =>
