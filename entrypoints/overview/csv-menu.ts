@@ -24,7 +24,18 @@ export function csvMenuHtml(items: CsvMenuItem[]): string {
 export function bindCsvMenu(root: ParentNode, signal?: AbortSignal): void {
     const menu = root.querySelector<HTMLDetailsElement>('.csv-menu');
     if (!menu) return;
-    menu.querySelector('.csv-menu-list')!.addEventListener('click', event => {
+    const list = menu.querySelector<HTMLElement>('.csv-menu-list')!;
+    // 預設從按鈕左緣往右展開；超出工具列右緣才改貼齊按鈕右緣往左展開。
+    // toggle 事件晚於開啟後的第一次繪製，量測前選單以 visibility 隱藏（仍參與排版、可量測），
+    // 避免先閃在錯的一側。
+    menu.addEventListener('toggle', () => {
+        menu.classList.remove('csv-menu-end', 'csv-menu-placed');
+        if (!menu.open) return;
+        const bound = menu.parentElement?.getBoundingClientRect();
+        if (bound && list.getBoundingClientRect().right > bound.right) menu.classList.add('csv-menu-end');
+        menu.classList.add('csv-menu-placed');
+    });
+    list.addEventListener('click', event => {
         const button = (event.target as HTMLElement).closest<HTMLButtonElement>('button');
         if (button && !button.hasAttribute('data-keep-open')) menu.open = false;
     });
