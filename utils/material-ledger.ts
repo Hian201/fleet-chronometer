@@ -1,10 +1,11 @@
 // 離散資材分帳（純函式，無 chrome.*／DOM）：改修資材、開發資材、高速修復材、高速建造材。
 // 這四種資材不會自然回復，期間內的增減幾乎都對應一個動作；輸出
 // `期初 + 收入 + 途中進出 − 支出 + 未歸因 = 期末`，對不到來源的差額一律歸「未歸因」，不猜是購買或其他來源。
-// 入渠用桶（db.materialUse）與艦娘改造已拆出；改造消耗是查改造消耗表（外部參照資料），介面標推算。
+// 收入拆出任務（優先採領獎實收，舊列退回靜態目錄確定報酬）、遠征與道具兌換（db.itemUse）；
+// 支出拆出工廠四種、入渠用桶（db.materialUse）與艦娘改造（查改造消耗表，介面標推算）。
 // 出擊途中進出取自出擊帳單（db.sortieBills.specialDelta）：資源點拾取、海域通關報酬減去強力友軍高速建造材。
-// 目前未拆出的來源（勳章、禮物箱、活動報酬等）都落在未歸因，這是預期行為。
-import type { ExpeditionRow, FactoryLogRow, MaterialUseRow, SortieBillRow } from './db';
+// 尚未拆出的來源（月次戰果獎勵、道具屋道具、上線前歷史紀錄、上限溢出等）都落在未歸因，這是預期行為。
+import type { ExpeditionRow, FactoryLogRow, ItemUseRow, MaterialUseRow, SortieBillRow } from './db';
 import { itemCatalog } from './item-catalog';
 import { QUEST_CATALOG_BY_NO } from './quest-flow';
 import { questCatalogIdentity } from './quest-identity';
@@ -17,9 +18,17 @@ import { sampleAt, type Sample } from './resource-log';
 /** 資材索引沿用 api_material 順序（4 高速建造材、5 高速修復材、6 開發資材、7 改修資材）；陣列為顯示順序。 */
 export const LEDGER_MATS = [7, 6, 5, 4] as const;
 export type LedgerMat = (typeof LEDGER_MATS)[number];
-export type LedgerIncomeSource = 'quest' | 'expedition';
+export type LedgerIncomeSource = 'quest' | 'expedition' | 'itemUse';
 type FactorySource = 'develop' | 'build' | 'improve' | 'speedup';
 export type LedgerSpendSource = FactorySource | 'dock' | 'remodel';
+
+export interface ItemUseSummary {
+    itemId: number;
+    /** 期間內有取得離散資材的兌換次數。 */
+    count: number;
+    /** 取得量，順序同 api_material[4..7]（0 高速建造材、1 高速修復材、2 開發資材、3 改修資材）。 */
+    gained: [number, number, number, number];
+}
 
 /**
  * 工廠動作真的會消耗的資材。`used[]` 是「上次已知餘額 − 回應後餘額」，會吸進期間內其他減少
@@ -37,9 +46,12 @@ export interface LedgerInputs {
     samples: Sample[];
     factory: readonly Pick<FactoryLogRow, 'ts' | 'kind' | 'used'>[];
     expeditions: readonly Pick<ExpeditionRow, 'ts' | 'items'>[];
-    questClears: readonly { ts: number; questNo: number }[];
+    /** 任務領獎；v20 起帶實收 m[0..7]，舊列缺席時退回 questReward。 */
+    questClears: readonly { ts: number; questNo: number; m?: readonly number[] }[];
     /** 該次領獎某資材的「確定報酬」數量；null＝無法確認是哪個任務（例：營運重用編號），不計入收入。 */
     questReward: (questNo: number, ts: number, mat: LedgerMat) => number | null;
+    /** 道具使用與兌換（db.itemUse）；分帳只計入有取得離散資材的列。 */
+    itemUses: readonly Pick<ItemUseRow, 'ts' | 'itemId' | 'm'>[];
     materialUse: readonly MaterialUseRow[];
     /** 改造前形態的改造消耗；null＝查不到（master 沒載入或已是最終形態），不計入。 */
     remodelCost: (fromMst: number) => { devmat: number; torch: number; screw: number } | null;
@@ -58,7 +70,7 @@ export interface MaterialLedgerRow {
     route: number;
     /** closing − opening − Σincome − route + Σspending，可正可負。 */
     unattributed: number;
-    /** 期間內落在已達蓄積上限的資材上的收入（任務、遠征），可能溢出；見 utils/resource-cap.ts。 */
+    /** 期間內落在已達蓄積上限的資材上的收入（任務、遠征、道具兌換），可能溢出；見 utils/resource-cap.ts。 */
     fullIncome: number;
 }
 
@@ -71,8 +83,10 @@ export interface MaterialLedger {
     rows: MaterialLedgerRow[];
     counts: {
         factory: number; expeditions: number; questClears: number; questUnknown: number;
-        materialUse: number; remodelUnknown: number; sorties: number; routeUnknown: number;
+        itemUse: number; materialUse: number; remodelUnknown: number; sorties: number; routeUnknown: number;
     };
+    /** 期間內有取得離散資材的道具兌換明細，依 itemId 升冪排序。 */
+    itemBreakdown: ItemUseSummary[];
 }
 
 /**
@@ -91,7 +105,7 @@ const USEITEM_TO_MAT = new Map<number, LedgerMat>(
 
 const emptyRow = (mat: LedgerMat): MaterialLedgerRow => ({
     mat, opening: 0, closing: 0,
-    income: { quest: 0, expedition: 0 },
+    income: { quest: 0, expedition: 0, itemUse: 0 },
     spending: { develop: 0, build: 0, improve: 0, speedup: 0, dock: 0, remodel: 0 },
     route: 0, unattributed: 0, fullIncome: 0,
 });
@@ -99,17 +113,23 @@ const emptyRow = (mat: LedgerMat): MaterialLedgerRow => ({
 // 基地航空隊補充（airSupply）是基本資源的支出、歸給出擊帳單，不屬於離散資材分帳。
 const isLedgerUse = (use: MaterialUseRow): use is Exclude<MaterialUseRow, { kind: 'airSupply' }> => use.kind === 'bucket' || use.kind === 'remodel';
 
+/** 兌換紀錄是否真的換出離散資材（m[4..7] 任一 > 0）；m 為 null 或只換基本資源者不計入離散資材分帳。 */
+const hasSpecialMaterials = (m: readonly number[] | null | undefined): m is readonly number[] =>
+    Array.isArray(m) && m.length >= 8 && ((m[4] ?? 0) > 0 || (m[5] ?? 0) > 0 || (m[6] ?? 0) > 0 || (m[7] ?? 0) > 0);
+
 /** 期初樣本不在 `from` 之前時取 `[from, to]` 內第一筆；缺樣本或期末不晚於期初回 null（不可考，不以 0 頂替）。 */
 /**
  * 某時刻之後的紀錄筆數。分帳的期末是最後一筆餘額取樣，之後的動作（例如在入渠畫面用桶、還沒回母港）
  * 要等下一筆餘額才能對帳；介面用這個數字說明還有幾筆在等，而不是默默不算。
  */
 export function countRecordsAfter(
-    inputs: Pick<LedgerInputs, 'factory' | 'expeditions' | 'questClears' | 'materialUse'>, ts: number,
+    inputs: Pick<LedgerInputs, 'factory' | 'expeditions' | 'questClears' | 'materialUse'> & { itemUses?: LedgerInputs['itemUses'] },
+    ts: number,
 ): number {
     const after = (rows: readonly { ts: number }[]) => rows.filter(row => row.ts > ts).length;
     return after(inputs.factory) + after(inputs.expeditions) + after(inputs.questClears)
-        + after(inputs.materialUse.filter(isLedgerUse));
+        + after(inputs.materialUse.filter(isLedgerUse))
+        + after((inputs.itemUses ?? []).filter(use => hasSpecialMaterials(use.m)));
 }
 
 export function buildMaterialLedger(inputs: LedgerInputs, from: number, to: number): MaterialLedger | null {
@@ -124,7 +144,7 @@ export function buildMaterialLedger(inputs: LedgerInputs, from: number, to: numb
     const byMat = new Map(rows.map(row => [row.mat, row]));
     const counts = {
         factory: 0, expeditions: 0, questClears: 0, questUnknown: 0,
-        materialUse: 0, remodelUnknown: 0, sorties: 0, routeUnknown: 0,
+        itemUse: 0, materialUse: 0, remodelUnknown: 0, sorties: 0, routeUnknown: 0,
     };
     const incomeEvents = new Map<LedgerMat, { ts: number; amount: number }[]>(LEDGER_MATS.map(mat => [mat, []]));
 
@@ -174,16 +194,42 @@ export function buildMaterialLedger(inputs: LedgerInputs, from: number, to: numb
     for (const clear of inputs.questClears) {
         if (!inRange(clear.ts)) continue;
         counts.questClears += 1;
+        // 優先採用封包實收（涵蓋擇一報酬與目錄未收錄的新任務）；無實收欄位的舊列退回靜態目錄確定報酬。
+        if (Array.isArray(clear.m) && clear.m.length >= 8) {
+            for (const row of rows) {
+                const qty = clear.m[row.mat] ?? 0;
+                row.income.quest += qty;
+                if (qty > 0) incomeEvents.get(row.mat)!.push({ ts: clear.ts, amount: qty });
+            }
+            continue;
+        }
         let unknown = false;
         for (const row of rows) {
             const qty = inputs.questReward(clear.questNo, clear.ts, row.mat);
             if (qty === null) unknown = true;
             else {
                 row.income.quest += qty;
-                incomeEvents.get(row.mat)!.push({ ts: clear.ts, amount: qty });
+                if (qty > 0) incomeEvents.get(row.mat)!.push({ ts: clear.ts, amount: qty });
             }
         }
         if (unknown) counts.questUnknown += 1;
+    }
+    const breakdownByItem = new Map<number, ItemUseSummary>();
+    for (const use of inputs.itemUses) {
+        if (!inRange(use.ts) || !hasSpecialMaterials(use.m)) continue;
+        counts.itemUse += 1;
+        let summary = breakdownByItem.get(use.itemId);
+        if (!summary) {
+            summary = { itemId: use.itemId, count: 0, gained: [0, 0, 0, 0] };
+            breakdownByItem.set(use.itemId, summary);
+        }
+        summary.count += 1;
+        for (const row of rows) {
+            const qty = use.m[row.mat] ?? 0;
+            row.income.itemUse += qty;
+            summary.gained[row.mat - 4] += qty;
+            if (qty > 0) incomeEvents.get(row.mat)!.push({ ts: use.ts, amount: qty });
+        }
     }
 
     const span = samples.filter(sample => sample.ts >= start.ts && sample.ts <= end.ts);
@@ -191,11 +237,12 @@ export function buildMaterialLedger(inputs: LedgerInputs, from: number, to: numb
         row.fullIncome = incomeAtCap(span, incomeEvents.get(row.mat)!, row.mat, SPECIAL_HARD_CAP);
         row.opening = start.m[row.mat] ?? 0;
         row.closing = end.m[row.mat] ?? 0;
-        const income = row.income.quest + row.income.expedition;
+        const income = row.income.quest + row.income.expedition + row.income.itemUse;
         const spending = Object.values(row.spending).reduce((a, b) => a + b, 0);
         row.unattributed = row.closing - row.opening - income - row.route + spending;
     }
-    return { fromTs: start.ts, toTs: end.ts, rows, counts };
+    const itemBreakdown = [...breakdownByItem.values()].sort((a, b) => a.itemId - b.itemId);
+    return { fromTs: start.ts, toTs: end.ts, rows, counts, itemBreakdown };
 }
 
 const MAT_TO_INCOME_NAME: Record<LedgerMat, IncomeMaterial> = {

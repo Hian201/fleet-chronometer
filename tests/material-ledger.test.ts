@@ -3,9 +3,12 @@ import {
     LEDGER_MATS, buildMaterialLedger, catalogQuestReward, countRecordsAfter, remodelCostResolver,
     type LedgerInputs, type LedgerMat, type MaterialLedger,
 } from '../utils/material-ledger';
+import { basicLedgerHtml, ledgerHtml } from '../entrypoints/overview/sections/resource-log';
+import { buildBasicLedger } from '../utils/basic-ledger';
 import { QUEST_CATALOG_BY_NO } from '../utils/quest-flow';
 import { materialQuantity } from '../utils/quest-material-income';
 import type { Sample } from '../utils/resource-log';
+import { getLang, setLang } from '../utils/ui-i18n';
 
 /** 八項餘額：只有 4–7 有意義，前四項固定 0。 */
 const sample = (ts: number, torch: number, bucket: number, dev: number, screw: number): Sample =>
@@ -15,7 +18,7 @@ const used = (torch = 0, bucket = 0, dev = 0, screw = 0) => [0, 0, 0, 0, torch, 
 
 const base = (over: Partial<LedgerInputs> = {}): LedgerInputs => ({
     samples: [], factory: [], expeditions: [], questClears: [], questReward: () => 0,
-    materialUse: [], remodelCost: () => null, sortieBills: [], ...over,
+    itemUses: [], materialUse: [], remodelCost: () => null, sortieBills: [], ...over,
 });
 const rowOf = (ledger: MaterialLedger, mat: LedgerMat) => ledger.rows.find(row => row.mat === mat)!;
 
@@ -23,7 +26,7 @@ const rowOf = (ledger: MaterialLedger, mat: LedgerMat) => ledger.rows.find(row =
 function expectIdentity(ledger: MaterialLedger) {
     expect(ledger.rows.map(row => row.mat)).toEqual([...LEDGER_MATS]);
     for (const row of ledger.rows) {
-        const income = row.income.quest + row.income.expedition;
+        const income = row.income.quest + row.income.expedition + row.income.itemUse;
         const spending = Object.values(row.spending).reduce((a, b) => a + b, 0);
         expect(row.opening + income + row.route - spending + row.unattributed).toBe(row.closing);
     }
@@ -48,13 +51,13 @@ describe('離散資材分帳', () => {
         expectIdentity(ledger);
         expect(ledger.counts).toEqual({
             factory: 4, expeditions: 1, questClears: 1, questUnknown: 0,
-            materialUse: 0, remodelUnknown: 0, sorties: 0, routeUnknown: 0,
+            itemUse: 0, materialUse: 0, remodelUnknown: 0, sorties: 0, routeUnknown: 0,
         });
         const screw = rowOf(ledger, 7), dev = rowOf(ledger, 6), bucket = rowOf(ledger, 5), torch = rowOf(ledger, 4);
-        expect(screw).toMatchObject({ opening: 40, closing: 48, income: { quest: 5, expedition: 1 }, spending: { develop: 0, build: 0, improve: 3, speedup: 0, dock: 0, remodel: 0 } });
-        expect(dev).toMatchObject({ opening: 30, closing: 33, income: { quest: 4, expedition: 1 }, spending: { develop: 1, build: 1, improve: 2, speedup: 0, dock: 0, remodel: 0 } });
-        expect(bucket).toMatchObject({ opening: 20, closing: 25, income: { quest: 3, expedition: 2 }, spending: { develop: 0, build: 0, improve: 0, speedup: 0, dock: 0, remodel: 0 } });
-        expect(torch).toMatchObject({ opening: 10, closing: 12, income: { quest: 2, expedition: 1 }, spending: { develop: 0, build: 1, improve: 0, speedup: 2, dock: 0, remodel: 0 } });
+        expect(screw).toMatchObject({ opening: 40, closing: 48, income: { quest: 5, expedition: 1, itemUse: 0 }, spending: { develop: 0, build: 0, improve: 3, speedup: 0, dock: 0, remodel: 0 } });
+        expect(dev).toMatchObject({ opening: 30, closing: 33, income: { quest: 4, expedition: 1, itemUse: 0 }, spending: { develop: 1, build: 1, improve: 2, speedup: 0, dock: 0, remodel: 0 } });
+        expect(bucket).toMatchObject({ opening: 20, closing: 25, income: { quest: 3, expedition: 2, itemUse: 0 }, spending: { develop: 0, build: 0, improve: 0, speedup: 0, dock: 0, remodel: 0 } });
+        expect(torch).toMatchObject({ opening: 10, closing: 12, income: { quest: 2, expedition: 1, itemUse: 0 }, spending: { develop: 0, build: 1, improve: 0, speedup: 2, dock: 0, remodel: 0 } });
         // 改修資材：40 + 6 − 3 = 43，實際 48 → 未歸因 +5
         expect(screw.unattributed).toBe(5);
     });
@@ -86,10 +89,10 @@ describe('離散資材分帳', () => {
         expectIdentity(ledger);
         const dev = rowOf(ledger, 6);
         expect(dev.spending).toEqual({ develop: 0, build: 2, improve: 0, speedup: 0, dock: 0, remodel: 0 });
-        expect(dev.income).toEqual({ quest: 200, expedition: 20 });
+        expect(dev.income).toEqual({ quest: 200, expedition: 20, itemUse: 0 });
         expect(ledger.counts).toEqual({
             factory: 1, expeditions: 1, questClears: 1, questUnknown: 0,
-            materialUse: 0, remodelUnknown: 0, sorties: 0, routeUnknown: 0,
+            itemUse: 0, materialUse: 0, remodelUnknown: 0, sorties: 0, routeUnknown: 0,
         });
     });
 
@@ -130,7 +133,7 @@ describe('離散資材分帳', () => {
         expectIdentity(ledger);
         expect(ledger.counts).toMatchObject({ factory: 1, expeditions: 1 });
         for (const row of ledger.rows) {
-            expect(row.income).toEqual({ quest: 0, expedition: 0 });
+            expect(row.income).toEqual({ quest: 0, expedition: 0, itemUse: 0 });
             expect(row.spending).toEqual({ develop: 0, build: 0, improve: 0, speedup: 0, dock: 0, remodel: 0 });
             expect(row.unattributed).toBe(0);
         }
@@ -271,14 +274,67 @@ describe('離散資材分帳', () => {
         expect(rowOf(ledger, 7).route).toBe(1);
         expect(rowOf(ledger, 7).unattributed).toBe(0);
     });
+
+    it('任務帶實收 m 時優先採用（含未收錄任務、不計 questUnknown），缺 m 舊列退回確定報酬', () => {
+        const ledger = buildMaterialLedger(base({
+            samples: [sample(100, 0, 0, 0, 0), sample(900, 2, 3, 4, 10)],
+            questClears: [
+                { ts: 200, questNo: 999_999, m: [0, 0, 0, 0, 2, 3, 4, 5] }, // 實收（含擇一/新任務）
+                { ts: 300, questNo: 101 },                                   // 舊列退回目錄確定報酬
+                { ts: 400, questNo: 999_999 },                               // 舊列查無目錄報酬 → questUnknown
+            ],
+            questReward: (no, _ts, mat) => (no === 101 ? (mat === 7 ? 5 : 0) : null),
+        }), 100, 900)!;
+        expectIdentity(ledger);
+        expect(ledger.counts).toMatchObject({ questClears: 3, questUnknown: 1 });
+        expect(rowOf(ledger, 4).income.quest).toBe(2);
+        expect(rowOf(ledger, 5).income.quest).toBe(3);
+        expect(rowOf(ledger, 6).income.quest).toBe(4);
+        expect(rowOf(ledger, 7).income.quest).toBe(10);
+        expect(rowOf(ledger, 7).unattributed).toBe(0);
+    });
+
+    it('道具兌換依邊界聚合、濾掉 m=null 與只有基本資源的列、依 itemId 升冪排序並納入 fullIncome', () => {
+        const ledger = buildMaterialLedger(base({
+            samples: [sample(100, 0, 0, 0, 3_000), sample(500, 0, 0, 0, 3_000), sample(900, 0, 0, 0, 3_000)],
+            questClears: [{ ts: 300, questNo: 999_999, m: [0, 0, 0, 0, 0, 0, 0, 4] }],
+            itemUses: [
+                { ts: 100, itemId: 57, m: [0, 0, 0, 0, 0, 0, 0, 99] },    // 期初時刻不算
+                { ts: 200, itemId: 60, m: [0, 0, 0, 0, 0, 0, 3, 1] },
+                { ts: 250, itemId: 57, m: null },                          // 無資材入手（例：設計圖），不計入次數與明細
+                { ts: 300, itemId: 60, m: [400, 400, 0, 0, 0, 0, 0, 0] },  // 只有基本資源，不計入離散分帳
+                { ts: 400, itemId: 57, m: [300, 300, 300, 300, 0, 2, 0, 4] },
+                { ts: 900, itemId: 57, m: [0, 0, 0, 0, 1, 0, 0, 4] },     // 期末時刻算
+                { ts: 901, itemId: 57, m: [0, 0, 0, 0, 0, 0, 0, 99] },    // 晚於期末不算
+            ],
+        }), 100, 900)!;
+        expectIdentity(ledger);
+        expect(ledger.counts.itemUse).toBe(3);
+        expect(ledger.itemBreakdown).toEqual([
+            { itemId: 57, count: 2, gained: [1, 2, 0, 8] },
+            { itemId: 60, count: 1, gained: [0, 0, 3, 1] },
+        ]);
+        expect(rowOf(ledger, 7).income.itemUse).toBe(9);
+        expect(rowOf(ledger, 6).income.itemUse).toBe(3);
+        expect(rowOf(ledger, 5).income.itemUse).toBe(2);
+        expect(rowOf(ledger, 4).income.itemUse).toBe(1);
+        // 螺絲在 100–900 全滿（3,000）：任務 +4（300）＋ 道具 +1（200）＋ +4（400）＋ +4（900，期末含在 span）＝ 13
+        expect(rowOf(ledger, 7).fullIncome).toBe(13);
+    });
 });
 
 describe('countRecordsAfter', () => {
-    it('只數嚴格晚於該時刻的工廠、遠征、任務領獎與入渠／改造紀錄', () => {
+    it('只數嚴格晚於該時刻的工廠、遠征、任務領獎、入渠／改造與有離散資材的道具兌換', () => {
         const inputs = base({
             factory: [{ ts: 100, kind: 'develop', used: used() }, { ts: 201, kind: 'develop', used: used() }],
             expeditions: [{ ts: 200, items: [] }],
             questClears: [{ ts: 300, questNo: 1 }],
+            itemUses: [
+                { ts: 200, itemId: 57, m: [0, 0, 0, 0, 0, 0, 0, 4] },     // 等於 ts 不算
+                { ts: 240, itemId: 57, m: null },                          // 無資材不算
+                { ts: 245, itemId: 60, m: [400, 400, 0, 0, 0, 0, 0, 0] },  // 只有基本資源不算
+                { ts: 280, itemId: 57, m: [0, 0, 0, 0, 0, 0, 0, 4] },     // 有離散資材，算 1
+            ],
             materialUse: [
                 { eventId: 1, ts: 250, kind: 'bucket', via: 'start' },
                 { eventId: 2, ts: 260, kind: 'bucket', via: 'start' },
@@ -286,8 +342,46 @@ describe('countRecordsAfter', () => {
             // sortieBills 在回港時寫入但 ts 為出擊開始，恆早於回港餘額，不列入待對帳筆數
             sortieBills: [{ ts: 280, specialDelta: [1, 0, 0, 0] }],
         });
-        expect(countRecordsAfter(inputs, 200)).toBe(4);
+        expect(countRecordsAfter(inputs, 200)).toBe(5);
         expect(countRecordsAfter(inputs, 300)).toBe(0);
+    });
+});
+
+describe('分帳 HTML 輸出與明細折疊狀態', () => {
+    it('離散資材分帳在無兌換時隱藏明細、有兌換時輸出摘要與 subOpen、基本分帳不重複明細', () => {
+        const prev = getLang();
+        setLang('zh-TW');
+        try {
+            const noItems = buildMaterialLedger(base({
+                samples: [sample(100, 0, 0, 0, 0), sample(200, 0, 0, 0, 0)],
+            }), 100, 200)!;
+            expect(ledgerHtml(noItems)).not.toContain('rl-ledger-sub');
+
+            const withItems = buildMaterialLedger(base({
+                samples: [sample(100, 0, 0, 0, 0), sample(300, 0, 2, 3, 5)],
+                itemUses: [
+                    { ts: 150, itemId: 57, m: [300, 300, 300, 300, 0, 2, 0, 4] },
+                    { ts: 200, itemId: 60, m: [0, 0, 0, 0, 0, 0, 3, 1] },
+                ],
+            }), 100, 300)!;
+            const collapsed = ledgerHtml(withItems, undefined, { itemName: id => (id === 57 ? '勳章' : '禮物箱'), subOpen: false });
+            expect(collapsed).toContain('<details class="rl-ledger-sub">');
+            expect(collapsed).toContain('勳章 1 次・禮物箱 1 次');
+            expect(collapsed).toContain('<tr class="rl-sub-total">');
+            expect(ledgerHtml(withItems, undefined, { subOpen: true })).toContain('<details class="rl-ledger-sub" open>');
+
+            const basic = buildBasicLedger({
+                samples: [{ ts: 100, m: [0, 0, 0, 0, 0, 0, 0, 0] }, { ts: 300, m: [300, 300, 300, 300, 0, 2, 0, 4] }],
+                hqLv: 100, factory: [], expeditions: [], questClears: [], questReward: () => 0,
+                itemUses: [{ ts: 150, m: [300, 300, 300, 300, 0, 2, 0, 4] }],
+                materialUse: [], remodelCost: () => null, sortieBills: [],
+            }, 100, 300)!;
+            const basicHtml = basicLedgerHtml(basic);
+            expect(basicHtml).toContain('+300');
+            expect(basicHtml).not.toContain('rl-ledger-sub');
+        } finally {
+            setLang(prev);
+        }
     });
 });
 

@@ -152,13 +152,20 @@ const ledgerInputs: LedgerInputs = {
     ],
     questClears: [
         { ts: at(23), questNo: 146 },
-        { ts: at(17), questNo: 114 },
+        { ts: at(17), questNo: 114, m: [400, 400, 400, 0, 0, 2, 3, 4] },
         { ts: at(15), questNo: 119 },
         { ts: at(13), questNo: 108 },
-        { ts: at(8), questNo: 146 },
+        { ts: at(8), questNo: 146, m: [800, 800, 0, 0, 0, 3, 0, 4] },
         { ts: at(6), questNo: 999_999 },
     ],
     questReward: catalogQuestReward(new Map()),
+    itemUses: [
+        { ts: at(22), itemId: 57, m: [300, 300, 300, 300, 0, 2, 0, 4] },
+        { ts: at(19), itemId: 57, m: null },   // 非資材兌換（例：勳章換設計圖），不計入次數與明細
+        { ts: at(16), itemId: 57, m: [300, 300, 300, 300, 0, 0, 0, 4] },
+        { ts: at(12), itemId: 60, m: [0, 0, 0, 0, 0, 0, 3, 1] },
+        { ts: at(5), itemId: 68, m: [0, 300, 150, 0, 8, 3, 3, 1] },
+    ],
     // 入渠用桶與一次改造（北上改二的改造消耗：開發資材 55、高速建造材 550）；一次查不到消耗的改造
     materialUse: [
         { eventId: 9001, ts: at(22), kind: 'bucket', via: 'start' },
@@ -214,6 +221,7 @@ const basicInputs: BasicLedgerInputs = {
     ],
     questClears: ledgerInputs.questClears,
     questReward: catalogQuestBasicReward(new Map()),
+    itemUses: ledgerInputs.itemUses,
     materialUse: [
         { eventId: 9101, ts: at(14), kind: 'airSupply', areaId: 6, fuel: 320, bauxite: 410 },
         { eventId: 9102, ts: at(13), kind: 'airSupply', areaId: 6, fuel: null, bauxite: 180 },
@@ -261,7 +269,8 @@ for (const lang of LANGS) {
         .replace(/<select class="rl-ev-fseason">[\s\S]*?<\/select>/, `<select class="rl-ev-fseason">${options.seasons}</select>`)
         .replace(/<span class="dim rl-ev-count"><\/span>/, `<span class="dim rl-ev-count">${t('ov.rlEvCount', { n: entries.length, total: entries.length })}</span>`)
         .replace(/<div class="rl-ev-list">[\s\S]*?<\/div><\/div>/, `<div class="rl-ev-list">${eventListHtml(entries, selected)}</div>`)
-        .replace('<div class="rl-ledger-body"></div>', `<div class="rl-ledger-body">${ledgerHtml(ledger)}</div>`)
+        // 正式介面預設收合，預覽頁預設展開以便一次檢視三語與深亮色的明細表版面
+        .replace('<div class="rl-ledger-body"></div>', `<div class="rl-ledger-body">${ledgerHtml(ledger, undefined, { subOpen: true })}</div>`)
         .replace('<div class="rl-basic-body"></div>', `<div class="rl-basic-body">${basicLedgerHtml(basic)}</div>`)
         .replace('<div class="rl-overflow" hidden></div>', `<div class="rl-overflow">${overflowHtml(basic, ledger)}</div>`)
         .replace('<div class="rl-ev-detail"></div>', `<div class="rl-ev-detail">${entries[0] ? eventDetailHtml(entries[0]) : ''}</div>`)

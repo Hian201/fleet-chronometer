@@ -12,9 +12,10 @@
 //    這裡有使用者自己造出來的狀態——圖表的十字準線、詳細清單的捲動位置與分頁。
 //    整塊重繪會把它們全部洗掉。
 // 4. **基本資源分帳與離散資材分帳各是原生 `<details class="rl-ledger">`，只建一次**；重繪只換
-//    `.rl-basic-body`／`.rl-ledger-body`，玩家收合的狀態不會被洗掉。它們的來源表（工廠、遠征、任務領獎、
-//    出擊帳單）獨立 try 讀取，失敗只影響這一塊，不拖垮上方圖表與清單。溢出提醒（`.rl-overflow`）由兩份
-//    分帳共同算出，只在這裡呈現一次。
+//    `.rl-basic-body`／`.rl-ledger-body`，外層收合狀態不會被洗掉。離散資材分帳內的道具兌換明細
+//    （`.rl-ledger-sub`）於重繪前同步保留開合狀態（§4.2）。來源表（工廠、遠征、任務領獎、
+//    道具使用、入渠／改造、出擊帳單）獨立 try 讀取，失敗只影響這一塊，不拖垮上方圖表與清單。
+//    溢出提醒（`.rl-overflow`）由兩份分帳共同算出，只在這裡呈現一次。
 import type { OverviewSection } from './types';
 import { db, type ResourceMarkRow, type ResourceRow } from '@/utils/db';
 import { getLang, t } from '@/utils/ui-i18n';
@@ -23,6 +24,7 @@ import {
     SEASON_GROUP, eventOperationsOf, eventTermLabel, eventTermOf, operationIndexOfMap, operationMapRange,
     type EventSeason, type SeasonGroup,
 } from '@/utils/event-calendar';
+import { useItemDisplayName } from '@/utils/item-catalog';
 import {
     copyWithFeedback, downloadText, esc, fmtNum, fmtShortTs, fmtTs, loadJsonPrefs, matIconHtml,
     paginate, parsePageSize, saveJsonPrefs,
@@ -33,8 +35,8 @@ import {
     buildBasicLedger, remodelBasicCostResolver, type BasicLedger, type BasicLedgerInputs,
 } from '@/utils/basic-ledger';
 import {
-    buildMaterialLedger, catalogQuestBasicReward, catalogQuestReward, countRecordsAfter, remodelCostResolver,
-    type LedgerInputs, type MaterialLedger,
+    LEDGER_MATS, buildMaterialLedger, catalogQuestBasicReward, catalogQuestReward, countRecordsAfter,
+    remodelCostResolver, type LedgerInputs, type MaterialLedger,
 } from '@/utils/material-ledger';
 import { hardCapOf } from '@/utils/resource-cap';
 import {
@@ -571,7 +573,11 @@ const fmtSigned = (n: number) => (n > 0 ? `+${fmtNum(n)}` : n < 0 ? `−${fmtNum
 
 /** 分帳表。null＝期間內餘額取樣不足，不以 0 頂替。三組（收入／支出／未歸因）之間有欄界（design-guidelines §4.1.2）。 */
 /** pending：最後一筆餘額之後、還在等下一筆餘額才能對帳的紀錄。 */
-export function ledgerHtml(ledger: MaterialLedger | null, pending?: { n: number; ts: number }): string {
+export function ledgerHtml(
+    ledger: MaterialLedger | null,
+    pending?: { n: number; ts: number },
+    opts?: { itemName?: (id: number) => string; subOpen?: boolean },
+): string {
     if (!ledger) return `<div class="ov-empty">${esc(t('ov.rlLedgerNoData'))}</div>`;
     const { counts } = ledger;
     const th = (key: string, tip = '', sep = false) =>
@@ -587,17 +593,49 @@ export function ledgerHtml(ledger: MaterialLedger | null, pending?: { n: number;
         return `<tr data-mat="${i}">
             <th class="rl-ledger-k" scope="row" title="${esc(t(MAT_KEYS[i] + '.full'))}">${matIconHtml(MAT_FILES[i], t(MAT_KEYS[i]))}</th>
             <td>${esc(fmtNum(row.opening))}</td>
-            ${gain(row.income.quest, true)}${gain(row.income.expedition)}
+            ${gain(row.income.quest, true)}${gain(row.income.expedition)}${gain(row.income.itemUse)}
             ${drain(row.spending.develop, true)}${drain(row.spending.build)}${drain(row.spending.improve)}${drain(row.spending.speedup)}${drain(row.spending.dock)}${estimated(row.spending.remodel)}
             ${td(row.route, deltaClass(row.route), true)}
             ${td(row.unattributed, `rl-ledger-un ${deltaClass(row.unattributed)}`, true)}
             <td class="rl-lg-sep">${esc(fmtNum(row.closing))}</td>
         </tr>`;
     }).join('');
+    const resolveItemName = opts?.itemName ?? ((id: number) => useItemDisplayName(id, getLang()));
+    const sep = getLang() === 'en' ? ' · ' : '・';
+    const subHtml = ledger.itemBreakdown.length > 0 ? (() => {
+        const sumStr = ledger.itemBreakdown
+            .map(entry => `${resolveItemName(entry.itemId)} ${t('ov.rlLedgerItemSubCount', { n: entry.count })}`)
+            .join(sep);
+        const tot: [number, number, number, number] = [0, 0, 0, 0];
+        const subRows = ledger.itemBreakdown.map(entry => {
+            const cells = LEDGER_MATS.map((m, idx) => {
+                const qty = entry.gained[m - 4] ?? 0;
+                tot[idx] += qty;
+                return gain(qty, idx === 0);
+            }).join('');
+            return `<tr><td class="rl-sub-name">${esc(resolveItemName(entry.itemId))}</td>`
+                + `<td class="rl-sub-cnt">${esc(t('ov.rlLedgerItemSubCount', { n: entry.count }))}</td>${cells}</tr>`;
+        }).join('');
+        const matHeads = LEDGER_MATS.map((m, idx) =>
+            `<th${idx === 0 ? ' class="rl-lg-sep"' : ''} title="${esc(t(MAT_KEYS[m] + '.full'))}"><span class="rl-sub-mat-hd">${matIconHtml(MAT_FILES[m], t(MAT_KEYS[m]))}</span></th>`,
+        ).join('');
+        const totCells = tot.map((qty, idx) => gain(qty, idx === 0)).join('');
+        return `<details class="rl-ledger-sub"${opts?.subOpen ? ' open' : ''}>
+            <summary><span class="rl-ledger-sub-title">${esc(t('ov.rlLedgerItemSubTitle'))}</span>
+                <span class="rl-ledger-sub-summary">${esc(sumStr)}</span></summary>
+            <div class="rl-ledger-sub-body"><div class="rl-table-wrap"><table class="rl-table rl-ledger-table rl-ledger-sub-table">
+                <thead><tr><th class="rl-sub-name">${esc(t('ov.rlLedgerItemColName'))}</th><th>${esc(t('ov.rlLedgerItemColCount'))}</th>${matHeads}</tr></thead>
+                <tbody>${subRows}
+                    <tr class="rl-sub-total"><td class="rl-sub-name">${esc(t('ov.rlLedgerItemTotal'))}</td>
+                        <td class="rl-sub-cnt">${esc(t('ov.rlLedgerItemSubCount', { n: counts.itemUse }))}</td>${totCells}</tr>
+                </tbody>
+            </table></div></div>
+        </details>`;
+    })() : '';
     return `<div class="rl-ledger-meta dim">
             <span>${esc(t('ov.rlLedgerRange', {
         from: fmtTs(ledger.fromTs), to: fmtTs(ledger.toTs),
-        sorties: counts.sorties, factory: counts.factory, exp: counts.expeditions, quest: counts.questClears,
+        sorties: counts.sorties, factory: counts.factory, exp: counts.expeditions, quest: counts.questClears, itemUse: counts.itemUse,
     }))}</span>
             ${counts.questUnknown > 0 ? `<span class="rl-ledger-q">${esc(t('ov.rlLedgerQuestUnknown', { n: counts.questUnknown }))}</span>` : ''}
             ${counts.remodelUnknown > 0 ? `<span class="rl-ledger-q">${esc(t('ov.rlLedgerRemodelUnknown', { n: counts.remodelUnknown }))}</span>` : ''}
@@ -606,12 +644,13 @@ export function ledgerHtml(ledger: MaterialLedger | null, pending?: { n: number;
         ${pending && pending.n > 0 ? `<div class="rl-ledger-meta rl-ledger-pending">${esc(t('ov.rlLedgerPending', { n: pending.n, ts: fmtTs(pending.ts) }))}</div>` : ''}
         <div class="rl-table-wrap"><table class="rl-table rl-ledger-table">
             <thead><tr><th class="rl-th-time"></th>${th('ov.rlLedgerOpening')}
-                ${th('ov.rlLedgerQuest', 'ov.rlLedgerQuestTip', true)}${th('ov.rlLedgerExpedition', 'ov.rlLedgerExpeditionTip')}
+                ${th('ov.rlLedgerQuest', 'ov.rlLedgerQuestTip', true)}${th('ov.rlLedgerExpedition', 'ov.rlLedgerExpeditionTip')}${th('ov.rlLedgerItemUse', 'ov.rlLedgerItemUseTip')}
                 ${th('ov.rlLedgerDevelop', '', true)}${th('ov.rlLedgerBuild')}${th('ov.rlLedgerImprove')}${th('ov.rlLedgerSpeedup', 'ov.rlLedgerSpeedupTip')}${th('ov.rlLedgerDock', 'ov.rlLedgerDockTip')}${th('ov.rlLedgerRemodel', 'ov.rlLedgerRemodelTip')}
                 ${th('ov.rlBasicRoute', 'ov.rlLedgerRouteTip', true)}
                 ${th('ov.rlLedgerUnattributed', 'ov.rlLedgerUnattributedTip', true)}${th('ov.rlLedgerClosing', '', true)}</tr></thead>
             <tbody>${rows}</tbody>
         </table></div>
+        ${subHtml}
         <p class="ov-note rl-ledger-note">${esc(t('ov.rlLedgerNote'))}</p>`;
 }
 
@@ -620,6 +659,7 @@ export function ledgerHtml(ledger: MaterialLedger | null, pending?: { n: number;
 /**
  * 基本資源分帳表。欄位與離散資材分帳同一套慣例：正負號一律顯示、數字欄右對齊、組間分隔線。
  * 自然回復、出擊與基地補充三欄含推算，非 0 加「≈」；司令部等級未知時自然回復欄寫「不可考」。
+ * 道具明細只在離散資材分帳折疊呈現，這裡只列「道具」合計，不在兩處重複列出（同一事實只完整呈現一次）。
  */
 export function basicLedgerHtml(ledger: BasicLedger | null): string {
     if (!ledger) return `<div class="ov-empty">${esc(t('ov.rlLedgerNoData'))}</div>`;
@@ -635,7 +675,7 @@ export function basicLedgerHtml(ledger: BasicLedger | null): string {
             <td>${esc(fmtNum(row.opening))}</td>
             ${row.regen === null
         ? `<td class="rl-lg-sep rl-flat" title="${esc(t('ov.rlBasicRegenNATip'))}">${esc(t('ov.rlBasicRegenNA'))}</td>`
-        : gain(row.regen, true, true)}${gain(row.income.quest)}${gain(row.income.expedition)}
+        : gain(row.regen, true, true)}${gain(row.income.quest)}${gain(row.income.expedition)}${gain(row.income.itemUse)}
             ${drain(row.spending.sortie, true, true)}${drain(row.spending.factory)}${drain(row.spending.remodel)}${drain(row.spending.airSupply, false, true)}
             ${td(row.route, deltaClass(row.route), true)}
             ${td(row.unattributed, `rl-ledger-un ${deltaClass(row.unattributed)}`, true)}
@@ -650,13 +690,13 @@ export function basicLedgerHtml(ledger: BasicLedger | null): string {
     return `<div class="rl-ledger-meta dim">
             <span>${esc(t('ov.rlBasicRange', {
         from: fmtTs(ledger.fromTs), to: fmtTs(ledger.toTs),
-        sorties: counts.sorties, factory: counts.factory, exp: counts.expeditions, quest: counts.questClears,
+        sorties: counts.sorties, factory: counts.factory, exp: counts.expeditions, quest: counts.questClears, itemUse: counts.itemUse,
     }))}</span>
             ${notes.map(note => `<span class="rl-ledger-q">${esc(note)}</span>`).join('')}
         </div>
         <div class="rl-table-wrap"><table class="rl-table rl-ledger-table">
             <thead><tr><th class="rl-th-time"></th>${th('ov.rlLedgerOpening')}
-                ${th('ov.rlBasicRegen', 'ov.rlBasicRegenTip', true)}${th('ov.rlLedgerQuest', 'ov.rlLedgerQuestTip')}${th('ov.rlLedgerExpedition', 'ov.rlLedgerExpeditionTip')}
+                ${th('ov.rlBasicRegen', 'ov.rlBasicRegenTip', true)}${th('ov.rlLedgerQuest', 'ov.rlLedgerQuestTip')}${th('ov.rlLedgerExpedition', 'ov.rlLedgerExpeditionTip')}${th('ov.rlLedgerItemUse', 'ov.rlLedgerItemUseTip')}
                 ${th('ov.rlBasicSortie', 'ov.rlBasicSortieTip', true)}${th('ov.rlBasicFactory', 'ov.rlBasicFactoryTip')}${th('ov.rlLedgerRemodel', 'ov.rlBasicRemodelTip')}${th('ov.rlBasicLbas', 'ov.rlBasicLbasTip')}
                 ${th('ov.rlBasicRoute', 'ov.rlBasicRouteTip', true)}
                 ${th('ov.rlLedgerUnattributed', 'ov.rlBasicUnattributedTip', true)}${th('ov.rlLedgerClosing', '', true)}</tr></thead>
@@ -801,9 +841,13 @@ export const resourceLogSection: OverviewSection = {
         };
         let ledgerSrc: LedgerSource | null = null;
         let ledgerError: string | null = null;
+        /** 道具兌換明細的折疊狀態：預設收合，重繪前先讀回以免被 kc:live 洗掉（§4.2）。 */
+        let itemSubOpen = false;
 
         /** 只重繪兩個分帳本體與溢出提醒，`<details>` 本身不動（收合狀態屬於玩家）。 */
         function drawLedger() {
+            const prevSub = ledgerBody.querySelector<HTMLDetailsElement>('.rl-ledger-sub');
+            if (prevSub) itemSubOpen = prevSub.open;
             const note = ledgerError ? t('ov.loadFailed', { msg: ledgerError })
                 : !all.length ? t('ov.rlNone') : !ledgerSrc ? t('ov.loading') : '';
             if (note || !ledgerSrc) {
@@ -822,7 +866,10 @@ export const resourceLogSection: OverviewSection = {
                 samples: all, hqLv, ...ledgerSrc, questReward: ledgerSrc.basicReward, remodelCost: ledgerSrc.basicRemodelCost,
             }, from, to);
             basicBody.innerHTML = basicLedgerHtml(basic);
-            ledgerBody.innerHTML = ledgerHtml(special, pending);
+            ledgerBody.innerHTML = ledgerHtml(special, pending, {
+                itemName: id => useItemDisplayName(id, getLang(), ctx.state.useItemName(id)),
+                subOpen: itemSubOpen,
+            });
             overflow.innerHTML = overflowHtml(basic, special);
             overflow.hidden = !overflow.innerHTML;
         }
@@ -1129,11 +1176,12 @@ export const resourceLogSection: OverviewSection = {
         async function loadLedgerSources() {
             try {
                 const since = all[0].ts;
-                const [factory, expeditions, observed, seen, materialUse, sortieBills] = await Promise.all([
+                const [factory, expeditions, observed, seen, itemUses, materialUse, sortieBills] = await Promise.all([
                     db.factory.where('ts').aboveOrEqual(since).toArray(),
                     db.expeditions.where('ts').aboveOrEqual(since).toArray(),
                     db.questObserved.where('ts').aboveOrEqual(since).toArray(),
                     db.questSeen.toArray(),
+                    db.itemUse.where('ts').aboveOrEqual(since).toArray(),
                     db.materialUse.where('ts').aboveOrEqual(since).toArray(),
                     db.sortieBills.where('ts').aboveOrEqual(since).toArray(),
                 ]);
@@ -1141,8 +1189,9 @@ export const resourceLogSection: OverviewSection = {
                 ledgerSrc = {
                     factory: factory.map(({ ts, kind, used }) => ({ ts, kind, used })),
                     expeditions: expeditions.map(({ ts, items, resources }) => ({ ts, items, resources })),
-                    questClears: observed.map(({ ts, questNo }) => ({ ts, questNo })),
+                    questClears: observed.map(({ ts, questNo, m }) => (m ? { ts, questNo, m } : { ts, questNo })),
                     questReward: catalogQuestReward(titles),
+                    itemUses: itemUses.map(({ ts, itemId, m }) => ({ ts, itemId, m })),
                     materialUse,
                     remodelCost: remodelCostResolver(ctx.state),
                     sortieBills: sortieBills.map(({ ts, payable, balanceDelta, specialDelta, support }) => ({
@@ -1165,7 +1214,7 @@ export const resourceLogSection: OverviewSection = {
             'api_port/port', 'api_get_member/material', 'api_req_nyukyo/start', 'api_req_nyukyo/speedchange',
             'api_req_mission/result', 'api_req_kousyou/createitem', 'api_req_kousyou/remodel_slot',
             'api_get_member/kdock', 'api_req_kousyou/createship_speedchange', 'api_req_quest/clearitemget',
-            'api_req_kaisou/remodeling', 'api_req_air_corps/supply',
+            'api_req_member/itemuse', 'api_req_kaisou/remodeling', 'api_req_air_corps/supply',
         ]);
         let refreshTimer: ReturnType<typeof setTimeout> | undefined;
         ctx.onStateChange?.(paths => {

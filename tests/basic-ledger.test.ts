@@ -10,7 +10,7 @@ const sample = (ts: number, fuel: number, ammo = 0, steel = 0, bauxite = 0): Sam
 
 const base = (over: Partial<BasicLedgerInputs> = {}): BasicLedgerInputs => ({
     samples: [], hqLv: 100, factory: [], expeditions: [], questClears: [], questReward: () => 0,
-    materialUse: [], remodelCost: () => null, sortieBills: [], ...over,
+    itemUses: [], materialUse: [], remodelCost: () => null, sortieBills: [], ...over,
 });
 const rowOf = (ledger: BasicLedger, mat: BasicMat) => ledger.rows.find(row => row.mat === mat)!;
 const bill = (ts: number, payable: [number, number, number, number], balanceDelta: [number, number, number, number] | null) =>
@@ -20,7 +20,7 @@ const bill = (ts: number, payable: [number, number, number, number], balanceDelt
 function expectIdentity(ledger: BasicLedger) {
     expect(ledger.rows.map(row => row.mat)).toEqual([...BASIC_MATS]);
     for (const row of ledger.rows) {
-        const income = row.income.quest + row.income.expedition;
+        const income = row.income.quest + row.income.expedition + row.income.itemUse;
         const spending = Object.values(row.spending).reduce((a, b) => a + b, 0);
         expect(row.opening + (row.regen ?? 0) + income + row.route - spending + row.unattributed).toBe(row.closing);
     }
@@ -83,11 +83,12 @@ describe('基本資源分帳', () => {
         }), 0, 60 * MIN)!;
         expectIdentity(ledger);
         expect(ledger.counts).toEqual({
-            sorties: 1, routeUnknown: 0, factory: 2, expeditions: 2, questClears: 1, questUnknown: 0, remodelUnknown: 0, airSupplyUnknown: 0,
+            sorties: 1, routeUnknown: 0, factory: 2, expeditions: 2, questClears: 1, questUnknown: 0,
+            itemUse: 0, remodelUnknown: 0, airSupplyUnknown: 0,
         });
         expect(rowOf(ledger, 0)).toMatchObject({
             opening: 20_000, closing: 21_000, regen: 60, route: -30,
-            income: { quest: 10, expedition: 100 },
+            income: { quest: 10, expedition: 100, itemUse: 0 },
             spending: { sortie: 500, factory: 40, remodel: 0, airSupply: 50 },
         });
         expect(rowOf(ledger, 1).spending).toEqual({ sortie: 580, factory: 40, remodel: 200, airSupply: 0 });
@@ -147,6 +148,32 @@ describe('基本資源分帳', () => {
     it('期間內餘額取樣不足、或期末不晚於期初時回 null', () => {
         expect(buildBasicLedger(base({ samples: [sample(0, 1)] }), 0, 100)).toBeNull();
         expect(buildBasicLedger(base({ samples: [sample(50, 1), sample(60, 1)] }), 0, 40)).toBeNull();
+    });
+
+    it('任務實收與道具兌換（只計基本資源 > 0 的列）正確歸入並納入 fullIncome', () => {
+        const ledger = buildBasicLedger(base({
+            samples: [sample(0, 350_000, 100, 100, 100), sample(30 * MIN, 350_000, 1_100, 400, 400), sample(60 * MIN, 350_000, 1_100, 400, 400)],
+            hqLv: null,
+            questClears: [
+                { ts: 10 * MIN, questNo: 999_999, m: [400, 500, 0, 0, 0, 0, 0, 0] }, // 實收（含目錄外任務，不計 questUnknown）
+                { ts: 15 * MIN, questNo: 999_999 },                                   // 無實收舊列且查無目錄 → questUnknown
+            ],
+            questReward: () => null,
+            itemUses: [
+                { ts: 0, m: [999, 0, 0, 0, 0, 0, 0, 0] },                // 期初時刻不算
+                { ts: 12 * MIN, m: null },                                // 無資材不算
+                { ts: 18 * MIN, m: [0, 0, 0, 0, 0, 0, 3, 1] },            // 只有離散資材不算
+                { ts: 20 * MIN, m: [300, 300, 300, 300, 0, 0, 0, 4] },    // 計入
+                { ts: 60 * MIN, m: [100, 200, 0, 0, 0, 0, 0, 0] },        // 期末時刻計入（與 30m 之間兩端都滿，計入 fullIncome）
+            ],
+        }), 0, 60 * MIN)!;
+        expectIdentity(ledger);
+        expect(ledger.counts).toMatchObject({ questClears: 2, questUnknown: 1, itemUse: 2 });
+        expect(rowOf(ledger, 0).income).toEqual({ quest: 400, expedition: 0, itemUse: 400 });
+        expect(rowOf(ledger, 1).income).toEqual({ quest: 500, expedition: 0, itemUse: 500 });
+        expect(rowOf(ledger, 2).income.itemUse).toBe(300);
+        // 燃料全程在 350,000：任務 +400（10m）＋道具 +300（20m）＋ +100（60m）＝ 800
+        expect(rowOf(ledger, 0).fullIncome).toBe(800);
     });
 });
 
