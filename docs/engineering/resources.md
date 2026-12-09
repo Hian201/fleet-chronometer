@@ -181,11 +181,12 @@ background、紀錄由面板投影寫入，與通知的先後不保證）重讀�
 - 出擊途中進出：取自 `db.sortieBills.specialDelta`（資源點拾取、海域通關報酬減去強力友軍消耗的高速建造材），
   可正可負；`specialDelta` 缺席（加入此欄前的舊列）或 `null` 不計入並計 `counts.routeUnknown`。
 
-**待實機封包驗證點（`samples/` 尚無這兩支封包的真實樣本）**：
-- (a) 任務**選擇報酬**選離散資材時，`api_bounus` 是否同樣走 `api_type === 1`、`api_item.api_id` 5–8；
-- (b) 用勳章或禮物箱換離散資材時，入手量是否固定在 8 項 `api_material`，而非只出現在 `api_getitem`。
-- 兩張表另存精簡的原始欄位（`questObserved.bonus`/`sel`、`itemUse.got`），實機證實規則不同時只要改讀取邏輯，
-  已累積的紀錄即可重新解讀（不依賴未留存的 raw event）。
+**實機確認**：禮物箱兌換的離散資材入手量在 8 項 `api_material`（2026-12-09 開發者實機兌換，明細顯示改修資材 1、
+開發資材 3）。勳章走同一支 `api_req_member/itemuse`，讀取規則相同；`samples/` 尚無這支封包的真實樣本。
+
+**待實機封包驗證點**：任務**選擇報酬**選離散資材時，`api_bounus` 是否同樣走 `api_type === 1`、`api_item.api_id` 5–8
+（`samples/` 尚無 `clearitemget` 選擇報酬的真實樣本）。兩張表另存精簡的原始欄位（`questObserved.bonus`/`sel`、
+`itemUse.got`），實機證實規則不同時只要改讀取邏輯，已累積的紀錄即可重新解讀（不依賴未留存的 raw event）。
 
 **未歸因的內容**：月次戰果獎勵、道具屋道具（`api_req_member/payitemuse` 回應無入手量欄位）、上線前的歷史紀錄
 （入渠與改造自 v16 起、道具兌換與任務實收自 v20 起，不回填）、蓄積上限（3,000）溢出差額落在這一欄，這是預期行為。
