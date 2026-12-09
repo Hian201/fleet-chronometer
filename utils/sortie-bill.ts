@@ -228,9 +228,10 @@ export function affordableRuns(perRun: Resources4, stock: readonly (number | nul
 }
 
 // GameState.materials 只在部分封包更新（母港、補給、開發、改修、基地航空隊補充、高速建造／入渠用桶）。
-// 出擊開始時的餘額能不能拿來算「出擊期間的餘額變動」，取決於上一筆母港封包之後是否出現過
-// 會動到資材、而 state 沒追蹤的封包。這裡用白名單：只列出確定不動四項基本資源（或 state 會用
-// 回應的餘額精確更新）的 path，其餘一律視為可能動過——寧可多判成不可考，也不讓錯的差額進帳單。
+// 出擊開始時的餘額能不能拿來算「出擊期間的餘額變動」（含基本四資 balanceDelta 與離散四資 specialDelta），
+// 取決於上一筆母港封包之後是否出現過會動到資材、而 state 沒追蹤的封包。這裡用白名單：只列出確定不動
+// 八項資材（或 state 會精確更新）的 path，其餘一律視為可能動過——寧可多判成不可考，也不讓錯的差額進帳單。
+// 日後新增白名單條目時，必須同時確認不動四項基本資源與四項離散資材。
 const TRACKED_PATHS = new Set([
     'api_start2/getData',
     // 編成／裝備換裝不動資材；改造（remodeling）耗彈藥鋼材，不在此列。
@@ -242,6 +243,8 @@ const TRACKED_PATHS = new Set([
     // supply 回應帶補充後的燃料、鋁土（state 照此更新）；set_plane 耗鋁土但 state 不追蹤，不在此列。
     'api_req_air_corps/supply', 'api_req_air_corps/set_action', 'api_req_air_corps/change_name',
     // createitem／remodel_slot 回應帶餘額；createship、解體、廢棄不在此列。
+    // createship_speedchange 只有在 kdockData（來自 require_info、kdock、getship）找得到該建造渠時
+    // 才扣高速建造材；正常進工廠必先送 kdock，萬一漏扣則那 1／10 個會落進下一趟的途中進出，風險極低故保留。
     'api_req_kousyou/createitem', 'api_req_kousyou/remodel_slot', 'api_req_kousyou/remodel_slotlist',
     'api_req_kousyou/remodel_slotlist_detail', 'api_req_kousyou/getship', 'api_req_kousyou/createship_speedchange',
     // 入渠途中用桶只動高速修復材（state 已扣）；nyukyo/start 的修理費 state 不追蹤，不在此列。

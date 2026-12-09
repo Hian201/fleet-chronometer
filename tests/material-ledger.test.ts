@@ -15,7 +15,7 @@ const used = (torch = 0, bucket = 0, dev = 0, screw = 0) => [0, 0, 0, 0, torch, 
 
 const base = (over: Partial<LedgerInputs> = {}): LedgerInputs => ({
     samples: [], factory: [], expeditions: [], questClears: [], questReward: () => 0,
-    materialUse: [], remodelCost: () => null, ...over,
+    materialUse: [], remodelCost: () => null, sortieBills: [], ...over,
 });
 const rowOf = (ledger: MaterialLedger, mat: LedgerMat) => ledger.rows.find(row => row.mat === mat)!;
 
@@ -25,7 +25,7 @@ function expectIdentity(ledger: MaterialLedger) {
     for (const row of ledger.rows) {
         const income = row.income.quest + row.income.expedition;
         const spending = Object.values(row.spending).reduce((a, b) => a + b, 0);
-        expect(row.opening + income - spending + row.unattributed).toBe(row.closing);
+        expect(row.opening + income + row.route - spending + row.unattributed).toBe(row.closing);
     }
 }
 
@@ -46,7 +46,10 @@ describe('離散資材分帳', () => {
         }), 100, 900)!;
         expect(ledger).not.toBeNull();
         expectIdentity(ledger);
-        expect(ledger.counts).toEqual({ factory: 4, expeditions: 1, questClears: 1, questUnknown: 0, materialUse: 0, remodelUnknown: 0 });
+        expect(ledger.counts).toEqual({
+            factory: 4, expeditions: 1, questClears: 1, questUnknown: 0,
+            materialUse: 0, remodelUnknown: 0, sorties: 0, routeUnknown: 0,
+        });
         const screw = rowOf(ledger, 7), dev = rowOf(ledger, 6), bucket = rowOf(ledger, 5), torch = rowOf(ledger, 4);
         expect(screw).toMatchObject({ opening: 40, closing: 48, income: { quest: 5, expedition: 1 }, spending: { develop: 0, build: 0, improve: 3, speedup: 0, dock: 0, remodel: 0 } });
         expect(dev).toMatchObject({ opening: 30, closing: 33, income: { quest: 4, expedition: 1 }, spending: { develop: 1, build: 1, improve: 2, speedup: 0, dock: 0, remodel: 0 } });
@@ -84,7 +87,10 @@ describe('離散資材分帳', () => {
         const dev = rowOf(ledger, 6);
         expect(dev.spending).toEqual({ develop: 0, build: 2, improve: 0, speedup: 0, dock: 0, remodel: 0 });
         expect(dev.income).toEqual({ quest: 200, expedition: 20 });
-        expect(ledger.counts).toEqual({ factory: 1, expeditions: 1, questClears: 1, questUnknown: 0, materialUse: 0, remodelUnknown: 0 });
+        expect(ledger.counts).toEqual({
+            factory: 1, expeditions: 1, questClears: 1, questUnknown: 0,
+            materialUse: 0, remodelUnknown: 0, sorties: 0, routeUnknown: 0,
+        });
     });
 
     it('沒有樣本、只有一筆樣本、期末不晚於期初都回 null', () => {
@@ -240,6 +246,31 @@ describe('離散資材分帳', () => {
         // 10 − 2 = 8，實際 5 → 未歸因 −3
         expect(rowOf(ledger, 6).unattributed).toBe(-3);
     });
+
+    it('出擊途中進出（specialDelta）含正負變動正確歸入 route，缺席或 null 計 routeUnknown', () => {
+        const ledger = buildMaterialLedger(base({
+            samples: [sample(100, 20, 10, 10, 5), sample(900, 15, 13, 12, 6)],
+            sortieBills: [
+                { ts: 100, specialDelta: [99, 99, 99, 99] }, // 期初那刻不算
+                { ts: 250, specialDelta: [1, 3, 2, 0] },     // 資源點拾取
+                { ts: 400, specialDelta: [-6, 0, 0, 1] },    // 強力友軍消耗火把＋報酬螺絲
+                { ts: 500, specialDelta: null },             // 不可考
+                { ts: 600 },                                 // 缺席 specialDelta 的舊列
+                { ts: 900, specialDelta: [0, 0, 0, 0] },     // 期末那刻算
+                { ts: 901, specialDelta: [99, 99, 99, 99] }, // 晚於期末不算
+            ],
+        }), 100, 900)!;
+        expectIdentity(ledger);
+        expect(ledger.counts).toMatchObject({ sorties: 5, routeUnknown: 2 });
+        expect(rowOf(ledger, 4).route).toBe(-5);
+        expect(rowOf(ledger, 4).unattributed).toBe(0);
+        expect(rowOf(ledger, 5).route).toBe(3);
+        expect(rowOf(ledger, 5).unattributed).toBe(0);
+        expect(rowOf(ledger, 6).route).toBe(2);
+        expect(rowOf(ledger, 6).unattributed).toBe(0);
+        expect(rowOf(ledger, 7).route).toBe(1);
+        expect(rowOf(ledger, 7).unattributed).toBe(0);
+    });
 });
 
 describe('countRecordsAfter', () => {
@@ -252,6 +283,8 @@ describe('countRecordsAfter', () => {
                 { eventId: 1, ts: 250, kind: 'bucket', via: 'start' },
                 { eventId: 2, ts: 260, kind: 'bucket', via: 'start' },
             ],
+            // sortieBills 在回港時寫入但 ts 為出擊開始，恆早於回港餘額，不列入待對帳筆數
+            sortieBills: [{ ts: 280, specialDelta: [1, 0, 0, 0] }],
         });
         expect(countRecordsAfter(inputs, 200)).toBe(4);
         expect(countRecordsAfter(inputs, 300)).toBe(0);

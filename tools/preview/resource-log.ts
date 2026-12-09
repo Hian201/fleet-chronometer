@@ -168,6 +168,12 @@ const ledgerInputs: LedgerInputs = {
         { eventId: 9005, ts: at(2), kind: 'remodel', shipId: 102, fromMst: 1 },
     ],
     remodelCost: fromMst => (fromMst === 119 ? { devmat: 55, torch: 550, screw: 0 } : null),
+    sortieBills: [
+        { ts: at(20), specialDelta: [1, 3, 2, 0] },
+        { ts: at(16), specialDelta: [-6, 0, 1, 2] },
+        { ts: at(11), specialDelta: null },
+        { ts: at(4) },
+    ],
 };
 const ledger = buildMaterialLedger(ledgerInputs, lastTs - 30 * DAY, lastTs);
 

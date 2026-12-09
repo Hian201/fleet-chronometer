@@ -589,6 +589,7 @@ export function ledgerHtml(ledger: MaterialLedger | null, pending?: { n: number;
             <td>${esc(fmtNum(row.opening))}</td>
             ${gain(row.income.quest, true)}${gain(row.income.expedition)}
             ${drain(row.spending.develop, true)}${drain(row.spending.build)}${drain(row.spending.improve)}${drain(row.spending.speedup)}${drain(row.spending.dock)}${estimated(row.spending.remodel)}
+            ${td(row.route, deltaClass(row.route), true)}
             ${td(row.unattributed, `rl-ledger-un ${deltaClass(row.unattributed)}`, true)}
             <td class="rl-lg-sep">${esc(fmtNum(row.closing))}</td>
         </tr>`;
@@ -596,16 +597,18 @@ export function ledgerHtml(ledger: MaterialLedger | null, pending?: { n: number;
     return `<div class="rl-ledger-meta dim">
             <span>${esc(t('ov.rlLedgerRange', {
         from: fmtTs(ledger.fromTs), to: fmtTs(ledger.toTs),
-        factory: counts.factory, exp: counts.expeditions, quest: counts.questClears,
+        sorties: counts.sorties, factory: counts.factory, exp: counts.expeditions, quest: counts.questClears,
     }))}</span>
             ${counts.questUnknown > 0 ? `<span class="rl-ledger-q">${esc(t('ov.rlLedgerQuestUnknown', { n: counts.questUnknown }))}</span>` : ''}
             ${counts.remodelUnknown > 0 ? `<span class="rl-ledger-q">${esc(t('ov.rlLedgerRemodelUnknown', { n: counts.remodelUnknown }))}</span>` : ''}
+            ${counts.routeUnknown > 0 ? `<span class="rl-ledger-q">${esc(t('ov.rlBasicRouteUnknown', { n: counts.routeUnknown }))}</span>` : ''}
         </div>
         ${pending && pending.n > 0 ? `<div class="rl-ledger-meta rl-ledger-pending">${esc(t('ov.rlLedgerPending', { n: pending.n, ts: fmtTs(pending.ts) }))}</div>` : ''}
         <div class="rl-table-wrap"><table class="rl-table rl-ledger-table">
             <thead><tr><th class="rl-th-time"></th>${th('ov.rlLedgerOpening')}
                 ${th('ov.rlLedgerQuest', 'ov.rlLedgerQuestTip', true)}${th('ov.rlLedgerExpedition', 'ov.rlLedgerExpeditionTip')}
                 ${th('ov.rlLedgerDevelop', '', true)}${th('ov.rlLedgerBuild')}${th('ov.rlLedgerImprove')}${th('ov.rlLedgerSpeedup', 'ov.rlLedgerSpeedupTip')}${th('ov.rlLedgerDock', 'ov.rlLedgerDockTip')}${th('ov.rlLedgerRemodel', 'ov.rlLedgerRemodelTip')}
+                ${th('ov.rlBasicRoute', 'ov.rlLedgerRouteTip', true)}
                 ${th('ov.rlLedgerUnattributed', 'ov.rlLedgerUnattributedTip', true)}${th('ov.rlLedgerClosing', '', true)}</tr></thead>
             <tbody>${rows}</tbody>
         </table></div>
@@ -790,9 +793,9 @@ export const resourceLogSection: OverviewSection = {
         }
 
         /** 分帳的來源表（不含餘額樣本）；null＝尚未讀完。 */
-        type LedgerSource = Omit<LedgerInputs, 'samples' | 'expeditions'> & {
+        type LedgerSource = Omit<LedgerInputs, 'samples' | 'expeditions' | 'sortieBills'> & {
             expeditions: BasicLedgerInputs['expeditions'] & LedgerInputs['expeditions'];
-            sortieBills: BasicLedgerInputs['sortieBills'];
+            sortieBills: (BasicLedgerInputs['sortieBills'][number] & LedgerInputs['sortieBills'][number])[];
             basicReward: BasicLedgerInputs['questReward'];
             basicRemodelCost: BasicLedgerInputs['remodelCost'];
         };
@@ -1142,7 +1145,9 @@ export const resourceLogSection: OverviewSection = {
                     questReward: catalogQuestReward(titles),
                     materialUse,
                     remodelCost: remodelCostResolver(ctx.state),
-                    sortieBills: sortieBills.map(({ ts, payable, balanceDelta, support }) => ({ ts, payable, balanceDelta, support })),
+                    sortieBills: sortieBills.map(({ ts, payable, balanceDelta, specialDelta, support }) => ({
+                        ts, payable, balanceDelta, specialDelta, support,
+                    })),
                     basicReward: catalogQuestBasicReward(titles),
                     basicRemodelCost: remodelBasicCostResolver(ctx.state),
                 };

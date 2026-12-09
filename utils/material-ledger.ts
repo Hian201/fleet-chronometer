@@ -1,9 +1,10 @@
 // 離散資材分帳（純函式，無 chrome.*／DOM）：改修資材、開發資材、高速修復材、高速建造材。
 // 這四種資材不會自然回復，期間內的增減幾乎都對應一個動作；輸出
-// `期初 + 收入 − 支出 + 未歸因 = 期末`，對不到來源的差額一律歸「未歸因」，不猜是購買或其他來源。
+// `期初 + 收入 + 途中進出 − 支出 + 未歸因 = 期末`，對不到來源的差額一律歸「未歸因」，不猜是購買或其他來源。
 // 入渠用桶（db.materialUse）與艦娘改造已拆出；改造消耗是查改造消耗表（外部參照資料），介面標推算。
+// 出擊途中進出取自出擊帳單（db.sortieBills.specialDelta）：資源點拾取、海域通關報酬減去強力友軍高速建造材。
 // 目前未拆出的來源（勳章、禮物箱、活動報酬等）都落在未歸因，這是預期行為。
-import type { ExpeditionRow, FactoryLogRow, MaterialUseRow } from './db';
+import type { ExpeditionRow, FactoryLogRow, MaterialUseRow, SortieBillRow } from './db';
 import { itemCatalog } from './item-catalog';
 import { QUEST_CATALOG_BY_NO } from './quest-flow';
 import { questCatalogIdentity } from './quest-identity';
@@ -42,6 +43,8 @@ export interface LedgerInputs {
     materialUse: readonly MaterialUseRow[];
     /** 改造前形態的改造消耗；null＝查不到（master 沒載入或已是最終形態），不計入。 */
     remodelCost: (fromMst: number) => { devmat: number; torch: number; screw: number } | null;
+    /** 出擊帳單；舊列可能缺席 specialDelta，缺席或 null 視為不可考。 */
+    sortieBills: readonly { ts: number; specialDelta?: SortieBillRow['specialDelta'] }[];
 }
 
 export interface MaterialLedgerRow {
@@ -51,7 +54,9 @@ export interface MaterialLedgerRow {
     income: Record<LedgerIncomeSource, number>;
     /** 正值。 */
     spending: Record<LedgerSpendSource, number>;
-    /** closing − opening − Σincome + Σspending，可正可負。 */
+    /** 出擊途中的淨進出（資源點拾取、海域通關報酬減去強力友軍消耗的高速建造材），可正可負。 */
+    route: number;
+    /** closing − opening − Σincome − route + Σspending，可正可負。 */
     unattributed: number;
     /** 期間內落在已達蓄積上限的資材上的收入（任務、遠征），可能溢出；見 utils/resource-cap.ts。 */
     fullIncome: number;
@@ -66,7 +71,7 @@ export interface MaterialLedger {
     rows: MaterialLedgerRow[];
     counts: {
         factory: number; expeditions: number; questClears: number; questUnknown: number;
-        materialUse: number; remodelUnknown: number;
+        materialUse: number; remodelUnknown: number; sorties: number; routeUnknown: number;
     };
 }
 
@@ -88,7 +93,7 @@ const emptyRow = (mat: LedgerMat): MaterialLedgerRow => ({
     mat, opening: 0, closing: 0,
     income: { quest: 0, expedition: 0 },
     spending: { develop: 0, build: 0, improve: 0, speedup: 0, dock: 0, remodel: 0 },
-    unattributed: 0, fullIncome: 0,
+    route: 0, unattributed: 0, fullIncome: 0,
 });
 
 // 基地航空隊補充（airSupply）是基本資源的支出、歸給出擊帳單，不屬於離散資材分帳。
@@ -117,8 +122,23 @@ export function buildMaterialLedger(inputs: LedgerInputs, from: number, to: numb
 
     const rows = LEDGER_MATS.map(emptyRow);
     const byMat = new Map(rows.map(row => [row.mat, row]));
-    const counts = { factory: 0, expeditions: 0, questClears: 0, questUnknown: 0, materialUse: 0, remodelUnknown: 0 };
+    const counts = {
+        factory: 0, expeditions: 0, questClears: 0, questUnknown: 0,
+        materialUse: 0, remodelUnknown: 0, sorties: 0, routeUnknown: 0,
+    };
     const incomeEvents = new Map<LedgerMat, { ts: number; amount: number }[]>(LEDGER_MATS.map(mat => [mat, []]));
+
+    for (const bill of inputs.sortieBills) {
+        if (!inRange(bill.ts)) continue;
+        counts.sorties += 1;
+        const delta = bill.specialDelta;
+        if (!delta) {
+            counts.routeUnknown += 1;
+            continue;
+        }
+        // specialDelta 順序同 api_material[4..7]：0 高速建造材、1 高速修復材、2 開發資材、3 改修資材。
+        for (const row of rows) row.route += delta[row.mat - 4] ?? 0;
+    }
 
     for (const entry of inputs.factory) {
         if (!inRange(entry.ts)) continue;
@@ -173,7 +193,7 @@ export function buildMaterialLedger(inputs: LedgerInputs, from: number, to: numb
         row.closing = end.m[row.mat] ?? 0;
         const income = row.income.quest + row.income.expedition;
         const spending = Object.values(row.spending).reduce((a, b) => a + b, 0);
-        row.unattributed = row.closing - row.opening - income + spending;
+        row.unattributed = row.closing - row.opening - income - row.route + spending;
     }
     return { fromTs: start.ts, toTs: end.ts, rows, counts };
 }
