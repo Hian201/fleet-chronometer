@@ -1,16 +1,17 @@
 import { describe, expect, it } from 'vitest';
 import { GameState } from '../utils/state';
+import type { QuestObservedRow } from '../utils/db';
 import {
-    applyArchivedQuestObservations, captureQuestObserved, readQuestClaim,
+    applyArchivedQuestObservations, captureQuestObserved, readQuestClaim, readQuestClaimRewards, readQuestSelectNos,
 } from '../utils/quest-observed';
 import { buildQuestFlow } from '../utils/quest-flow';
 
 function memoryTable() {
-    const rows = new Map<number, { eventId: number; questNo: number; ts: number }>();
+    const rows = new Map<number, QuestObservedRow>();
     return {
         rows,
         questObserved: {
-            async put(row: { eventId: number; questNo: number; ts: number }) {
+            async put(row: QuestObservedRow) {
                 rows.set(row.eventId, row);
             },
         },
@@ -35,6 +36,86 @@ describe('captureQuestObserved', () => {
         await captureQuestObserved(tables, event);
         await captureQuestObserved(tables, event);
         expect([...tables.rows.values()]).toEqual([{ eventId: 9, questNo: 210, ts: 1_000 }]);
+    });
+
+    it('同時保存 api_material 與 api_bounus 實收、bonus 原表及選擇報酬 sel', async () => {
+        const tables = memoryTable();
+        await captureQuestObserved(tables, {
+            id: 10,
+            ts: 2_000,
+            path: 'api_req_quest/clearitemget',
+            req: { api_quest_id: '249', api_select_no2: '3', api_select_no: '1' },
+            api: {
+                api_material: [300, 400, 500, 200],
+                api_bounus_count: 5,
+                api_bounus: [
+                    null,
+                    { api_type: 1, api_count: 2, api_item: { api_id: 5 } },
+                    { api_type: 1, api_count: 3, api_item: { api_id: 6 } },
+                    { api_type: 1, api_count: 4, api_item: { api_id: 8 } },
+                    { api_type: 3, api_count: 1, api_item: null },
+                ],
+            },
+        });
+        expect(tables.rows.get(10)).toEqual({
+            eventId: 10,
+            questNo: 249,
+            ts: 2_000,
+            sel: [1, 3],
+            m: [300, 400, 500, 200, 2, 3, 0, 4],
+            bonus: [[1, 5, 2], [1, 6, 3], [1, 8, 4], [3, 0, 1]],
+        });
+    });
+
+    it('api_bounus 缺席或為 null 時視為空陣列；格式異常時只保存領獎基本欄位不拋錯', async () => {
+        const tables = memoryTable();
+        await captureQuestObserved(tables, {
+            id: 11,
+            ts: 3_000,
+            path: 'api_req_quest/clearitemget',
+            req: { api_quest_id: '201' },
+            api: { api_material: [50, 50, 0, 0], api_bounus: null },
+        });
+        expect(tables.rows.get(11)).toEqual({
+            eventId: 11,
+            questNo: 201,
+            ts: 3_000,
+            m: [50, 50, 0, 0, 0, 0, 0, 0],
+            bonus: [],
+        });
+
+        await captureQuestObserved(tables, {
+            id: 12,
+            ts: 4_000,
+            path: 'api_req_quest/clearitemget',
+            req: { api_quest_id: '201', api_select_no: '2' },
+            api: { api_material: [50, 50], api_bounus: [] },
+        });
+        expect(tables.rows.get(12)).toEqual({
+            eventId: 12,
+            questNo: 201,
+            ts: 4_000,
+            sel: [2],
+        });
+    });
+});
+
+describe('readQuestSelectNos / readQuestClaimRewards', () => {
+    it('無效選擇參數省略；多筆同型 type=1 離散資材累加', () => {
+        expect(readQuestSelectNos(undefined)).toBeUndefined();
+        expect(readQuestSelectNos({ api_quest_id: '1', api_select_no: '0', api_select_no2: 'abc' })).toBeUndefined();
+        expect(readQuestSelectNos({ api_select_no3: '2', api_select_no: '1' })).toEqual([1, 2]);
+        expect(readQuestClaimRewards({
+            api_material: [0, 0, 0, 0],
+            api_bounus: [
+                { api_type: 1, api_count: 2, api_item: { api_id: 7 } },
+                { api_type: 1, api_count: 3, api_item: { api_id: 7 } },
+                { api_type: 13, api_count: 1, api_item: { api_id: 57 } },
+            ],
+        })).toEqual({
+            m: [0, 0, 0, 0, 0, 0, 5, 0],
+            bonus: [[1, 7, 2], [1, 7, 3], [13, 57, 1]],
+        });
     });
 });
 

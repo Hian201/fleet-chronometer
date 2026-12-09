@@ -46,6 +46,7 @@
 - **用途**：
   - `utils/state.ts` 的 `api_req_kaisou/slot_deprive` 讀取 `api_ship_data.api_set_ship` 與 `api_ship_data.api_unset_ship`，同步裝入與卸下裝備的兩艘艦。
   - `utils/state.ts` 與 `utils/resource-capture.ts` 解析 `api_get_member/material` 的頂層 `{ api_id: 1–8, api_value }[]` 結構；`utils/state.ts` 讀取 `api_req_kousyou/createitem` 請求欄位 `api_item1`–`api_item4`（搭配 wikiwiki「開発」失敗不耗開發資材規則）與 `api_req_kousyou/remodel_slotlist`／`remodel_slotlist_detail` 的資源及資材需求欄位。
+  - `utils/quest-observed.ts` 解析 `api_req_quest/clearitemget` 的 `api_select_no`、`api_material` 與 `api_bounus`（`api_type === 1`、`api_item.api_id` 5–8 對應高速建造材～改修資材）；`utils/item-use-capture.ts` 解析 `api_req_member/itemuse` 的 `api_caution_flag`、`api_material` 與 `api_getitem`（僅參考 KC3Kai `Kcsapi.js` 與 ElectronicObserver `apilist.txt` 欄位與語意）。
 - **來源**：
   - KC3Kai [`src/library/modules/Kcsapi.js`](https://github.com/KC3Kai/KC3Kai/blob/master/src/library/modules/Kcsapi.js)（MIT License）
   - ElectronicObserver [`ElectronicObserver/Data/MaterialData.cs`](https://github.com/andanteyk/ElectronicObserver/blob/master/ElectronicObserver/Data/MaterialData.cs)、[`ElectronicObserver/Data/DevelopmentData.cs`](https://github.com/andanteyk/ElectronicObserver/blob/master/ElectronicObserver/Data/DevelopmentData.cs) 與 [`apilist.txt`](https://github.com/andanteyk/ElectronicObserver/blob/master/ElectronicObserver/Other/Information/apilist.txt)（MIT License）

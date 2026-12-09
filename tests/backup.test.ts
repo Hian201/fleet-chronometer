@@ -168,6 +168,7 @@ describe('備份 envelope runtime validation', () => {
         expect(normal.tables.eventPlans).toEqual([]);
         expect(normal.tables.resources).toEqual([]);
         expect(normal.tables.questObserved).toEqual([]);
+        expect(normal.tables.itemUse).toEqual([]);
         expect(normal.tables.replays).toHaveLength(1);
     });
 

@@ -111,7 +111,7 @@ afterEach(async () => {
 });
 
 describe('v15 版本協商', () => {
-    it('目前備份版本為 15', () => expect(BACKUP_SCHEMA_VERSION).toBe(15));
+    it('備份版本至少為 15', () => expect(BACKUP_SCHEMA_VERSION).toBeGreaterThanOrEqual(15));
 
     it('v15 full 必須同時包含 senkaRankings 與 senkaMonths', () => {
         rejects({ schemaVersion: 15, kind: 'full', exportedAt: TS, tables: v14Tables() });
@@ -232,7 +232,7 @@ describe('v15 匯出、還原往返與防呆契約', () => {
         saveSenkaTarget({ type: 'rank', rank: 500 });
 
         const envelope = await buildFullEnvelope(source);
-        expect(envelope.schemaVersion).toBe(15);
+        expect(envelope.schemaVersion).toBe(BACKUP_SCHEMA_VERSION);
         expect(envelope.senkaTarget).toEqual({ type: 'rank', rank: 500 });
 
         const wire = JSON.parse(JSON.stringify(envelope));
@@ -300,7 +300,7 @@ describe('v15 匯出、還原往返與防呆契約', () => {
         };
         const replays = { schemaVersion: 5, kind: 'replays', exportedAt: TS, tables: { replays: [] } };
         const combined = combineBackupEnvelopes([restore, replays]);
-        expect(combined.schemaVersion).toBe(15);
+        expect(combined.schemaVersion).toBe(BACKUP_SCHEMA_VERSION);
         expect(combined.tables.senkaRankings).toEqual([]);
         expect(combined.tables.senkaMonths).toEqual([]);
         expect(combined.senkaTarget).toBeUndefined();
@@ -344,7 +344,7 @@ describe('Dexie v17 → v18 升級', () => {
         const current = new KcDb(name);
         databases.push(current);
         await current.open();
-        expect(current.verno).toBe(19);
+        expect(current.verno).toBe(20);
         // 明確不回填既有 raw events
         expect(await current.senkaRankings.count()).toBe(0);
         expect(await current.senkaMonths.count()).toBe(0);

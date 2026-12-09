@@ -472,10 +472,34 @@ export interface ResourceMarkRow {
 
 // 本機觀測到的任務領獎。raw `clearitemget` 會被 M6 裁剪，備份也不帶走 events，
 // 故獨立永久表；主鍵 eventId + put ⇒ 冪等。還原後用 ts 對任務週期邊界比對，不另存旗標。
+// m／sel／bonus（v20 備份 v16 起新增，不改索引）：保存當次領獎實收與原始獎項，供離散／基本分帳優先使用，
+// 並在日後實機確認選擇報酬欄位後可重新解讀。
 export interface QuestObservedRow {
     eventId: number;
     questNo: number;
     ts: number;
+    /** 回應實收的 8 項資材量（索引 0–3 取 api_material、4–7 取 api_bounus type=1 id=5–8）；舊列或格式不符時缺席。 */
+    m?: number[];
+    /** 請求的選擇報酬編號（api_select_no、api_select_no2… 依序保存原值）；無選擇參數時缺席。 */
+    sel?: number[];
+    /** api_bounus 每筆非空項的 [api_type, api_item?.api_id ?? 0, api_count]，供實機確認後重解讀。 */
+    bonus?: [number, number, number][];
+}
+
+// 道具使用與兌換紀錄（api_req_member/itemuse：勳章、禮物箱、季節道具等）。
+// 不依賴 GameState，由 background 寫入（與 resources／questObserved 同層），主鍵 eventId + put ⇒ 冪等。
+// 新增於 v20，不回填舊 raw events。
+export interface ItemUseRow {
+    eventId: number;
+    ts: number;
+    /** 請求的 api_useitem_id（57=勳章、60=禮物箱、68=秋刀魚…）。 */
+    itemId: number;
+    /** 請求的 api_exchange_type；非正整數時不寫。 */
+    exchangeType?: number;
+    /** 回應 api_material 的 8 項入手量；回應沒有該欄位或格式不符時為 null。 */
+    m: number[] | null;
+    /** 回應 api_getitem 每筆非空項的 [api_usemst, api_mst_id, api_getcount]；[null] 時為空陣列。 */
+    got: [number, number, number][];
 }
 
 // 本機觀測到「出現在任務清單」的任務（受注中／達成／可接受）。任務看得到＝它的單發前置
@@ -557,6 +581,7 @@ export class KcDb extends Dexie {
     resources!: Table<ResourceRow, number>;
     resourceMarks!: Table<ResourceMarkRow, string>;
     questObserved!: Table<QuestObservedRow, number>;
+    itemUse!: Table<ItemUseRow, number>;
     questSeen!: Table<QuestSeenRow, number>;
     goals!: Table<GoalRow, string>;
     materialUse!: Table<MaterialUseRow, number>;
@@ -842,6 +867,31 @@ export class KcDb extends Dexie {
             resources: 'eventId, ts',
             resourceMarks: 'key, mapKey, ts',
             questObserved: 'eventId, questNo, ts',
+            questSeen: 'questNo, lastTs',
+            goals: 'key',
+            materialUse: 'eventId, ts, kind',
+            sortieBills: 'sortieKey, ts, map',
+            senkaRankings: 'key, publishedAt',
+            senkaMonths: 'month',
+            mapLabels: 'map',
+            meta: 'key',
+        });
+        // v20：道具使用／兌換（itemUse，見 ItemUseRow）。純新增表，不回填：已裁剪的 raw events 無從重建。
+        this.version(20).stores({
+            events: '++id, ts, path, &captureId, postProcessState',
+            wanted: '++id, eventId, tag, ts',
+            sorties: 'eventId, sortieKey, ts',
+            notified: 'deckId',
+            factory: 'eventId, ts, kind',
+            replays: 'sortieKey, ts, world',
+            expeditions: 'eventId, ts, deckId',
+            snapshot: 'path, ts',
+            shipObtained: 'id, mst',
+            eventPlans: 'areaId',
+            resources: 'eventId, ts',
+            resourceMarks: 'key, mapKey, ts',
+            questObserved: 'eventId, questNo, ts',
+            itemUse: 'eventId, ts',
             questSeen: 'questNo, lastTs',
             goals: 'key',
             materialUse: 'eventId, ts, kind',

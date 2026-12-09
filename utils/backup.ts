@@ -2,7 +2,7 @@
 // 可用 fake-indexeddb 獨立測試；overview 的 backup 分區只負責檔案與畫面互動。
 // 任務導覽釘選經 quest-flow-prefs 讀寫 localStorage；無 storage 的測試環境視為空白名單。
 import type {
-    BackupRestoreMetaRow, DatabaseMetaRow, EventPlanRow, ExpeditionRow, FactoryLogRow, GoalRow, KcDb,
+    BackupRestoreMetaRow, DatabaseMetaRow, EventPlanRow, ExpeditionRow, FactoryLogRow, GoalRow, ItemUseRow, KcDb,
     MaterialUseRow, QuestObservedRow, QuestSeenRow, ReplayRow, ReplayShip, ReplaySupportShip, ResourceMarkRow, ResourceRow,
     ShipObtainedRow, SnapshotRow, SortieBillRow, SortieLogRow, WantedRow,
 } from './db';
@@ -65,7 +65,12 @@ import { loadExcludeCatch, loadExcludedMaps, normalizeExcludedMap, saveExcludeCa
 // 玩家自填最終結果），以及選填的 senkaTarget（戰果目標設定：undefined＝舊檔不動本機、null＝明確不設、
 // 物件＝群別或自訂分數）。排行榜歷史與玩家自填結果均無法從 snapshot 重建；v14 以前的檔案不含
 // 兩張新表亦不得夾帶 senkaTarget，照常匯入並維持空表、不動本機目標設定。
-export const BACKUP_SCHEMA_VERSION = 15 as const;
+//
+// v16 在 full envelope 新增 itemUse（道具使用／兌換紀錄），並在 questObserved 新增選填的
+// m／sel／bonus（領獎實收與選擇報酬原值）。兩者皆由 background 寫入且 raw events 會被裁剪，
+// 不帶即遺失該期間的離散資材與道具對帳證據。v15 及更舊檔案照常匯入並維持 itemUse 空表，
+// 但不得夾帶 itemUse 或 questObserved 新欄位。
+export const BACKUP_SCHEMA_VERSION = 16 as const;
 
 export type BackupKind = 'restore' | 'replays' | 'full' | 'legacy-full';
 type ExportedKind = Exclude<BackupKind, 'legacy-full'>;
@@ -82,6 +87,7 @@ export interface BackupTables {
     resources?: ResourceRow[];
     resourceMarks?: ResourceMarkRow[];
     questObserved?: QuestObservedRow[];
+    itemUse?: ItemUseRow[];
     questSeen?: QuestSeenRow[];
     goals?: GoalRow[];
     materialUse?: MaterialUseRow[];
@@ -161,10 +167,14 @@ const TABLE_NAMES_V11 = [
     'sortieBills',
 ] as const;
 // mapLabels（v19）刻意不列入：內容是遊戲地圖資源的配對結果，再開一次該地圖就會重新取得。
-const TABLE_NAMES = [
+const TABLE_NAMES_V15 = [
     ...TABLE_NAMES_V11,
     'senkaRankings',
     'senkaMonths',
+] as const;
+const TABLE_NAMES = [
+    ...TABLE_NAMES_V15,
+    'itemUse',
 ] as const;
 
 function invalid(message: string): never {
@@ -815,13 +825,50 @@ function validateResourceMark(value: unknown, index: number): ResourceMarkRow {
     };
 }
 
-function validateQuestObserved(value: unknown, index: number): QuestObservedRow {
+function intArray(value: unknown, where: string, minimum: number, exactLength?: number): number[] {
+    const list = arrayAt(value, where).map((entry, index) => integer(entry, `${where}[${index}]`, minimum));
+    if (exactLength !== undefined && list.length !== exactLength) invalid(`${where} 長度必須為 ${exactLength}。`);
+    return list;
+}
+
+function tuple3Array(value: unknown, where: string): [number, number, number][] {
+    return arrayAt(value, where).map((entry, index) => {
+        const tuple = intArray(entry, `${where}[${index}]`, 0, 3);
+        return tuple as [number, number, number];
+    });
+}
+
+function validateQuestObserved(value: unknown, index: number, schemaVersion: number): QuestObservedRow {
     const where = `tables.questObserved[${index}]`;
     const row = objectAt(value, where);
+    if (schemaVersion < 16 && (row.m !== undefined || row.sel !== undefined || row.bonus !== undefined)) {
+        invalid(`schemaVersion ${schemaVersion} 的 ${where} 不得包含 v16 才有的 m／sel／bonus 欄位。`);
+    }
+    let sel: number[] | undefined;
+    if (row.sel !== undefined) {
+        sel = intArray(row.sel, `${where}.sel`, 1);
+        if (sel.length === 0) invalid(`${where}.sel 不得為空陣列。`);
+    }
     return {
         eventId: integer(row.eventId, `${where}.eventId`, 1),
         questNo: integer(row.questNo, `${where}.questNo`, 1),
         ts: timestamp(row.ts, `${where}.ts`),
+        ...(row.m === undefined ? {} : { m: intArray(row.m, `${where}.m`, 0, 8) }),
+        ...(sel === undefined ? {} : { sel }),
+        ...(row.bonus === undefined ? {} : { bonus: tuple3Array(row.bonus, `${where}.bonus`) }),
+    };
+}
+
+function validateItemUse(value: unknown, index: number): ItemUseRow {
+    const where = `tables.itemUse[${index}]`;
+    const row = objectAt(value, where);
+    return {
+        eventId: integer(row.eventId, `${where}.eventId`, 1),
+        ts: timestamp(row.ts, `${where}.ts`),
+        itemId: integer(row.itemId, `${where}.itemId`, 1),
+        ...(row.exchangeType === undefined ? {} : { exchangeType: integer(row.exchangeType, `${where}.exchangeType`, 1) }),
+        m: row.m === null ? null : intArray(row.m, `${where}.m`, 0, 8),
+        got: tuple3Array(row.got, `${where}.got`),
     };
 }
 
@@ -995,7 +1042,8 @@ function determineKind(schemaVersion: number, kind: unknown, tables: UnknownReco
     // 造成出擊詳情無從重建；若真的要縮小檔案，應由保留規則或壓縮處理，不能犧牲還原語意。
     if (schemaVersion >= 6) {
         if (kind !== 'full') invalid(`schemaVersion ${schemaVersion} 的 kind 必須是 full。`);
-        const required = schemaVersion >= 15 ? TABLE_NAMES
+        const required = schemaVersion >= 16 ? TABLE_NAMES
+            : schemaVersion === 15 ? TABLE_NAMES_V15
             : schemaVersion >= 11 ? TABLE_NAMES_V11
             : schemaVersion === 10 ? TABLE_NAMES_V10
             : schemaVersion === 9 ? TABLE_NAMES_V9
@@ -1059,7 +1107,9 @@ function validateTables(value: unknown, schemaVersion: number): BackupTables {
     const resourceMarks = tables.resourceMarks === undefined ? undefined
         : unique((tables.resourceMarks as unknown[]).map(validateResourceMark), row => row.key, 'tables.resourceMarks');
     const questObserved = tables.questObserved === undefined ? undefined
-        : unique((tables.questObserved as unknown[]).map(validateQuestObserved), row => row.eventId, 'tables.questObserved');
+        : unique((tables.questObserved as unknown[]).map((row, index) => validateQuestObserved(row, index, schemaVersion)), row => row.eventId, 'tables.questObserved');
+    const itemUse = tables.itemUse === undefined ? undefined
+        : unique((tables.itemUse as unknown[]).map(validateItemUse), row => row.eventId, 'tables.itemUse');
     const questSeen = tables.questSeen === undefined ? undefined
         : unique((tables.questSeen as unknown[]).map(validateQuestSeen), row => row.questNo, 'tables.questSeen');
     const goals = tables.goals === undefined ? undefined
@@ -1084,6 +1134,7 @@ function validateTables(value: unknown, schemaVersion: number): BackupTables {
         ...(resources === undefined ? {} : { resources }),
         ...(resourceMarks === undefined ? {} : { resourceMarks }),
         ...(questObserved === undefined ? {} : { questObserved }),
+        ...(itemUse === undefined ? {} : { itemUse }),
         ...(questSeen === undefined ? {} : { questSeen }),
         ...(goals === undefined ? {} : { goals }),
         ...(materialUse === undefined ? {} : { materialUse }),
@@ -1151,6 +1202,7 @@ export function highestReferencedEventId(tables: BackupTables): number {
     tables.resources?.forEach((row, index) => include(row.eventId, `tables.resources[${index}].eventId`));
     tables.resourceMarks?.forEach((row, index) => include(row.eventId, `tables.resourceMarks[${index}].eventId`));
     tables.questObserved?.forEach((row, index) => include(row.eventId, `tables.questObserved[${index}].eventId`));
+    tables.itemUse?.forEach((row, index) => include(row.eventId, `tables.itemUse[${index}].eventId`));
     tables.questSeen?.forEach((row, index) => {
         include(row.firstEventId, `tables.questSeen[${index}].firstEventId`);
         include(row.lastEventId, `tables.questSeen[${index}].lastEventId`);
@@ -1213,16 +1265,16 @@ export function parseBackupJson(text: string): ValidatedBackupEnvelope {
  */
 export async function buildFullEnvelope(
     database: Pick<KcDb, 'snapshot' | 'sorties' | 'expeditions' | 'factory' | 'replays' | 'wanted'
-        | 'shipObtained' | 'eventPlans' | 'resources' | 'resourceMarks' | 'questObserved' | 'questSeen'
+        | 'shipObtained' | 'eventPlans' | 'resources' | 'resourceMarks' | 'questObserved' | 'itemUse' | 'questSeen'
         | 'goals' | 'materialUse' | 'sortieBills' | 'senkaRankings' | 'senkaMonths'>,
 ): Promise<BackupEnvelope> {
     const [snapshot, sorties, expeditions, factory, wanted, shipObtained, eventPlans,
-        resources, resourceMarks, questObserved, questSeen, goals, materialUse, sortieBills,
+        resources, resourceMarks, questObserved, itemUse, questSeen, goals, materialUse, sortieBills,
         senkaRankings, senkaMonths, replays] = await Promise.all([
         database.snapshot.toArray(), database.sorties.toArray(), database.expeditions.toArray(),
         database.factory.toArray(), database.wanted.toArray(), database.shipObtained.toArray(),
         database.eventPlans.toArray(), database.resources.toArray(), database.resourceMarks.toArray(),
-        database.questObserved.toArray(), database.questSeen.toArray(), database.goals.toArray(),
+        database.questObserved.toArray(), database.itemUse.toArray(), database.questSeen.toArray(), database.goals.toArray(),
         database.materialUse.toArray(), database.sortieBills.toArray(),
         database.senkaRankings.toArray(), database.senkaMonths.toArray(), database.replays.toArray(),
     ]);
@@ -1230,7 +1282,7 @@ export async function buildFullEnvelope(
         schemaVersion: BACKUP_SCHEMA_VERSION, kind: 'full', exportedAt: Date.now(),
         tables: {
             snapshot, sorties, expeditions, factory, wanted, shipObtained, eventPlans,
-            resources, resourceMarks, questObserved, questSeen, goals, materialUse, sortieBills,
+            resources, resourceMarks, questObserved, itemUse, questSeen, goals, materialUse, sortieBills,
             senkaRankings, senkaMonths, replays,
         },
         questFlow: readQuestFlowBackupPrefs(),
@@ -1275,6 +1327,7 @@ export function combineBackupEnvelopes(inputs: readonly unknown[]): ValidatedBac
         resources: restore.tables.resources ?? [],
         resourceMarks: restore.tables.resourceMarks ?? [],
         questObserved: restore.tables.questObserved ?? [],
+        itemUse: restore.tables.itemUse ?? [],
         questSeen: restore.tables.questSeen ?? [],
         goals: restore.tables.goals ?? [],
         materialUse: restore.tables.materialUse ?? [],
@@ -1341,6 +1394,7 @@ function hasRestoreRows(tables: BackupTables): boolean {
         || tables.resources?.length
         || tables.resourceMarks?.length
         || tables.questObserved?.length
+        || tables.itemUse?.length
         || tables.questSeen?.length
         || tables.goals?.length
         || tables.materialUse?.length
@@ -1401,6 +1455,7 @@ function existingTables(
     resources: ResourceRow[],
     resourceMarks: ResourceMarkRow[],
     questObserved: QuestObservedRow[],
+    itemUse: ItemUseRow[],
     questSeen: QuestSeenRow[],
     goals: GoalRow[],
     materialUse: MaterialUseRow[],
@@ -1410,7 +1465,7 @@ function existingTables(
 ): BackupTables {
     return {
         snapshot, sorties, expeditions, factory, replays, wanted, shipObtained, eventPlans,
-        resources, resourceMarks, questObserved, questSeen, goals, materialUse, sortieBills,
+        resources, resourceMarks, questObserved, itemUse, questSeen, goals, materialUse, sortieBills,
         senkaRankings, senkaMonths,
     };
 }
@@ -1428,7 +1483,7 @@ export async function restoreBackup(database: KcDb, input: unknown): Promise<voi
         database.events, database.meta, database.notified,
         database.snapshot, database.sorties, database.expeditions, database.factory,
         database.replays, database.wanted, database.shipObtained, database.eventPlans,
-        database.resources, database.resourceMarks, database.questObserved, database.questSeen,
+        database.resources, database.resourceMarks, database.questObserved, database.itemUse, database.questSeen,
         database.goals, database.materialUse, database.sortieBills,
         database.senkaRankings, database.senkaMonths,
     ], async () => {
@@ -1436,7 +1491,7 @@ export async function restoreBackup(database: KcDb, input: unknown): Promise<voi
             eventCount, notifiedCount, metaRows,
             currentSnapshot, currentSorties, currentExpeditions, currentFactory,
             currentReplays, currentWanted, currentShipObtained, currentEventPlans,
-            currentResources, currentResourceMarks, currentQuestObserved, currentQuestSeen,
+            currentResources, currentResourceMarks, currentQuestObserved, currentItemUse, currentQuestSeen,
             currentGoals, currentMaterialUse, currentSortieBills,
             currentSenkaRankings, currentSenkaMonths,
         ] = await Promise.all([
@@ -1445,7 +1500,7 @@ export async function restoreBackup(database: KcDb, input: unknown): Promise<voi
             database.factory.toArray(), database.replays.toArray(), database.wanted.toArray(),
             database.shipObtained.toArray(), database.eventPlans.toArray(),
             database.resources.toArray(), database.resourceMarks.toArray(),
-            database.questObserved.toArray(), database.questSeen.toArray(), database.goals.toArray(),
+            database.questObserved.toArray(), database.itemUse.toArray(), database.questSeen.toArray(), database.goals.toArray(),
             database.materialUse.toArray(), database.sortieBills.toArray(),
             database.senkaRankings.toArray(), database.senkaMonths.toArray(),
         ]);
@@ -1457,7 +1512,7 @@ export async function restoreBackup(database: KcDb, input: unknown): Promise<voi
         const currentTables = existingTables(
             currentSnapshot, currentSorties, currentExpeditions, currentFactory,
             currentReplays, currentWanted, currentShipObtained, currentEventPlans,
-            currentResources, currentResourceMarks, currentQuestObserved, currentQuestSeen, currentGoals,
+            currentResources, currentResourceMarks, currentQuestObserved, currentItemUse, currentQuestSeen, currentGoals,
             currentMaterialUse, currentSortieBills, currentSenkaRankings, currentSenkaMonths,
         );
         const restoreRowsExist = hasRestoreRows(currentTables);
@@ -1517,6 +1572,7 @@ export async function restoreBackup(database: KcDb, input: unknown): Promise<voi
         if (tables.resources?.length) await database.resources.bulkPut(tables.resources);
         if (tables.resourceMarks?.length) await database.resourceMarks.bulkPut(tables.resourceMarks);
         if (tables.questObserved?.length) await database.questObserved.bulkPut(tables.questObserved);
+        if (tables.itemUse?.length) await database.itemUse.bulkPut(tables.itemUse);
         if (tables.questSeen?.length) await database.questSeen.bulkPut(tables.questSeen);
         if (tables.goals?.length) await database.goals.bulkPut(tables.goals);
         if (tables.materialUse?.length) await database.materialUse.bulkPut(tables.materialUse);

@@ -93,6 +93,7 @@ panel／情報總括：setRuntimeEdgeLetters()；啟動時從 db.mapLabels 載�
 | `snapshot` | `path, ts` | background |
 | `resources`／`resourceMarks` | `eventId, ts`／`key, mapKey, ts` | background（`resource-capture.ts`） |
 | `questObserved`（v13）／`questSeen`（v14） | `eventId, questNo, ts`／`questNo, lastTs` | background |
+| `itemUse`（v20） | `eventId, ts` | background（`item-use-capture.ts`） |
 | `goals`（v15） | `key` | 情報總括「目標規劃」分區（使用者手輸） |
 | `senkaRankings`（v18） | `key, publishedAt` | background（自動解碼）＋ 情報總括「戰果」分區（手動登錄） |
 | `senkaMonths`（v18） | `month` | 情報總括「戰果」分區（玩家自填最終結果） |
@@ -101,7 +102,7 @@ panel／情報總括：setRuntimeEdgeLetters()；啟動時從 db.mapLabels 載�
 
 版本升級不回填歷史 `captureId`、`postProcessState` 或 projection metadata，所以歷史 events 不是
 可恢復的 post-processing 工作；projection metadata 缺／未知／損壞時從 retained raw events 的 0
-重投影。v11 起的新表（`eventPlans`、`resources`、`resourceMarks`、`goals`、`materialUse`、`sortieBills`、`senkaRankings`、`senkaMonths`）都不回填；v13／v14 只從升級當下
+重投影。v11 起的新表（`eventPlans`、`resources`、`resourceMarks`、`goals`、`materialUse`、`sortieBills`、`senkaRankings`、`senkaMonths`、`itemUse`）都不回填；v13／v14 只從升級當下
 仍保留的 raw events 回填 `questObserved`／`questSeen`。v18 不回填 `senkaRankings` 的理由：校準只需
 當月任一榜次的本人紀錄，升版後翻一次排行榜即得；回填只能救回「已看過且 raw event 尚未被裁剪」的
 極少數榜次，收益小，卻須在升級交易內解碼封包並讀取母港暱稱。

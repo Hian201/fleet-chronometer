@@ -23,6 +23,7 @@ import { pruneRawEventsBefore } from '@/utils/event-pruning';
 import { KcsapiResultError, parseKcsapiResponse, SENSITIVE_REQUEST_KEYS } from '@/utils/kcsapi';
 import { captureResources } from '@/utils/resource-capture';
 import { captureQuestObserved } from '@/utils/quest-observed';
+import { captureItemUse } from '@/utils/item-use-capture';
 import { captureQuestSeen } from '@/utils/quest-seen';
 import { captureSenkaRanking } from '@/utils/senka-store';
 import { captureShipObtained } from '@/utils/ship-obtained';
@@ -516,7 +517,8 @@ async function postProcessEvent(event: ApiEventRow & { id: number }): Promise<vo
   // 資源時間序列＋活動特殊時間點。與 snapshot 同層（不需 GameState、面板沒開也要累積），
   // 全部 put/add-if-absent，故 recovery 重跑同一筆事件不會重複記錄（見 utils/resource-capture.ts）。
   await captureResources(db, { id, ts, path, api });
-  await captureQuestObserved(db, { id, ts, path, req });
+  await captureQuestObserved(db, { id, ts, path, req, api });
+  await captureItemUse(db, { id, ts, path, req, api });
   await captureQuestSeen(db, { id, ts, path, api });
   await captureSenkaRanking(db, { id, ts, path, api });
   if (path === 'api_port/port') await captureShipObtained(db.shipObtained, id, ts, api);
