@@ -1880,6 +1880,9 @@
             border-radius: 8px;
             background: var(--panel);
             overflow: hidden;
+            /* 「全部」可一次列出上千張卡：畫面外的卡不排版、不繪製；auto 記住展開後量到的高度。 */
+            content-visibility: auto;
+            contain-intrinsic-size: auto 44px;
         }
 
         .sl-row {

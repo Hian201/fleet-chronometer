@@ -1104,7 +1104,8 @@ export const expedLogSection: OverviewSection = {
             // 活動期間捷徑靠 db.resourceMarks（舊安裝可能整張表是空的）；
             // 它只是捷徑，讀不到就不顯示那個控制項，不影響彙總本身。
             const [rows, marks] = await Promise.all([
-                db.expeditions.orderBy('ts').reverse().toArray(),
+                // 反向整表讀取先正向讀再在 JS 反轉：Dexie 的 .reverse() 在瀏覽器沒有 getAllRecords 時退回逐筆游標。
+                db.expeditions.orderBy('ts').toArray().then(rows => rows.reverse()),
                 db.resourceMarks.orderBy('ts').toArray().catch((): ResourceMarkRow[] => []),
             ]);
             all = rows;

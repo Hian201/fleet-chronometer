@@ -239,7 +239,8 @@ export const devLogSection: OverviewSection = {
             syncEditBar();
         };
         try {
-            load(await db.factory.where('kind').equals('develop').reverse().toArray());
+            // 反向整表讀取先正向讀再在 JS 反轉：Dexie 的 .reverse() 在瀏覽器沒有 getAllRecords 時退回逐筆游標。
+            load((await db.factory.where('kind').equals('develop').toArray()).reverse());
             const options = (names: string[]) => [...new Set(names.filter(Boolean))]
                 .map(name => `<option value="${esc(name)}"></option>`).join('');
             secretaryFilter.insertAdjacentHTML('afterend', `<datalist id="vl-secretaries">${options(rows.map(row => ctx.state.shipName(row.secretary)))}</datalist>`);

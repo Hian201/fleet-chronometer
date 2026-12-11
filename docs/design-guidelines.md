@@ -444,6 +444,10 @@ Dexie 或備份；至少保留一欄，避免使用者把表格變成無內容�
 整塊重建。不用選擇器白名單，是為了日後在戰況欄新增元素時不會靜默漏更；契約測試是
 `tests/sortie-patch.test.ts`（修補結果須與整塊重建一致）。
 
+可一次列出大量卡片的清單（出擊紀錄每頁選「全部」時）在卡片容器加 `content-visibility: auto` 與
+`contain-intrinsic-size: auto <收合高度>`，畫面外的卡不排版、不繪製；`auto` 會記住展開後量到的高度。
+卡片本身須已是 `overflow: hidden`（paint containment 會裁掉溢出）。表格列（`<tr>`）不適用 containment，不加。
+
 ### 4.2.1 先畫殼、再讀資料；失敗不可留白
 
 非同步分區（要讀 IndexedDB 的那些）一律**先把控制項渲染出來並綁好事件，之後才 await 資料**。

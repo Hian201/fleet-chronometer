@@ -314,7 +314,8 @@ const shipDropSection: OverviewSection = {
             try {
                 // 打撈紀錄只列有確定掉落艦的結算列；中途撤退或「無掉落」不混入。
                 const [sorties, obtained] = await Promise.all([
-                    db.sorties.orderBy('ts').reverse().toArray(),
+                    // 反向整表讀取先正向讀再在 JS 反轉：Dexie 的 .reverse() 在瀏覽器沒有 getAllRecords 時退回逐筆游標。
+                    db.sorties.orderBy('ts').toArray().then(rows => rows.reverse()),
                     db.shipObtained.toArray(),
                 ]);
                 // catchOnly＝不記錄海域只供道具捕撈統計的列，不列入艦娘打撈。

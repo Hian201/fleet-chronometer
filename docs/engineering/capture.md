@@ -124,6 +124,10 @@ notification ID，snapshot 與 derived rows 冪等寫入。
 成功才推進 cursor。raw event 只會在已投影且通過保護規則時裁剪；投影 metadata 無效時停止裁剪。
 snapshot 只作 GameState baseline，不送入 projector。
 
+**讀取效能**：整表或大範圍的反向讀取寫成正向 `toArray()` 後在 JS `.reverse()`。Dexie 4 的 `.reverse()`
+只在瀏覽器支援 `getAllRecords` 時走 getAll，否則退回逐筆游標；`.and()`／`.filter()` 一律走游標。
+帶 `limit()` 或 `first()` 的反向查詢不受此限（游標很快停下）。
+
 **匯入不是 raw ingestion**：單場 JSON 與 CSV 匯入借用 events key generator（add→delete）後只寫
 derived tables，不寫 raw event。細節見 [records.md](records.md)。
 
