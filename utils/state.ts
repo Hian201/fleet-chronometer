@@ -982,6 +982,9 @@ export class GameState {
     pendingRemodelUseItems: { recipeId: string; slotId: string; items: [unknown, unknown][] } | null = null;
     // 最近一次改修選單（remodel_slotlist）各配方的基本資源消耗（燃／彈／鋼／鋁）。
     private remodelRecipeBasics = new Map<string, [number, number, number, number]>();
+    // 改修選單（remodel_slotlist）看到的改修上限：裝備 master id → 最高可改到的星數（無上限記 10）。
+    // 只放已見過的裝備；同一裝備多個配方時取最寬。
+    private remodelMaxLevels = new Map<number, number>();
     // 最近一次改修確認畫面（remodel_slotlist_detail）的開發資材／改修資材消耗（一般與確実化）。
     private pendingRemodelCost: {
         recipeId: string; slotId: string;
@@ -2180,6 +2183,24 @@ export class GameState {
                 this.remodelRecipeBasics.set(String(id), [fuel, bull, steel, bauxite]);
             }
         }
+        // api_max_level：配方的改修上限星數，-1＝無上限。KC3Kai
+        // src/pages/devtools/themes/natsuiro/natsuiro.js（改修選單以 `api_max_level > -1` 改顯示上限星數）。
+        // api_slot_id 是裝備 master id（ElectronicObserver apilist.txt「改修できる装備のID」）。
+        // 同一份選單裡的裝備先清掉舊值再彙整，未出現的裝備保留先前所見。
+        const seen = new Map<number, number>();
+        for (const entry of api) {
+            const gearMst = GameState.positiveId(entry?.api_slot_id);
+            const cap = entry?.api_max_level;
+            if (gearMst === null || !Number.isInteger(cap)) continue;
+            const level = cap >= 0 ? Math.min(cap as number, 10) : 10;
+            seen.set(gearMst, Math.max(seen.get(gearMst) ?? 0, level));
+        }
+        for (const [gearMst, cap] of seen) this.remodelMaxLevels.set(gearMst, cap);
+    }
+
+    /** 改修選單見過的改修上限星數（無上限為 10）；還沒見過為 null。 */
+    remodelMaxLevel(gearMst: number): number | null {
+        return this.remodelMaxLevels.get(gearMst) ?? null;
     }
 
     private onReqKousyouRemodelSlotlistDetail(api: any, req: Record<string, string>) {

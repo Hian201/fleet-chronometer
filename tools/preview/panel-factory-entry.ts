@@ -20,7 +20,7 @@ const TUESDAY = Date.UTC(2026, 10, 17, 3, 0, 0);
 const WEDNESDAY = Date.UTC(2026, 10, 18, 3, 0, 0);
 const scheduleDay = (weekday: number) => AKASHI_SCHEDULE.filter(([, pairs]) => pairs.some(([, bits]) => bits >> weekday & 1)).map(([mst]) => mst);
 
-function makeState(held: Map<number, number>): GameState {
+function makeState(held: Map<number, number>, caps: number[] = []): GameState {
     const state = new GameState();
     state.applyEvent('api_start2/getData', start2);
     state.applyEvent('api_port/port', (port as { api_data: unknown }).api_data);
@@ -28,6 +28,8 @@ function makeState(held: Map<number, number>): GameState {
     let id = 900000;
     for (const [mst, count] of held) for (let i = 0; i < count; i++) items.push({ api_id: id++, api_slotitem_id: mst, api_level: 0, api_alv: 0 });
     if (items.length) state.applyEvent('api_get_member/slot_item', { api_slot_item: items });
+    // 改修上限：預覽用假的改修選單，讓指定裝備標出改修上限 ★6
+    if (caps.length) state.applyEvent('api_req_kousyou/remodel_slotlist', caps.map((mst, index) => ({ api_id: 9000 + index, api_slot_id: mst, api_max_level: 6 })));
     return state;
 }
 
@@ -39,11 +41,11 @@ for (const mst of [305, 466, 579, 580]) manyTuesday.set(mst, 1);
 const few = new Map<number, number>([[8, 1], ...scheduleDay(3).slice(0, 3).map(mst => [mst, 1] as [number, number])]);
 few.set(notInSchedule[0], 1);
 
-interface Scene { key: string; title: string; now: number; held: Map<number, number>; openNeed?: boolean; openFoot?: boolean; search?: string }
+interface Scene { key: string; title: string; now: number; held: Map<number, number>; caps?: number[]; openNeed?: boolean; openFoot?: boolean; search?: string }
 // 搜尋情境的關鍵字依語言各挑一個會命中多件的字（繁中／日文用「砲」，英文用 gun）
 const GUN = lang === 'en' ? 'gun' : '砲';
 const scenes: Scene[] = [
-    { key: 'many', title: '週二・持有 50 種（含不能改修 6 種、待確認 4 種）', now: TUESDAY, held: manyTuesday },
+    { key: 'many', title: '週二・持有 50 種（含不能改修 6 種、待確認 4 種；前 8 種有改修上限）', now: TUESDAY, held: manyTuesday, caps: [...manyTuesday.keys()].slice(0, 8) },
     { key: 'need', title: '週二・展開「需要未持有的改修秘書艦」', now: TUESDAY, held: manyTuesday, openNeed: true },
     { key: 'foot', title: '週二・展開「資料待確認」', now: TUESDAY, held: manyTuesday, openFoot: true },
     { key: 'search', title: '週二・搜尋裝備（展開「需要未持有」）', now: TUESDAY, held: manyTuesday, openNeed: true, search: GUN },
@@ -66,7 +68,7 @@ for (const scene of scenes) {
     root.style.display = '';
     root.querySelectorAll<HTMLElement>('[data-i18n]').forEach(el => { el.textContent = t(el.dataset.i18n!); });
     stage.append(app);
-    const render = mountFactoryTabs(root, makeState(scene.held), () => scene.now);
+    const render = mountFactoryTabs(root, makeState(scene.held, scene.caps), () => scene.now);
     render();
     root.querySelector<HTMLButtonElement>('[data-fsub="today"]')!.click();
     // 展開 <details> 後等 toggle 事件記下狀態，再 render 一次，同時驗證重畫不會把它收回去。

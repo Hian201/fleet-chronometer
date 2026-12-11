@@ -6,7 +6,7 @@
 // 清單的捲動位置與 <details> 的展開狀態才不會被每秒的 tick 洗掉。
 import type { GameState } from '@/utils/state';
 import { akashiToday, akashiUnconfirmed, jstWeekday, type AkashiTodayRow } from '@/utils/akashi-schedule';
-import { groupHelpers, heldGearCounts, ownedShipMasterIds } from '@/utils/akashi-owned';
+import { akashiCapHtml, groupHelpers, heldGearCounts, ownedShipMasterIds } from '@/utils/akashi-owned';
 import { esc, gearIconHtml } from '@/utils/html-escape';
 import { gearMatchesQuery } from '@/utils/name-search';
 import { t } from '@/utils/ui-i18n';
@@ -21,7 +21,9 @@ interface TodayView { head: string; list: string; foot: string }
 /** 一列：左側圖示＋名稱＋持有數，右側明石單獨徽章或改修秘書艦。only 為 owned 時只列持有的艦。 */
 function rowHtml(state: GameState, row: AkashiTodayRow, only: 'owned' | 'all'): string {
     const name = state.gearName(row.gearMst);
-    const left = `<span class="fac-t-gear" title="${esc(name)}">${gearIconHtml(state.gearIconId(row.gearMst), '')}<span class="fac-t-name">${esc(name)}</span></span><span class="fac-t-held">×${row.held}</span>`;
+    // 改修上限低於 ★10，或遊戲已提高資料表記的上限時才標；★10 是所有裝備共通的上限，不另外提示。
+    const capHtml = akashiCapHtml(state, row.gearMst, 'fac-t-cap');
+    const left = `<span class="fac-t-gear" title="${esc(name)}">${gearIconHtml(state.gearIconId(row.gearMst), '')}<span class="fac-t-name">${esc(name)}</span></span>${capHtml}<span class="fac-t-held">×${row.held}</span>`;
     if (row.solo) return `<div class="fac-t-row">${left}<span class="fac-t-side"><span class="fac-solo" title="${esc(t('factory.todaySoloTitle'))}">${esc(t('factory.todaySolo'))}</span></span></div>`;
     const names = groupHelpers(row.helpers).filter(group => only === 'all' || group.owned)
         .map(group => ({ text: state.shipName(group.shown), owned: group.owned }));

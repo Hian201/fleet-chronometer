@@ -3,7 +3,7 @@
 // 規則：明石／明石改當第一艦隊旗艦才能用改修工廠；可改修的裝備由「第一艦隊二番艦」與曜日決定。
 // 資料表 AKASHI_SCHEDULE 由 tools/akashi-schedule/generate.py 產生（週位元 bit0=週日 … bit6=週六）。
 import type { FactoryLogRow } from './db';
-import { AKASHI_HELPER_BASE, AKASHI_SCHEDULE, AKASHI_SOLO, AKASHI_UNCONFIRMED } from './akashi-schedule-data';
+import { AKASHI_HELPER_BASE, AKASHI_MAX_LEVEL, AKASHI_SCHEDULE, AKASHI_SOLO, AKASHI_UNCONFIRMED } from './akashi-schedule-data';
 
 const JST_OFFSET_MS = 9 * 3600_000;
 
@@ -24,6 +24,23 @@ export interface AkashiTodayRow {
 }
 
 const SCHEDULE = new Map(AKASHI_SCHEDULE);
+const MAX_LEVEL = new Map(AKASHI_MAX_LEVEL);
+
+/** 要標出的改修上限：cap 為星數（10＝已無上限）；raisedFrom 是遊戲把上限提高前資料表記的星數。 */
+export interface AkashiCap { cap: number; raisedFrom: number | null }
+
+/**
+ * 裝備的改修上限。預設用資料表；observed（改修選單見過的上限，無上限為 10，null＝還沒見過）
+ * 一律優先，因為遊戲更新可能先於資料表。observed 高於資料表時記下 raisedFrom，讓介面提示上限已提高。
+ * 可改到 ★10 且沒有提高可提示時回傳 null。
+ */
+export function akashiMaxLevel(gearMst: number, observed: number | null): AkashiCap | null {
+    const table = MAX_LEVEL.get(gearMst) ?? null;
+    const cap = observed ?? table;
+    if (cap === null) return null;
+    const raisedFrom = table !== null && cap > table ? table : null;
+    return cap < 10 || raisedFrom !== null ? { cap, raisedFrom } : null;
+}
 const NONE: ReadonlySet<number> = new Set();
 const HELPER_BASE = new Map(AKASHI_HELPER_BASE.map(([ship, base]) => [ship, base]));
 const HELPER_DEPTH = new Map(AKASHI_HELPER_BASE.map(([ship, , depth]) => [ship, depth]));

@@ -407,6 +407,9 @@ export const AKASHI_KC3_ONLY: readonly number[] = [];
 /** 表內有這件裝備，但 wiki 的曜日旗標尚未確認（不是「不能改修」）。 */
 export const AKASHI_UNCONFIRMED: readonly number[] = [];
 
+/** 改修上限低於 ★10 的裝備：[裝備 master id, 上限星數]（wiki「初期～★4」）。未列出者可改到 ★max。 */
+export const AKASHI_MAX_LEVEL: readonly (readonly [number, number])[] = [[305,4],[466,4],[579,4]];
+
 /**
  * 二番艦 master id → [該艦改造鏈的起點 master id, 從起點走到該形態的最少步數]，涵蓋表內出現過的所有二番艦。
  * 起點取 api_mst_shipupgrade 的 api_original_ship_id；沒有該筆時沿 api_aftershipid 往回推。

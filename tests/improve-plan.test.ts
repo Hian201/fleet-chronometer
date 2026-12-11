@@ -7,7 +7,9 @@ import { LANGS, setLang, t, tFor, uiStringKeys } from '../utils/ui-i18n';
 import type { Lang } from '../utils/gamedata-i18n';
 import { AKASHI_SCHEDULE } from '../utils/akashi-schedule-data';
 import type { HelperCandidate } from '../entrypoints/overview/sections/improve-plan';
-import { akashiDataDate, groupHelpers } from '../utils/akashi-owned';
+import { akashiCapHtml, akashiDataDate, groupHelpers } from '../utils/akashi-owned';
+import { akashiMaxLevel } from '../utils/akashi-schedule';
+import { AKASHI_MAX_LEVEL } from '../utils/akashi-schedule-data';
 import {
     defaultOptions, helperCandidates, helperGroups, helperPickHtml, helperResultHtml, improvePlanHtml, statsBodyHtml, weekBodyHtml, weekRows,
 } from '../entrypoints/overview/sections/improve-plan';
@@ -274,6 +276,48 @@ describe('面板「今日改修」', () => {
         const title = row.match(/class="fac-t-side" title="([^"]*)"/)![1];
         for (const id of [11, 12, 13, 14]) expect(title).toContain(owned.shipName(id));
         expect(title).not.toContain(owned.shipName(33)); // 沒持有的不列
+    });
+
+    it('改修上限預設用資料表；改修選單見過的上限優先，高於資料表時提示已提高', () => {
+        expect(AKASHI_MAX_LEVEL).toContainEqual([466, 4]);   // 流星改(熟練)：wiki「初期～★4」
+        expect(akashiMaxLevel(466, null)).toEqual({ cap: 4, raisedFrom: null });
+        expect(akashiMaxLevel(466, 4)).toEqual({ cap: 4, raisedFrom: null });
+        expect(akashiMaxLevel(466, 3)).toEqual({ cap: 3, raisedFrom: null });   // 遊戲調低也照封包
+        expect(akashiMaxLevel(466, 6)).toEqual({ cap: 6, raisedFrom: 4 });
+        expect(akashiMaxLevel(466, 10)).toEqual({ cap: 10, raisedFrom: 4 });
+        expect(akashiMaxLevel(13, null)).toBeNull();                            // 資料表沒列、也沒見過
+        expect(akashiMaxLevel(13, 10)).toBeNull();
+        expect(akashiMaxLevel(13, 6)).toEqual({ cap: 6, raisedFrom: null });    // 資料表還沒收錄的新上限
+
+        const html = (observed: number | null) => akashiCapHtml({ remodelMaxLevel: () => observed }, 466, 'x');
+        expect(html(null)).toContain(`>${t('factory.todayCap', { n: 4 })}<`);
+        expect(html(6)).toContain(`>${t('factory.capRaised', { n: 6 })}<`);
+        expect(html(6)).toContain(t('factory.capRaisedTitle', { old: 4, n: 6 }));
+        expect(html(10)).toContain(`>${t('factory.capLifted')}<`);
+        expect(akashiCapHtml({ remodelMaxLevel: () => null }, 13, 'x')).toBe('');
+    });
+
+    it('改修選單見過低於 ★10 的上限才標出；-1、★10、同裝備有無上限配方並存都不標', () => {
+        const owned = withShips([11], [13]);
+        const slotlist = (recipes: [number, unknown][]) => owned.applyEvent('api_req_kousyou/remodel_slotlist',
+            recipes.map(([gear, cap], index) => ({ api_id: 900 + index, api_slot_id: gear, api_max_level: cap,
+                api_req_fuel: 10, api_req_bull: 10, api_req_steel: 10, api_req_bauxite: 10 })));
+        const capOf = () => rowOf(factoryTodayView(owned, MONDAY).list, owned.gearName(13));
+        expect(capOf()).not.toContain('fac-t-cap');
+        slotlist([[13, 6]]);
+        expect(owned.remodelMaxLevel(13)).toBe(6);
+        expect(capOf()).toContain(`>${t('factory.todayCap', { n: 6 })}<`);
+        slotlist([[13, 4], [13, 8]]);                       // 多個配方取最寬
+        expect(owned.remodelMaxLevel(13)).toBe(8);
+        slotlist([[2, 3]]);                                 // 沒出現在這份選單的裝備保留先前所見
+        expect(owned.remodelMaxLevel(13)).toBe(8);
+        slotlist([[13, 5], [13, -1]]);                      // 任一配方無上限（記為 10）就不標
+        expect(owned.remodelMaxLevel(13)).toBe(10);
+        expect(capOf()).not.toContain('fac-t-cap');
+        slotlist([[13, 10]]);
+        expect(capOf()).not.toContain('fac-t-cap');
+        slotlist([[13, '6']]);                              // 非整數欄位不採用，維持先前值
+        expect(owned.remodelMaxLevel(13)).toBe(10);
     });
 
     it('同一艘艦的各形態只出現一次，顯示持有的形態', () => {

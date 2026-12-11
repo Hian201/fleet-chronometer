@@ -249,14 +249,15 @@ def parse_helper_cell(cell_html: str, master: Master) -> list[tuple[str, list[st
     return result
 
 
-def parse_wiki(page: str, master: Master) -> tuple[list[Entry], list[str], list[str]]:
-    """回傳（所有記載, 裝備出現順序, 旗標未填而略過的列）。
+def parse_wiki(page: str, master: Master) -> tuple[list[Entry], list[str], list[str], dict[str, int]]:
+    """回傳（所有記載, 裝備出現順序, 旗標未填而略過的列, 裝備名 → 改修上限星數）。
 
     wiki 尚未確認的列用 `-` 佔位（例：× - - ◯ × × ×），整列旗標不完整，不能當成 ×，故略過並列出。
     """
     entries: list[Entry] = []
     order: list[str] = []
     skipped: list[str] = []
+    caps: dict[str, int] = {}
     gear = ''
     for table in re.findall(r'<table.*?</table>', page, re.S):
         for row in re.findall(r'<tr[ >].*?</tr>', table, re.S):
@@ -265,6 +266,11 @@ def parse_wiki(page: str, master: Master) -> tuple[list[Entry], list[str], list[
             if len(cells) >= 2 and text_of(cells[1][1]).startswith('初期'):
                 gear = text_of(cells[0][1])
                 order.append(gear)
+                cap = re.fullmatch(r'初期\s*[～~]\s*★\s*(\d+)', text_of(cells[1][1]))
+                if cap:
+                    caps[gear] = int(cap.group(1))
+                elif text_of(cells[1][1]) != '初期':
+                    raise ValueError(f'「初期」欄的寫法不認得：{text_of(cells[1][1])}')
             flags = [text_of(c[1]) for c in cells]
             for i in range(len(cells) - 7):
                 run = flags[i:i + 7]
@@ -281,7 +287,7 @@ def parse_wiki(page: str, master: Master) -> tuple[list[Entry], list[str], list[
                     if '-' in run and all(f in FLAG_ON or f in FLAG_OFF or f == '-' for f in run):
                         skipped.append(f'{gear} / {text_of(cells[i + 7][1])}')
                         break
-    return entries, order, skipped
+    return entries, order, skipped, caps
 
 
 # ── 展開 ───────────────────────────────────────────────────────────────
@@ -400,7 +406,7 @@ def main() -> None:
         sys.exit('找不到 wiki 的 Last-modified')
     wiki_modified = f'{modified.group(1)} {modified.group(2)}'
 
-    entries, order, skipped = parse_wiki(page, master)
+    entries, order, skipped, wiki_caps = parse_wiki(page, master)
     unmatched_ships: set[str] = set()
     wiki = build_wiki(master, entries, unmatched_ships)
 
@@ -416,6 +422,8 @@ def main() -> None:
             ambiguous_gear.append(f'{name} {ids}')
         else:
             wiki_by_id[ids[0]] = wiki.get(name, {})
+    max_levels = sorted((master.find_gear(name)[0], cap) for name, cap in wiki_caps.items() if len(master.find_gear(name)) == 1)
+    print(f'改修上限低於 ★10 的裝備（{len(max_levels)}）：{max_levels}')
     kc3_by_id = kc3_table(kc3, master)
 
     # 交叉比對：兩邊都有的裝備，逐（曜日, 二番艦）比對集合；wiki 的單獨（0）不在 KC3 內，不比
@@ -500,6 +508,9 @@ def main() -> None:
         '\n'
         '/** 表內有這件裝備，但 wiki 的曜日旗標尚未確認（不是「不能改修」）。 */\n'
         f'export const AKASHI_UNCONFIRMED: readonly number[] = {json.dumps(unconfirmed)};\n'
+        '\n'
+        '/** 改修上限低於 ★10 的裝備：[裝備 master id, 上限星數]（wiki「初期～★4」）。未列出者可改到 ★max。 */\n'
+        f'export const AKASHI_MAX_LEVEL: readonly (readonly [number, number])[] = {json.dumps([list(x) for x in max_levels], separators=(",", ":"))};\n'
         '\n'
         '/**\n'
         ' * 二番艦 master id → [該艦改造鏈的起點 master id, 從起點走到該形態的最少步數]，涵蓋表內出現過的所有二番艦。\n'

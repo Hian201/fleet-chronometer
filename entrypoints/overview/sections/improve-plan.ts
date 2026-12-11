@@ -15,7 +15,7 @@ import { AKASHI_SCHEDULE } from '@/utils/akashi-schedule-data';
 import {
     akashiByHelper, akashiWeek, improveStats, jstWeekday, type ImproveStat,
 } from '@/utils/akashi-schedule';
-import { akashiDataDate, groupHelpers, heldGearCounts, ownedShipMasterIds } from '@/utils/akashi-owned';
+import { akashiCapHtml, akashiDataDate, groupHelpers, heldGearCounts, ownedShipMasterIds } from '@/utils/akashi-owned';
 import { formatDateTime } from '@/utils/date-format';
 import { esc, gearIconHtml } from '../lib';
 import { gearMatchesQuery } from '@/utils/name-search';
@@ -53,7 +53,7 @@ export function weekRows(state: GameState, opts: PlanOptions): WeekRow[] {
 
 const gearCell = (state: GameState, gearMst: number, held: number) => {
     const name = state.gearName(gearMst);
-    return `<span class="ip-gear" title="${esc(name)}">${gearIconHtml(state.gearIconId(gearMst), '')}<span class="ip-gear-name">${esc(name)}</span>${held > 0 ? `<span class="ip-held">×${held}</span>` : ''}</span>`;
+    return `<span class="ip-gear" title="${esc(name)}">${gearIconHtml(state.gearIconId(gearMst), '')}<span class="ip-gear-name">${esc(name)}</span>${akashiCapHtml(state, gearMst, 'ip-cap')}${held > 0 ? `<span class="ip-held">×${held}</span>` : ''}</span>`;
 };
 
 function dayCell(state: GameState, day: WeekRow['week'][number]): string {
