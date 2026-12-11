@@ -261,7 +261,8 @@ def parse_wiki(page: str, master: Master) -> tuple[list[Entry], list[str], list[
     for table in re.findall(r'<table.*?</table>', page, re.S):
         for row in re.findall(r'<tr[ >].*?</tr>', table, re.S):
             cells = [(m.group(1), m.group(2)) for m in CELL.finditer(row)]
-            if len(cells) >= 2 and text_of(cells[1][1]) == '初期':
+            # 有改修上限的裝備寫成「初期<br>～★4」，仍是新裝備的第一列。
+            if len(cells) >= 2 and text_of(cells[1][1]).startswith('初期'):
                 gear = text_of(cells[0][1])
                 order.append(gear)
             flags = [text_of(c[1]) for c in cells]
