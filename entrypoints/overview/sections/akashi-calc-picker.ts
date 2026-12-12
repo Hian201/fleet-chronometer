@@ -11,7 +11,7 @@ import {
 import { akashiMaxLevel } from '@/utils/akashi-schedule';
 import { AKASHI_CATEGORIES, akashiCategoryOf, compareGearBookOrder, type AkashiCategoryId } from '@/utils/akashi-categories';
 import { gearMatchesQuery } from '@/utils/name-search';
-import { esc, gearIconHtml } from '../lib';
+import { esc, gearIconHtml, pinIconHtml } from '../lib';
 
 export type PickerMode = 'target' | 'start';
 /** 'ctx'＝情境分類（目標選擇器：目前起點可達；起點選擇器：可通往目前目標）。 */
@@ -62,9 +62,17 @@ const idQuery = (query: string): number | null => {
 const gearHit = (state: GameState, gear: number, query: string) =>
     idQuery(query) === gear || gearMatchesQuery(gear, query, state.gearNameJa(gear));
 
-export interface PickerQuery { query: string; cat: PickerCat; sub: number | null }
+/**
+ * held／pins 是頂列快速篩選（null／省略＝不篩）：held 為持有裝備的 master id（含鎖定與裝備中），
+ * pins 為改修日程的釘選清單。與關鍵字、大類、細類取交集，分類計數也一併反映。
+ */
+export interface PickerQuery {
+    query: string; cat: PickerCat; sub: number | null;
+    held?: ReadonlySet<number> | null; pins?: ReadonlySet<number> | null;
+}
 export interface TargetEntry { gear: number; routes: RankedRoute[]; byPredecessor: boolean }
-export interface StartEntry { gear: number; held: number; best: number | null }
+/** toTarget：可通往目前目標的起點（第一組）；其餘為「改算其他裝備」（第二組）。 */
+export interface StartEntry { gear: number; held: number; best: number | null; toTarget: boolean }
 export interface PickerList<E> {
     entries: E[];
     /** 各分類在目前關鍵字下的不重複裝備種數（'all'＝全部）。 */
@@ -90,13 +98,17 @@ export function targetPickerList(
     ctxStart: number | null,
 ): PickerList<TargetEntry> {
     const query = q.query.trim();
-    const matched: TargetEntry[] = [];
+    const found: TargetEntry[] = [];
     for (const [gear, routes] of ranked) {
         if (!routes.length) continue;
-        if (!query || gearHit(state, gear, query)) { matched.push({ gear, routes, byPredecessor: false }); continue; }
+        if (!query || gearHit(state, gear, query)) { found.push({ gear, routes, byPredecessor: false }); continue; }
         const viaPred = routes.filter(r => pathGears(r.route).some(g => g !== gear && gearHit(state, g, query)));
-        if (viaPred.length) matched.push({ gear, routes: viaPred, byPredecessor: true });
+        if (viaPred.length) found.push({ gear, routes: viaPred, byPredecessor: true });
     }
+    // 快速篩選：目標本身或任一路線起點符合即保留
+    const hitTarget = (set: ReadonlySet<number> | null | undefined, e: TargetEntry) =>
+        !set || set.has(e.gear) || e.routes.some(r => set.has(r.route.start));
+    const matched = found.filter(e => hitTarget(q.held, e) && hitTarget(q.pins, e));
     const ctxOf = (entry: TargetEntry): TargetEntry | null => {
         if (ctxStart === null) return null;
         const routes = entry.routes.filter(r => pathGears(r.route).includes(ctxStart));
@@ -133,8 +145,9 @@ export function startPickerList(
         const prev = held.get(inst.mst);
         held.set(inst.mst, { n: (prev?.n ?? 0) + 1, best: Math.max(prev?.best ?? 0, inst.level) });
     }
-    const matched = START_GEARS.filter(gear => !query || gearHit(state, gear, query))
-        .map(gear => ({ gear, held: held.get(gear)?.n ?? 0, best: held.get(gear)?.best ?? null }));
+    const matched = START_GEARS
+        .filter(gear => (!query || gearHit(state, gear, query)) && (!q.held || q.held.has(gear)) && (!q.pins || q.pins.has(gear)))
+        .map(gear => ({ gear, held: held.get(gear)?.n ?? 0, best: held.get(gear)?.best ?? null, toTarget: ctx.has(gear) }));
     const counts = new Map<PickerCat, number>([['all', matched.length], ['ctx', matched.filter(e => ctx.has(e.gear)).length]]);
     for (const cat of AKASHI_CATEGORIES) counts.set(cat.id, 0);
     for (const entry of matched) {
@@ -146,7 +159,9 @@ export function startPickerList(
     const subs = q.cat === 'ctx' || q.cat === 'all' ? [] : [...new Set(entries.map(e => state.gearCatId(e.gear)))].sort((a, b) => a - b);
     if (q.sub !== null && subs.includes(q.sub)) entries = entries.filter(e => state.gearCatId(e.gear) === q.sub);
     const book = bookCompare(state);
-    entries.sort((a, b) => (query ? 0 : state.gearCatId(a.gear) - state.gearCatId(b.gear)) || book(a.gear, b.gear));
+    // 先第一組（可通往目前目標）再第二組，組內維持原本的類別、圖鑑順
+    entries.sort((a, b) => Number(b.toTarget) - Number(a.toTarget)
+        || (query ? 0 : state.gearCatId(a.gear) - state.gearCatId(b.gear)) || book(a.gear, b.gear));
     return { entries, counts, subs: subs.length >= 2 ? subs : [] };
 }
 
@@ -191,8 +206,12 @@ export interface PickerOpen {
     state: GameState;
     instances: readonly GearInstance[];
     current: { route: CostRoute | null; start: number | null; target: number | null };
+    /** 改修日程的釘選清單（頂列「釘選」快速篩選用）。 */
+    pins: readonly number[];
     host: HTMLElement;
     trigger: HTMLElement;
+    /** 起點選擇器：選了這個起點會改動目標星級時回傳提示文字，先在對話框確認才套用；不需確認回 null。 */
+    confirmStart?(gear: number): string | null;
     onPick(result: PickerResult): void;
     onClose(): void;
 }
@@ -207,6 +226,14 @@ export function openCalcPicker(o: PickerOpen): HTMLDialogElement {
     if (mode === 'target') for (const gear of TARGET_GEARS) ranked.set(gear, rankedRoutesFor(state, gear, o.instances));
     const initialCat = defaultPickerCat(state, mode, ranked, o.current);
     const q: PickerQuery = { query: '', cat: initialCat, sub: null };
+    // 快速篩選只在本次開啟有效，不存偏好
+    const heldSet = new Set(o.instances.map(item => item.mst));
+    const pinSet = new Set(o.pins);
+    const invKnown = state.slotItemInventoryKnown;
+    let heldOn = false;
+    let pinsOn = false;
+    /** 等待確認的起點（目標星級將調整）。 */
+    let pending: number | null = null;
     // 尚未手動點分類就輸入關鍵字時自動跨類搜尋；點過分類後關鍵字與分類取交集。
     let catTouched = false;
     // 目前的路線（起點）在清單內就先反白它，避免按 Enter 換掉已選路線
@@ -225,6 +252,8 @@ export function openCalcPicker(o: PickerOpen): HTMLDialogElement {
             <h3 class="ac-dlg-title" id="${uid}-title">${esc(t(titleKey))} <span class="ac-dlg-n dim"></span></h3>
             <div class="ac-dlg-search-row">
                 <input class="rs-search ac-dlg-search" type="search" autocomplete="off" role="combobox" aria-expanded="true" aria-autocomplete="list" aria-controls="${uid}-list" placeholder="${esc(t('ov.acPickSearch'))}" aria-label="${esc(t('ov.acPickSearchLabel'))}">
+                <button type="button" class="rs-mini ac-dlg-qf ac-dlg-held" aria-pressed="false"${invKnown ? '' : ' disabled'} title="${esc(invKnown ? t(mode === 'target' ? 'ov.acQfHeldTipTarget' : 'ov.acQfHeldTipStart') : t('ov.acQfHeldOff'))}">${esc(t('ov.acQfHeld'))}</button>
+                <button type="button" class="rs-mini ac-dlg-qf ac-dlg-pins" aria-pressed="false"${pinSet.size ? '' : ' disabled'} title="${esc(pinSet.size ? t(mode === 'target' ? 'ov.acQfPinsTipTarget' : 'ov.acQfPinsTipStart') : t('ov.acQfPinsOff'))}">${pinIconHtml('ac-dlg-pin')}${esc(t('ov.acQfPins'))}</button>
                 <button type="button" class="rs-mini ac-dlg-close">${esc(t('ov.acCancel'))}</button>
             </div>
         </div>
@@ -233,6 +262,7 @@ export function openCalcPicker(o: PickerOpen): HTMLDialogElement {
             <div class="ac-dlg-main">
                 <div class="ac-dlg-chips" role="group" aria-label="${esc(t('ov.acSubLabel'))}" hidden></div>
                 <div class="ac-dlg-status" role="status"></div>
+                <div class="ac-dlg-confirm" hidden><span class="ac-dlg-confirm-msg"></span><button type="button" class="rs-mini ac-dlg-confirm-ok">${esc(t('ov.acConfirm'))}</button><button type="button" class="rs-mini ac-dlg-confirm-no">${esc(t('ov.acCancel'))}</button></div>
                 <div class="ac-dlg-list" id="${uid}-list" role="listbox" aria-label="${esc(t(titleKey))}"></div>
             </div>
         </div>
@@ -243,6 +273,7 @@ export function openCalcPicker(o: PickerOpen): HTMLDialogElement {
     const chips = dlg.querySelector<HTMLElement>('.ac-dlg-chips')!;
     const status = dlg.querySelector<HTMLElement>('.ac-dlg-status')!;
     const list = dlg.querySelector<HTMLElement>('.ac-dlg-list')!;
+    const confirmBox = dlg.querySelector<HTMLElement>('.ac-dlg-confirm')!;
 
     const ctxKey = mode === 'target' ? 'ov.acCatCtxTarget' : 'ov.acCatCtxStart';
     const catButtons = (counts: Map<PickerCat, number>) => {
@@ -287,7 +318,7 @@ export function openCalcPicker(o: PickerOpen): HTMLDialogElement {
     const startListHtml = (entries: StartEntry[]): string => {
         let lastCat = -1;
         const sectioned = !q.query.trim() && q.sub === null;
-        return entries.map(entry => {
+        const row = (entry: StartEntry) => {
             const cat = state.gearCatId(entry.gear);
             const sec = sectioned && cat !== lastCat ? `<div class="ac-dlg-sec" aria-hidden="true">${esc(state.gearCatName(cat) || `#${cat}`)}</div>` : '';
             lastCat = cat;
@@ -296,7 +327,18 @@ export function openCalcPicker(o: PickerOpen): HTMLDialogElement {
             const heldText = !state.slotItemInventoryKnown ? t('ov.acWhyUnknown')
                 : entry.held > 0 ? t('ov.acHeldSummary', { n: entry.held, x: starLabel(entry.best ?? 0) }) : t('ov.acNotOwned');
             return sec + optHtml(id, `${id}-n ${id}-h`, `<span class="ac-opt-gear" id="${id}-n">${gearIconHtml(state.gearIconId(entry.gear))}<span class="ac-opt-name">${esc(state.gearName(entry.gear))}</span><span class="ac-opt-id dim">#${entry.gear}</span></span><span class="ac-opt-ops dim" id="${id}-h">${esc(heldText)}</span>`);
-        }).join('');
+        };
+        // 沒有目前目標時不分組；有目標時分「可通往目前目標」與「改算其他裝備」兩組，標題不是選項
+        if (o.current.target === null) return entries.map(row).join('');
+        const group = (key: 'to' | 'other', items: StartEntry[]) => {
+            if (!items.length) return '';
+            lastCat = -1;
+            const hid = `${uid}-grp-${key}`;
+            const head = key === 'to' ? t('ov.acGrpToTarget') : t('ov.acGrpOther');
+            const note = key === 'to' ? t('ov.acGrpToTargetNote') : t('ov.acGrpOtherNote');
+            return `<div class="ac-dlg-grp" role="group" aria-labelledby="${hid}"><div class="ac-dlg-grp-h" id="${hid}"><b>${esc(head)}</b><span class="dim">${esc(note)}</span></div>${items.map(row).join('')}</div>`;
+        };
+        return group('to', entries.filter(e => e.toTarget)) + group('other', entries.filter(e => !e.toTarget));
     };
 
     const options = () => [...list.querySelectorAll<HTMLElement>('[role="option"]')];
@@ -318,8 +360,17 @@ export function openCalcPicker(o: PickerOpen): HTMLDialogElement {
         else if (opt.offsetTop + opt.offsetHeight > list.scrollTop + list.clientHeight) list.scrollTop = opt.offsetTop + opt.offsetHeight - list.clientHeight;
     };
 
+    const setPending = (gear: number | null, message = '') => {
+        pending = gear;
+        confirmBox.hidden = gear === null;
+        confirmBox.querySelector('.ac-dlg-confirm-msg')!.textContent = message;
+    };
+
     const paint = (resetActive: boolean) => {
         optionValue.clear();
+        setPending(null);
+        q.held = heldOn ? heldSet : null;
+        q.pins = pinsOn ? pinSet : null;
         const result = mode === 'target'
             ? targetPickerList(state, ranked, q, o.current.start)
             : startPickerList(state, o.instances, q, o.current.target);
@@ -360,6 +411,14 @@ export function openCalcPicker(o: PickerOpen): HTMLDialogElement {
     const pick = (id: string | null) => {
         const value = id ? optionValue.get(id) : undefined;
         if (!value) return;
+        // 會改動目標星級的起點：先在對話框顯示調整後的星級，確認才套用；取消保留原試算
+        const ask = value.kind === 'start' ? o.confirmStart?.(value.gear) ?? null : null;
+        if (ask && value.kind === 'start') {
+            setActive(id, false);
+            setPending(value.gear, ask);
+            confirmBox.querySelector<HTMLElement>('.ac-dlg-confirm-ok')!.focus({ preventScroll: true });
+            return;
+        }
         close();
         o.onPick(value);
     };
@@ -387,6 +446,26 @@ export function openCalcPicker(o: PickerOpen): HTMLDialogElement {
     dlg.addEventListener('click', event => {
         const target = event.target as HTMLElement;
         if (target.closest('.ac-dlg-close')) { close(); return; }
+        if (target.closest('.ac-dlg-confirm-ok')) {
+            const gear = pending;
+            if (gear === null) return;
+            close();
+            o.onPick({ kind: 'start', gear });
+            return;
+        }
+        if (target.closest('.ac-dlg-confirm-no')) { setPending(null); focusSearch(); return; }
+        const qf = target.closest<HTMLButtonElement>('.ac-dlg-qf');
+        if (qf) {
+            if (qf.disabled) return;
+            if (qf.classList.contains('ac-dlg-held')) heldOn = !heldOn;
+            else pinsOn = !pinsOn;
+            const on = qf.classList.contains('ac-dlg-held') ? heldOn : pinsOn;
+            qf.classList.toggle('on', on);
+            qf.setAttribute('aria-pressed', String(on));
+            paint(true);
+            focusSearch();
+            return;
+        }
         const cat = target.closest<HTMLButtonElement>('.ac-dlg-cat');
         if (cat) {
             if (cat.disabled) return;
@@ -417,8 +496,12 @@ export function openCalcPicker(o: PickerOpen): HTMLDialogElement {
         const opt = target.closest<HTMLElement>('[role="option"]');
         if (opt) pick(opt.id);
     });
-    // Esc：原生 cancel 事件；關閉後焦點回到觸發按鈕
-    dlg.addEventListener('cancel', event => { event.preventDefault(); close(); });
+    // Esc：原生 cancel 事件；關閉後焦點回到觸發按鈕。
+    // 等待確認時 Esc 先收起確認列，不關對話框
+    dlg.addEventListener('cancel', event => {
+        event.preventDefault();
+        if (pending !== null) { setPending(null); focusSearch(); } else close();
+    });
 
     paint(false);
     if (typeof dlg.showModal === 'function') dlg.showModal();

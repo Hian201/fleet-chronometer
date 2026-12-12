@@ -18,6 +18,7 @@ import {
 import { groupHelpers, ownedShipMasterIds } from '@/utils/akashi-owned';
 import { itemCatalog, useItemDisplayName } from '@/utils/item-catalog';
 import { esc, fmtNum, gearIconHtml, hashParams, loadJsonPrefs, matIconHtml, saveJsonPrefs, USE_ITEM_ICONS } from '../lib';
+import { loadImprovePins } from '@/utils/improve-pins';
 import { calcCapOf, openCalcPicker, routeKey, starLabel, type PickerMode, type PickerResult, rankedRoutesFor, calcRoutesTo } from './akashi-calc-picker';
 
 const BLOCKS = AKASHI_COST_BLOCKS;
@@ -128,6 +129,41 @@ export function applyRoute(state: GameState, sel: CalcSel, route: CostRoute, ins
     sel.route = route;
     sel.endStar = defaultEndStar(state, route);
     if (!(sameStart && sel.bodySource === 'manual')) autoPickBody(state, sel, instances);
+    return true;
+}
+
+/**
+ * 起點選擇器選了 gear 之後的走法：
+ * same＝同起點（只開本體清單）；toTarget＝可通往目前目標，改走排序最前的路線並保留目標，
+ * end 為套用後的目標星級，adjust 表示原目標星級低於新起點（或其更新產出）而須調高，要先確認；
+ * other＝改算其他裝備（重設目標，同日程捷徑改至該型上限）。
+ */
+export type StartSwitch =
+    | { kind: 'same' }
+    | { kind: 'toTarget'; route: CostRoute; end: number; adjust: boolean }
+    | { kind: 'other' };
+
+export function planStartSwitch(state: GameState, sel: CalcSel, gear: number, instances: readonly GearInstance[]): StartSwitch {
+    const route = sel.route;
+    if (route && route.start === gear) return { kind: 'same' };
+    const target = route ? route.hops[route.hops.length - 1]?.to ?? route.start : null;
+    const first = target === null ? undefined : rankedRoutesFor(state, target, instances).find(rr => rr.route.start === gear);
+    if (!first || target === null) return { kind: 'other' };
+    // 新下限：更新取得為最後一跳的產出星級，直接升星為預設本體的星級（同 applyRoute 換起點時的自動本體）
+    const last = first.route.hops[first.route.hops.length - 1];
+    const lo = last ? last.star ?? 0 : first.body.kind === 'held' ? first.body.instance.level : 0;
+    const prev = sel.endStar;
+    // 原目標星級超出新目標上限時改用新路線的預設終點
+    if (prev > calcCapOf(state)(target)) return { kind: 'toTarget', route: first.route, end: defaultEndStar(state, first.route), adjust: false };
+    return { kind: 'toTarget', route: first.route, end: Math.max(prev, lo), adjust: lo > prev };
+}
+
+/** 套用 planStartSwitch 的結果。改算其他裝備而沒有配方時回 false，保留原試算。 */
+export function applyStartSwitch(state: GameState, sel: CalcSel, gear: number, plan: StartSwitch, instances: readonly GearInstance[]): boolean {
+    if (plan.kind === 'same') return true;
+    if (plan.kind === 'other') return applyShortcut(state, sel, gear, instances);
+    applyRoute(state, sel, plan.route, instances);
+    sel.endStar = plan.end;
     return true;
 }
 
@@ -585,8 +621,12 @@ export const akashiCalcSection: OverviewSection = {
             const route = sel.route;
             pickerOpen = true;
             openCalcPicker({
-                mode, state, instances: inst.list, host: el, trigger,
+                mode, state, instances: inst.list, pins: loadImprovePins(), host: el, trigger,
                 current: { route, start: route?.start ?? null, target: route ? route.hops[route.hops.length - 1]?.to ?? route.start : null },
+                confirmStart: gear => {
+                    const plan = planStartSwitch(state, sel, gear, inst.list);
+                    return plan.kind === 'toTarget' && plan.adjust ? t('ov.acEndAdjust', { n: starLabel(plan.end) }) : null;
+                },
                 onClose: () => { pickerOpen = false; inst = calcInstances(state); refresh(); },
                 onPick: (result: PickerResult) => {
                     message = '';
@@ -594,19 +634,10 @@ export const akashiCalcSection: OverviewSection = {
                         if (applyRoute(state, sel, result.route, inst.list)) { reopen.clear(); bodyPanel = null; }
                     } else {
                         const gear = result.gear;
-                        const target = route ? route.hops[route.hops.length - 1]?.to ?? route.start : null;
-                        // 可通往目前目標：保留目標，改走這個起點排序最前的路線；否則改算該裝備（重設目標）
-                        const toTarget = target === null ? [] : rankedRoutesFor(state, target, inst.list).filter(rr => rr.route.start === gear);
-                        if (route && route.start === gear) { /* 同起點：只開本體清單 */ }
-                        else if (toTarget.length) {
-                            const prevEnd = sel.endStar;
-                            applyRoute(state, sel, toTarget[0].route, inst.list);
-                            // 原目標星級在新路線仍合法就保留（低於新下限時以下限顯示）
-                            const lo = sel.route!.hops.length ? sel.endStar : 0;
-                            if (prevEnd <= capOf(target!)) sel.endStar = Math.max(prevEnd, lo);
-                            reopen.clear();
-                        } else if (!applyShortcut(state, sel, gear, inst.list)) message = t('ov.acNoRecipe', { name: state.gearName(gear) });
-                        else reopen.clear();
+                        // 同起點只開本體清單；可通往目前目標時保留目標；否則改算該裝備（重設目標）
+                        const plan = planStartSwitch(state, sel, gear, inst.list);
+                        if (!applyStartSwitch(state, sel, gear, plan, inst.list)) message = t('ov.acNoRecipe', { name: state.gearName(gear) });
+                        else if (plan.kind !== 'same') reopen.clear();
                         bodyPanel = sel.route?.start === gear ? gear : null;
                     }
                     refresh();

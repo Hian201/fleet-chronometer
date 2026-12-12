@@ -4,11 +4,11 @@ import { readFileSync } from 'node:fs';
 import { parseHTML } from 'linkedom';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { GameState } from '../utils/state';
-import { setLang } from '../utils/ui-i18n';
+import { setLang, t } from '../utils/ui-i18n';
 import { AKASHI_COST_BLOCKS } from '../utils/akashi-cost-data';
 import {
-    CALC_PREFS_KEY, DEFAULT_CALC_PREFS, akashiCalcSection, applyRoute, applyShortcut, autoPickBody, calcInstances,
-    emptyCalcSel, evaluateCalc, loadCalcPrefs, onInventoryLoaded, parseCalcPrefs, takeGearParam,
+    CALC_PREFS_KEY, DEFAULT_CALC_PREFS, akashiCalcSection, applyRoute, applyShortcut, applyStartSwitch, autoPickBody, calcInstances,
+    emptyCalcSel, evaluateCalc, loadCalcPrefs, onInventoryLoaded, parseCalcPrefs, planStartSwitch, takeGearParam,
 } from '../entrypoints/overview/sections/akashi-calc';
 import { rankedRoutesFor, startPickerList, targetPickerList } from '../entrypoints/overview/sections/akashi-calc-picker';
 import { FACTORY_SUBS, factorySection, resolveFactorySub } from '../entrypoints/overview/sections/factory';
@@ -363,5 +363,150 @@ describe('自動本體依目的重挑', () => {
         sel.route = { start: RYUSEI_KAI, hops: [{ to: SKILLED, star: 0 }] };
         autoPickBody(state, sel, inst);
         expect(sel).toMatchObject({ body: { kind: 'held', id: 800001 }, bodyReason: 'highest' });
+    });
+});
+
+describe('選擇器頂列快速篩選', () => {
+    it('只看持有、釘選與關鍵字、大類取交集，分類計數一併反映', () => {
+        const state = makeState([[RYUSEI, 3], [TEN_CM, 0, 1]]);
+        const inst = calcInstances(state).list;
+        const held = new Set(inst.map(item => item.mst));
+        const all = startPickerList(state, inst, { query: '', cat: 'all', sub: null }, null);
+        const owned = startPickerList(state, inst, { query: '', cat: 'all', sub: null, held }, null);
+        expect(owned.entries.map(e => e.gear).sort((a, b) => a - b)).toEqual([TEN_CM, RYUSEI]);
+        expect(owned.counts.get('all')).toBe(2);
+        expect(owned.counts.get('carrierAir')).toBe(1);
+        expect(all.counts.get('all')!).toBeGreaterThan(2);
+        // 關鍵字＋持有＋釘選：只剩同時符合三者的
+        const pins = new Set([RYUSEI, RYUSEI_KAI]);
+        const both = startPickerList(state, inst, { query: '流星', cat: 'all', sub: null, held, pins }, null);
+        expect(both.entries.map(e => e.gear)).toEqual([RYUSEI]);
+        // 目前分類零命中但其他分類有：counts.all 給「改搜全部」用
+        const zero = startPickerList(state, inst, { query: '', cat: 'carrierAir', sub: null, held: new Set([TEN_CM]) }, null);
+        expect(zero.entries).toEqual([]);
+        expect(zero.counts.get('all')).toBe(1);
+    });
+
+    it('目標選擇器：目標已持有或任一路線起點已持有即保留；釘選比對目標或路線起點', () => {
+        const state = makeState([[RYUSEI, 0]]);
+        const inst = calcInstances(state).list;
+        const ranked = new Map([SKILLED, RYUSEI_KAI, TEN_CM].map(g => [g, rankedRoutesFor(state, g, inst)]));
+        const held = targetPickerList(state, ranked, { query: '', cat: 'all', sub: null, held: new Set([RYUSEI]) }, null);
+        expect(held.entries.map(e => e.gear).sort((a, b) => a - b)).toEqual([RYUSEI_KAI, SKILLED].sort((a, b) => a - b));
+        expect(held.counts.get('all')).toBe(2);
+        const pinned = targetPickerList(state, ranked, { query: '', cat: 'all', sub: null, pins: new Set([TEN_CM]) }, null);
+        expect(pinned.entries.map(e => e.gear)).toEqual([TEN_CM]);
+    });
+
+    it('裝備庫未載入時「只看持有」停用；沒有釘選時「釘選」停用；有釘選時可切換並篩選', async () => {
+        const { host } = mountDom('#/factory?sub=calc&gear=3');
+        await akashiCalcSection.render(host, makeCtx(makeState(null)).ctx);
+        host.querySelector<HTMLButtonElement>('.ac-target')!.click();
+        let dlg = host.querySelector<HTMLElement>('.ac-dlg')!;
+        expect(dlg.querySelector<HTMLButtonElement>('.ac-dlg-held')!.disabled).toBe(true);
+        expect(dlg.querySelector<HTMLButtonElement>('.ac-dlg-pins')!.disabled).toBe(true);
+        expect(dlg.querySelector('.ac-dlg-pins')!.getAttribute('title')).toBeTruthy();
+        dlg.querySelector<HTMLButtonElement>('.ac-dlg-close')!.click();
+
+        const { host: host2, store } = mountDom('#/factory?sub=calc&gear=3');
+        store.set('kc-improve-pins', JSON.stringify([RYUSEI_KAI]));
+        await akashiCalcSection.render(host2, makeCtx(makeState([[TEN_CM, 0]])).ctx);
+        host2.querySelector<HTMLButtonElement>('.ac-start')!.click();
+        dlg = host2.querySelector<HTMLElement>('.ac-dlg')!;
+        const pinBtn = dlg.querySelector<HTMLButtonElement>('.ac-dlg-pins')!;
+        expect(dlg.querySelector<HTMLButtonElement>('.ac-dlg-held')!.disabled).toBe(false);
+        expect(pinBtn.disabled).toBe(false);
+        expect(pinBtn.querySelector('svg')).not.toBeNull();
+        dlg.querySelector<HTMLButtonElement>('.ac-dlg-cat[data-cat="all"]')!.click();
+        pinBtn.click();
+        expect(pinBtn.getAttribute('aria-pressed')).toBe('true');
+        expect([...dlg.querySelectorAll('[role="option"]')].map(opt => opt.id.split('-s-')[1])).toEqual([String(RYUSEI_KAI)]);
+        pinBtn.click();
+        expect(dlg.querySelectorAll('[role="option"]').length).toBeGreaterThan(1);
+    });
+});
+
+describe('起點選擇器的兩組與切換', () => {
+    it('可通往目前目標的起點排在前面並標記；沒有目前目標時不分組', () => {
+        const state = makeState([[RYUSEI, 3]]);
+        const inst = calcInstances(state).list;
+        const list = startPickerList(state, inst, { query: '', cat: 'carrierAir', sub: null }, SKILLED);
+        const firstOther = list.entries.findIndex(e => !e.toTarget);
+        expect(list.entries.slice(0, firstOther).map(e => e.gear).sort((a, b) => a - b)).toEqual([RYUSEI, RYUSEI_KAI, SKILLED]);
+        expect(list.entries.slice(firstOther).every(e => !e.toTarget)).toBe(true);
+        expect(startPickerList(state, inst, { query: '', cat: 'all', sub: null }, null).entries.every(e => !e.toTarget)).toBe(true);
+    });
+
+    it('第一組保留目標與合法星級；第二組重設目標並改至該型上限', () => {
+        const state = makeState([[RYUSEI, 0]]);
+        const inst = calcInstances(state).list;
+        const sel = emptyCalcSel();
+        applyRoute(state, sel, { start: RYUSEI_KAI, hops: [{ to: SKILLED, star: 0 }] }, inst);
+        sel.endStar = 4;
+        const toTarget = planStartSwitch(state, sel, RYUSEI, inst);
+        expect(toTarget).toMatchObject({ kind: 'toTarget', adjust: false, end: 4 });
+        applyStartSwitch(state, sel, RYUSEI, toTarget, inst);
+        expect(sel.route!.start).toBe(RYUSEI);
+        expect(sel.route!.hops.at(-1)!.to).toBe(SKILLED);
+        expect(sel.endStar).toBe(4);
+        const other = planStartSwitch(state, sel, TEN_CM, inst);
+        expect(other).toEqual({ kind: 'other' });
+        applyStartSwitch(state, sel, TEN_CM, other, inst);
+        expect(sel.route).toEqual({ start: TEN_CM, hops: [] });
+        expect(sel.endStar).toBe(10);
+        expect(planStartSwitch(state, sel, TEN_CM, inst)).toEqual({ kind: 'same' });
+    });
+
+    it('新起點高於原目標星級：先確認；未確認不套用，取消保留原試算，確認後才調整', async () => {
+        const { host } = mountDom('#/factory?sub=calc&gear=52');
+        const state = makeState([[RYUSEI_KAI, 6], [SKILLED, 4]]);
+        await akashiCalcSection.render(host, makeCtx(state).ctx);
+        host.querySelector<HTMLButtonElement>(`.ac-up[data-to="${SKILLED}"]`)!.click();
+        const startText = () => host.querySelector('.ac-start')!.textContent;
+        expect(startText()).toContain(state.gearName(RYUSEI_KAI));
+        // linkedom 的 select.value 讀不到選取值，改看星級選單的下限與「已高於目標」提示
+        const endLow = () => host.querySelector<HTMLSelectElement>('.ac-end')!.options[0].value;
+        const aboveEnd = () => host.querySelector('.ac-route-line')!.textContent!.includes(t('ov.acAboveEnd', { n: '★4', end: '★0' }));
+        expect(endLow()).toBe('0');
+        const open = () => {
+            host.querySelector<HTMLButtonElement>('.ac-start')!.click();
+            const dlg = host.querySelector<HTMLElement>('.ac-dlg')!;
+            dlg.querySelector<HTMLButtonElement>('.ac-dlg-cat[data-cat="all"]')!.click();
+            return dlg;
+        };
+        let dlg = open();
+        expect([...dlg.querySelectorAll('.ac-dlg-grp-h')].map(h => h.textContent)).toHaveLength(2);
+        dlg.querySelector<HTMLElement>(`[role="option"][id$="-s-${SKILLED}"]`)!.click();
+        const confirm = dlg.querySelector<HTMLElement>('.ac-dlg-confirm')!;
+        expect(confirm.hidden).toBe(false);
+        expect(confirm.textContent).toContain('★4');
+        expect(host.querySelector('.ac-dlg')).toBe(dlg);
+        expect(startText()).toContain(state.gearName(RYUSEI_KAI));
+        dlg.querySelector<HTMLButtonElement>('.ac-dlg-confirm-no')!.click();
+        expect(confirm.hidden).toBe(true);
+        dlg.querySelector<HTMLButtonElement>('.ac-dlg-close')!.click();
+        expect(host.querySelector('.ac-dlg')).toBeNull();
+        expect(startText()).toContain(state.gearName(RYUSEI_KAI));
+        expect(endLow()).toBe('0');
+
+        dlg = open();
+        dlg.querySelector<HTMLElement>(`[role="option"][id$="-s-${SKILLED}"]`)!.click();
+        dlg.querySelector<HTMLButtonElement>('.ac-dlg-confirm-ok')!.click();
+        expect(host.querySelector('.ac-dlg')).toBeNull();
+        expect(startText()).toContain(state.gearName(SKILLED));
+        expect(endLow()).toBe('4');
+        expect(aboveEnd()).toBe(false);
+    });
+
+    it('沒有衝突時直接套用，不顯示確認', async () => {
+        const { host } = mountDom('#/factory?sub=calc&gear=52');
+        const state = makeState([[RYUSEI_KAI, 6], [RYUSEI, 0]]);
+        await akashiCalcSection.render(host, makeCtx(state).ctx);
+        host.querySelector<HTMLButtonElement>(`.ac-up[data-to="${SKILLED}"]`)!.click();
+        host.querySelector<HTMLButtonElement>('.ac-start')!.click();
+        const dlg = host.querySelector<HTMLElement>('.ac-dlg')!;
+        dlg.querySelector<HTMLElement>(`[role="option"][id$="-s-${RYUSEI}"]`)!.click();
+        expect(host.querySelector('.ac-dlg')).toBeNull();
+        expect(host.querySelector('.ac-start')!.textContent).toContain(state.gearName(RYUSEI));
     });
 });
