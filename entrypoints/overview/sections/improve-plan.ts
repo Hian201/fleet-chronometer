@@ -28,6 +28,12 @@ import { buildStypeLabels } from '@/utils/stype-label';
 
 export type PlanScope = 'ready' | 'held' | 'all';
 
+/** 試算捷徑：由工廠接手切到「改修試算」子頁（detail: { gear }）；沒人接手時才改 hash。 */
+export const CALC_SHORTCUT_EVENT = 'kc-calc-shortcut';
+
+/** 試算捷徑鈕的箭頭圖示（與釘選鈕同尺寸的剪影）。 */
+const CALC_ICON = '<svg class="ip-calc-ico" viewBox="0 0 10 10" aria-hidden="true"><path d="M1 4.2h5.1L4.3 2.4l.9-.9L8.7 5 5.2 8.5l-.9-.9 1.8-1.8H1z"/></svg>';
+
 export interface PlanOptions {
     /** 0=週日…6=週六；'all' 不限曜日 */
     day: number | 'all';
@@ -144,15 +150,19 @@ export function iconRailHtml(state: GameState, opts: PlanOptions, pins: readonly
     return `<div class="ip-rail-wrap"><div class="eq-rail" role="group" aria-label="${esc(t('ov.ipIconBarLabel'))}">${pinBtn}${iconBtns}</div>${foot}</div>`;
 }
 
-const gearCell = (state: GameState, gearMst: number, held: number, pinned: boolean | null = null, allMaxed = false) => {
+const gearCell = (state: GameState, gearMst: number, held: number, pinned: boolean | null = null, allMaxed = false, calc = false) => {
     const name = state.gearName(gearMst);
     const pinBtn = pinned === null
         ? ''
         : `<button type="button" class="ip-pin${pinned ? ' on' : ''}" data-pin="${gearMst}" aria-pressed="${pinned}" title="${esc(t(pinned ? 'ov.ipUnpin' : 'ov.ipPin'))}" aria-label="${esc(t(pinned ? 'ov.ipUnpin' : 'ov.ipPin'))}：${esc(name)}">${pinIconHtml('ip-pin-ico')}</button>`;
+    const calcLabel = t('ov.acCalcBtn', { name });
+    const calcBtn = calc
+        ? `<button type="button" class="ip-pin ip-calc" data-calc="${gearMst}" title="${esc(calcLabel)}" aria-label="${esc(calcLabel)}">${CALC_ICON}</button>`
+        : '';
     const badge = allMaxed
         ? akashiMaxedHtml(state, gearMst, 'ip-maxed-tag')
         : akashiCapHtml(state, gearMst, 'ip-cap');
-    return `<span class="ip-gear" title="${esc(name)}">${pinBtn}${gearIconHtml(state.gearIconId(gearMst), '')}<span class="ip-gear-name">${esc(name)}</span>${badge}${held > 0 ? `<span class="ip-held">×${held}</span>` : ''}</span>`;
+    return `<span class="ip-gear" title="${esc(name)}">${pinBtn}${calcBtn}${gearIconHtml(state.gearIconId(gearMst), '')}<span class="ip-gear-name">${esc(name)}</span>${badge}${held > 0 ? `<span class="ip-held">×${held}</span>` : ''}</span>`;
 };
 
 function dayCell(state: GameState, day: WeekRow['week'][number], currentHelper: number | null = null): string {
@@ -200,7 +210,7 @@ export function weekBodyHtml(
         const bodyRows = sorted.map(row => {
             const allMaxed = row.held > 0 && maxedSet.has(row.gearMst);
             const rowCls = row.held <= 0 ? ' class="ip-off"' : allMaxed ? ' class="ip-maxed"' : '';
-            return `<tr${rowCls}><td class="ip-c-gear">${gearCell(state, row.gearMst, row.held, pinSet.has(row.gearMst), allMaxed)}</td>${DAYS.map(day =>
+            return `<tr${rowCls}><td class="ip-c-gear">${gearCell(state, row.gearMst, row.held, pinSet.has(row.gearMst), allMaxed, true)}</td>${DAYS.map(day =>
                 `<td class="ip-c-day${day === today ? ' ip-today' : ''}">${dayCell(state, row.week[day], day === today ? currentHelper : null)}</td>`).join('')}</tr>`;
         }).join('');
         return `<tbody><tr class="ip-grp-row"><th scope="rowgroup" colspan="8"><span class="ip-grp-head">${icon}<span>${esc(t(category.labelKey))}</span><b>${esc(t('ov.ipGroupCount', { n: sorted.length }))}</b></span></th></tr>${bodyRows}</tbody>`;
@@ -276,7 +286,7 @@ export function helperResultHtml(state: GameState, now: number, candidates: read
     if (!rows.length) return `<div class="ov-empty">${esc(t('ov.ipHelperNoEquip'))}</div>`;
     return `<div class="ip-helper-head dim">${esc(t('ov.ipHelperResult', { n: rows.length }))}</div><ul class="ip-helper-list">${rows.map(row => {
         const allMaxed = maxedSet.has(row.gearMst);
-        return `<li${allMaxed ? ' class="ip-maxed"' : ''}>${gearCell(state, row.gearMst, row.held, null, allMaxed)}</li>`;
+        return `<li${allMaxed ? ' class="ip-maxed"' : ''}>${gearCell(state, row.gearMst, row.held, null, allMaxed, true)}</li>`;
     }).join('')}</ul>`;
 }
 
@@ -409,6 +419,13 @@ export const improvePlanSection: OverviewSection = {
         }
 
         el.addEventListener('click', event => {
+            const calcBtn = (event.target as HTMLElement).closest<HTMLButtonElement>('.ip-calc[data-calc]');
+            if (calcBtn) {
+                const gear = Number(calcBtn.dataset.calc);
+                const handed = !calcBtn.dispatchEvent(new CustomEvent(CALC_SHORTCUT_EVENT, { bubbles: true, cancelable: true, detail: { gear } }));
+                if (!handed) location.hash = `#/factory?sub=calc&gear=${gear}`;
+                return;
+            }
             const pinBtn = (event.target as HTMLElement).closest<HTMLButtonElement>('.ip-pin[data-pin]');
             if (pinBtn) {
                 const gearMst = Number(pinBtn.dataset.pin);

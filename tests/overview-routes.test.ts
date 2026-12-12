@@ -26,9 +26,9 @@ describe('分區登錄', () => {
         }
     });
 
-    it('子分頁依序是 建造｜開發｜改修｜改造，各自對應所屬分區', () => {
-        expect(FACTORY_SUBS.map(sub => sub.key)).toEqual(['build', 'develop', 'improve', 'remodel']);
-        expect(FACTORY_SUBS.map(sub => sub.section.id)).toEqual(['build-log', 'dev-log', 'improve-plan', 'remodel-log']);
+    it('子分頁依序是 建造｜開發｜改修日程｜改修試算｜改造，各自對應所屬分區', () => {
+        expect(FACTORY_SUBS.map(sub => sub.key)).toEqual(['build', 'develop', 'improve', 'calc', 'remodel']);
+        expect(FACTORY_SUBS.map(sub => sub.section.id)).toEqual(['build-log', 'dev-log', 'improve-plan', 'akashi-calc', 'remodel-log']);
     });
 });
 
@@ -93,10 +93,10 @@ describe('工廠文案與子分頁列', () => {
     });
 
     for (const { code } of LANGS) {
-        it(`${code}：子分頁列四顆、只有選取的那顆 aria-selected、沒有鍵名外露`, () => {
+        it(`${code}：子分頁列五顆、只有選取的那顆 aria-selected、沒有鍵名外露`, () => {
             setLang(code);
             const html = factoryNavHtml('develop');
-            expect(html.match(/role="tab"/g)).toHaveLength(4);
+            expect(html.match(/role="tab"/g)).toHaveLength(5);
             expect(html.match(/aria-selected="true"/g)).toHaveLength(1);
             expect(html).toMatch(/data-sub="develop"[^>]*aria-selected="true"/);
             expect(html).not.toMatch(/ov\.fac/);

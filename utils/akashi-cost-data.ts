@@ -10,8 +10,8 @@ export type AkashiRate = readonly [number | null, number | null];
 export type AkashiCostRef = readonly ['s' | 'u' | 'm', number, number];
 export interface AkashiStepCost { dev: AkashiRate; screw: AkashiRate; items: readonly AkashiCostRef[] }
 /** ships 為展開後的艦娘 master id（升冪），空陣列＝明石單獨；days／unknownDays 為 '0'～'6'（日～土）組成的字串。 */
-export interface AkashiHelper { ships: readonly number[]; days: string; unknownDays?: string }
-export interface AkashiUpgrade { to: number; star: number | null; cost: AkashiStepCost; helpers: readonly AkashiHelper[] }
+export interface AkashiCostHelper { ships: readonly number[]; days: string; unknownDays?: string }
+export interface AkashiUpgrade { to: number; star: number | null; cost: AkashiStepCost; helpers: readonly AkashiCostHelper[] }
 export interface AkashiCostBlock {
     gear: number;
     /** 燃、彈、鋼、鋁，每次改修消耗 */
@@ -19,7 +19,7 @@ export interface AkashiCostBlock {
     /** [起始星級含, 結束星級不含, 成本]；沒有配方（-/-）的段不輸出 */
     stages: readonly (readonly [number, number, AkashiStepCost])[];
     /** 本子區塊全部二番艦與曜日（普通改修適用） */
-    helpers: readonly AkashiHelper[];
+    helpers: readonly AkashiCostHelper[];
     upgrades: readonly AkashiUpgrade[];
 }
 

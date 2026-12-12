@@ -1,0 +1,367 @@
+// 工廠「改修試算」子頁的介面層：GameState → 純函式輸入、選擇器清單、日程捷徑與 DOM 狀態保留。
+// master 與艦隊取自 samples（真實封包）；持有裝備是測試用的假資料。
+import { readFileSync } from 'node:fs';
+import { parseHTML } from 'linkedom';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { GameState } from '../utils/state';
+import { setLang } from '../utils/ui-i18n';
+import { AKASHI_COST_BLOCKS } from '../utils/akashi-cost-data';
+import {
+    CALC_PREFS_KEY, DEFAULT_CALC_PREFS, akashiCalcSection, applyRoute, applyShortcut, autoPickBody, calcInstances,
+    emptyCalcSel, evaluateCalc, loadCalcPrefs, onInventoryLoaded, parseCalcPrefs, takeGearParam,
+} from '../entrypoints/overview/sections/akashi-calc';
+import { rankedRoutesFor, startPickerList, targetPickerList } from '../entrypoints/overview/sections/akashi-calc-picker';
+import { FACTORY_SUBS, factorySection, resolveFactorySub } from '../entrypoints/overview/sections/factory';
+import { CALC_SHORTCUT_EVENT } from '../entrypoints/overview/sections/improve-plan';
+import type { SectionContext } from '../entrypoints/overview/sections/types';
+import '../utils/state-display';
+
+const readJson = (rel: string) => JSON.parse(readFileSync(new URL(`../${rel}`, import.meta.url), 'utf8'));
+const start2 = readJson('samples/start2-master.json');
+const port = readJson('samples/slot_to_port.json').api_data;
+
+const RYUSEI = 18, RYUSEI_KAI = 52, SKILLED = 466, TYPE94 = 121, TEN_CM = 3;
+
+type Item = [mst: number, level: number, locked?: number];
+function makeState(items: Item[] | null): GameState {
+    const state = new GameState();
+    state.applyEvent('api_start2/getData', start2);
+    state.applyEvent('api_port/port', port);
+    if (items) {
+        state.applyEvent('api_get_member/slot_item', {
+            api_slot_item: items.map(([mst, level, locked = 0], i) => ({ api_id: 800001 + i, api_slotitem_id: mst, api_level: level, api_alv: 0, api_locked: locked })),
+        });
+    }
+    return state;
+}
+
+beforeEach(() => setLang('zh-TW'));
+afterEach(() => { vi.unstubAllGlobals(); });
+
+describe('子分頁登記', () => {
+    it('改修試算排在改修日程與改造之間，網址 sub=calc 可直接進入；預設頁仍是日程', () => {
+        const keys = FACTORY_SUBS.map(sub => sub.key);
+        expect(keys.indexOf('calc')).toBe(keys.indexOf('improve') + 1);
+        expect(keys.indexOf('remodel')).toBe(keys.indexOf('calc') + 1);
+        expect(resolveFactorySub('calc', null)).toBe('calc');
+        expect(resolveFactorySub(null, null)).toBe('improve');
+    });
+
+    it('全部起點都有普通改修配方（捷徑一律直接升星）', () => {
+        const gears = new Set(AKASHI_COST_BLOCKS.map(block => block.gear));
+        expect([...gears].filter(gear => !AKASHI_COST_BLOCKS.some(block => block.gear === gear && block.stages.length > 0))).toEqual([]);
+    });
+});
+
+describe('偏好 kc-factory-calc', () => {
+    it('解析失敗或欄位不合法時回預設', () => {
+        expect(parseCalcPrefs(null)).toEqual(DEFAULT_CALC_PREFS);
+        expect(parseCalcPrefs({ strategy: 'oops', showSteps: 'yes' })).toEqual(DEFAULT_CALC_PREFS);
+        expect(parseCalcPrefs({ strategy: 'sure', showSteps: false })).toEqual({ strategy: 'sure', showSteps: false });
+        const store = new Map<string, string>([[CALC_PREFS_KEY, '{壞掉的 JSON']]);
+        vi.stubGlobal('localStorage', { getItem: (k: string) => store.get(k) ?? null, setItem: (k: string, v: string) => store.set(k, v) });
+        expect(loadCalcPrefs()).toEqual(DEFAULT_CALC_PREFS);
+        expect(DEFAULT_CALC_PREFS.strategy).toBe('sure6');
+    });
+});
+
+describe('持有實例與庫存', () => {
+    it('裝在艦上或基地航空隊的實例算使用中；locked 依封包，未帶時沿用', () => {
+        const state = makeState([[TEN_CM, 0, 1], [TEN_CM, 0]]);
+        const ship = [...state.ships.values()][0];
+        state.ships.set(ship.api_id, { ...ship, api_slot: [800002, -1, -1, -1, -1] });
+        const { list, holder } = calcInstances(state);
+        expect(list.find(i => i.id === 800001)).toMatchObject({ locked: true, inUse: false });
+        expect(list.find(i => i.id === 800002)).toMatchObject({ locked: false, inUse: true });
+        expect(holder.get(800002)).toBe(state.shipName(Number(ship.api_ship_id)));
+    });
+});
+
+describe('目標選擇器的路線排序', () => {
+    it('持有流星改 ★6 與流星 ★0：流星改(熟練) 第一條走流星改、剩 5 次，採用後以 ★6 本體試算', () => {
+        const state = makeState([[RYUSEI_KAI, 6], [RYUSEI, 0]]);
+        const inst = calcInstances(state).list;
+        const ranked = rankedRoutesFor(state, SKILLED, inst);
+        expect(ranked[0].route).toEqual({ start: RYUSEI_KAI, hops: [{ to: SKILLED, star: 0 }] });
+        expect(ranked[0]).toMatchObject({ ops: 5, badge: 'closest' });
+        const sel = emptyCalcSel();
+        applyRoute(state, sel, ranked[0].route, inst);
+        const view = evaluateCalc(state, sel, 'sure6', inst);
+        expect(view.kind === 'ok' && view.bodyLevel).toBe(6);
+    });
+
+    it('全未持有：流星改路線第一（從頭取得最短），假設流星改(熟練) 直接升星排最後', () => {
+        const state = makeState([]);
+        const ranked = rankedRoutesFor(state, SKILLED, calcInstances(state).list);
+        expect(ranked.map(r => r.route.start)).toEqual([RYUSEI_KAI, RYUSEI, SKILLED]);
+        expect(ranked[0].badge).toBe('fromScratch');
+        expect(ranked[2].route.hops).toEqual([]);
+    });
+
+    it('關鍵字先列目標名稱命中，再列只命中前身的目標；分類計數不重複', () => {
+        const state = makeState([]);
+        const inst = calcInstances(state).list;
+        const ranked = new Map([SKILLED, RYUSEI_KAI, RYUSEI, 343].map(g => [g, rankedRoutesFor(state, g, inst)]));
+        const list = targetPickerList(state, ranked, { query: '流星', cat: 'all', sub: null }, null);
+        expect(list.entries.every(e => !e.byPredecessor)).toBe(true);
+        const byPred = targetPickerList(state, ranked, { query: '#18', cat: 'all', sub: null }, null);
+        expect(byPred.entries[0]).toMatchObject({ gear: RYUSEI, byPredecessor: false });
+        expect(byPred.entries.slice(1).every(e => e.byPredecessor)).toBe(true);
+        expect(byPred.counts.get('carrierAir')).toBe(byPred.entries.length);
+    });
+
+    it('起點選擇器的情境分類只列可通往目前目標的起點', () => {
+        const state = makeState([[RYUSEI, 3]]);
+        const list = startPickerList(state, calcInstances(state).list, { query: '', cat: 'ctx', sub: null }, SKILLED);
+        expect(list.entries.map(e => e.gear).sort((a, b) => a - b)).toEqual([RYUSEI, RYUSEI_KAI, SKILLED]);
+        expect(list.entries.find(e => e.gear === RYUSEI)).toMatchObject({ held: 1, best: 3 });
+    });
+});
+
+describe('預設本體與切換', () => {
+    it('捷徑：上限 ★10、持有 ★MAX／★6／★0 時選 ★6（直接升星剩 4 步）', () => {
+        const state = makeState([[TEN_CM, 10], [TEN_CM, 6], [TEN_CM, 0]]);
+        const inst = calcInstances(state).list;
+        const sel = emptyCalcSel();
+        expect(applyShortcut(state, sel, TEN_CM, inst)).toBe(true);
+        const view = evaluateCalc(state, sel, 'sure6', inst);
+        expect(view.kind === 'ok' && [view.bodyLevel, view.end]).toEqual([6, 10]);
+    });
+
+    it('全數達上限：取最高者並顯示達標', () => {
+        const state = makeState([[TEN_CM, 10]]);
+        const inst = calcInstances(state).list;
+        const sel = emptyCalcSel();
+        applyShortcut(state, sel, TEN_CM, inst);
+        const view = evaluateCalc(state, sel, 'sure6', inst);
+        expect(view.kind === 'ok' && view.cost.status === 'ok' && view.cost.reached).toBe(true);
+    });
+
+    it('未持有：假設 ★0，缺口表列起始本體缺口且不判為達標', () => {
+        const state = makeState([]);
+        const inst = calcInstances(state).list;
+        const sel = emptyCalcSel();
+        applyShortcut(state, sel, SKILLED, inst);
+        sel.endStar = 0;
+        const view = evaluateCalc(state, sel, 'sure6', inst);
+        if (view.kind !== 'ok' || view.cost.status !== 'ok') throw new Error('應可試算');
+        expect(view.cost.startBody?.status).toBe('short');
+        expect(view.cost.reached).toBe(false);
+        expect(view.shortCount).toBeGreaterThan(0);
+    });
+
+    it('自動本體在目標改為更新取得時改用 ★MAX；手動指定的本體保留', () => {
+        const state = makeState([[RYUSEI_KAI, 10], [RYUSEI_KAI, 6]]);
+        const inst = calcInstances(state).list;
+        const upgrade = { start: RYUSEI_KAI, hops: [{ to: SKILLED, star: 0 }] };
+        const auto = emptyCalcSel();
+        applyShortcut(state, auto, RYUSEI_KAI, inst);
+        expect(auto.body).toEqual({ kind: 'held', id: 800002 });
+        applyRoute(state, auto, upgrade, inst);
+        expect(auto.body).toEqual({ kind: 'held', id: 800001 });
+        const manual = emptyCalcSel();
+        applyShortcut(state, manual, RYUSEI_KAI, inst);
+        manual.bodySource = 'manual';
+        applyRoute(state, manual, upgrade, inst);
+        expect(manual.body).toEqual({ kind: 'held', id: 800002 });
+    });
+
+    it('裝備庫晚載入只補選一次並保留自訂終點；手動指定後不重挑', () => {
+        const state = makeState(null);
+        const sel = emptyCalcSel();
+        applyShortcut(state, sel, TEN_CM, calcInstances(state).list);
+        expect(sel).toMatchObject({ awaiting: true, body: { kind: 'assumed', level: 0 }, bodyReason: 'inventoryUnknown' });
+        sel.endStar = 8;
+        const manual = emptyCalcSel();
+        applyShortcut(state, manual, TEN_CM, calcInstances(state).list);
+        manual.bodySource = 'manual';
+        state.applyEvent('api_get_member/slot_item', { api_slot_item: [{ api_id: 1, api_slotitem_id: TEN_CM, api_level: 4, api_alv: 0, api_locked: 0 }] });
+        const inst = calcInstances(state).list;
+        expect(onInventoryLoaded(state, sel, inst)).toBe(true);
+        expect(sel).toMatchObject({ awaiting: false, body: { kind: 'held', id: 1 }, endStar: 8 });
+        expect(onInventoryLoaded(state, sel, inst)).toBe(false);
+        expect(onInventoryLoaded(state, manual, inst)).toBe(false);
+        expect(manual.body).toEqual({ kind: 'assumed', level: 0 });
+    });
+
+    it('確認前實例失效：要求重選，不自動換綁', () => {
+        const state = makeState([[TEN_CM, 3]]);
+        const sel = emptyCalcSel();
+        applyShortcut(state, sel, TEN_CM, calcInstances(state).list);
+        state.slotItems.delete(800001);
+        expect(evaluateCalc(state, sel, 'sure6', calcInstances(state).list).kind).toBe('gone');
+    });
+
+    it('持有本體在遊戲內更新後仍在路線上：從現況接著算', () => {
+        const state = makeState([[RYUSEI_KAI, 10]]);
+        const sel = emptyCalcSel();
+        applyRoute(state, sel, { start: RYUSEI_KAI, hops: [{ to: SKILLED, star: 0 }] }, calcInstances(state).list);
+        state.slotItems.set(800001, { mst: SKILLED, level: 0, alv: 0, locked: false });
+        const view = evaluateCalc(state, sel, 'sure6', calcInstances(state).list);
+        expect(view.kind === 'ok' && view.route).toEqual({ start: SKILLED, hops: [] });
+    });
+
+    it('假設本體與同型消耗材料共用持有件數：只有一門未鎖定 10cm ★0、假設本體 ★0 → ★1 時不得兩列皆足夠', () => {
+        const state = makeState([[TEN_CM, 0]]);
+        const inst = calcInstances(state).list;
+        const sel = emptyCalcSel();
+        applyShortcut(state, sel, TEN_CM, inst);
+        sel.body = { kind: 'assumed', level: 0 };
+        sel.bodySource = 'manual';
+        sel.endStar = 1;
+        const view = evaluateCalc(state, sel, 'sure6', inst);
+        if (view.kind !== 'ok' || view.cost.status !== 'ok') throw new Error('應可試算');
+        const gearRow = view.rows.find(row => row.key === `s:${TEN_CM}`)!;
+        expect([view.cost.startBody?.status, gearRow.status]).not.toEqual(['enough', 'enough']);
+    });
+});
+
+describe('網址的一次性 gear 參數', () => {
+    it('讀一次就從網址移除，保留其他參數；無效編號回 null', () => {
+        const loc = { pathname: '/overview.html', search: '', hash: '#/factory?sub=calc&gear=52' };
+        vi.stubGlobal('location', loc);
+        vi.stubGlobal('history', { replaceState: (_s: unknown, _t: string, url: string) => { loc.hash = url.slice(url.indexOf('#')); } });
+        expect(takeGearParam()).toBe(52);
+        expect(loc.hash).toBe('#/factory?sub=calc');
+        expect(takeGearParam()).toBeNull();
+        loc.hash = '#/factory?sub=calc&gear=abc';
+        expect(takeGearParam()).toBeNull();
+        expect(loc.hash).toBe('#/factory?sub=calc');
+    });
+});
+
+// ---------------------------------------------------------------------------
+// DOM：linkedom
+// ---------------------------------------------------------------------------
+
+function mountDom(hash: string) {
+    const { document, window } = parseHTML('<!doctype html><html><body><div id="content"><div id="host"></div></div></body></html>');
+    const loc = { pathname: '/overview.html', search: '', hash };
+    const store = new Map<string, string>();
+    vi.stubGlobal('document', document);
+    vi.stubGlobal('window', window);
+    vi.stubGlobal('location', loc);
+    vi.stubGlobal('history', { replaceState: (_s: unknown, _t: string, url: string) => { loc.hash = url.slice(url.indexOf('#')); } });
+    vi.stubGlobal('localStorage', { getItem: (k: string) => store.get(k) ?? null, setItem: (k: string, v: string) => store.set(k, v) });
+    vi.stubGlobal('CustomEvent', window.CustomEvent);
+    vi.stubGlobal('Event', window.Event);
+    return { document, window, loc, store, host: document.getElementById('host') as unknown as HTMLElement };
+}
+
+function makeCtx(state: GameState) {
+    const listeners: ((paths: readonly string[]) => void)[] = [];
+    const ctx: SectionContext = { state, rerender() { }, async reloadState() { }, onStateChange: l => { listeners.push(l); } };
+    return { ctx, fire: () => listeners.forEach(l => l([])) };
+}
+
+const change = (node: HTMLElement) => node.dispatchEvent(new Event('change', { bubbles: true }));
+
+describe('試算子頁的 DOM', () => {
+    it('網址帶 gear 直接試算並移除參數；同一份 state 重繪（切語言）保留選擇', async () => {
+        const { host, loc } = mountDom('#/factory?sub=calc&gear=52');
+        const state = makeState([[RYUSEI_KAI, 6]]);
+        await akashiCalcSection.render(host, makeCtx(state).ctx);
+        expect(loc.hash).toBe('#/factory?sub=calc');
+        expect(host.querySelector('.ac-start')!.textContent).toContain(state.gearName(RYUSEI_KAI));
+        host.innerHTML = '';
+        await akashiCalcSection.render(host, makeCtx(state).ctx);
+        expect(host.querySelector('.ac-start')!.textContent).toContain(state.gearName(RYUSEI_KAI));
+    });
+
+    it('封包更新不重建控制項：星級與策略選單、選擇器的對話框與查詢都保留', async () => {
+        const { host } = mountDom('#/factory?sub=calc&gear=52');
+        const state = makeState([[RYUSEI_KAI, 6], [RYUSEI, 0]]);
+        const { ctx, fire } = makeCtx(state);
+        await akashiCalcSection.render(host, ctx);
+        const end = host.querySelector<HTMLSelectElement>('.ac-end')!;
+        const strategy = host.querySelector<HTMLSelectElement>('.ac-strategy')!;
+        const start = host.querySelector<HTMLButtonElement>('.ac-start')!;
+        for (const option of strategy.options) option.selected = option.value === 'sure';
+        change(strategy);
+        host.querySelector<HTMLButtonElement>('.ac-target')!.click();
+        const dlg = host.querySelector<HTMLElement>('.ac-dlg')!;
+        const search = dlg.querySelector<HTMLInputElement>('.ac-dlg-search')!;
+        search.value = '熟練';
+        search.dispatchEvent(new Event('input', { bubbles: true }));
+        const optionsBefore = dlg.querySelectorAll('[role="option"]').length;
+        state.applyEvent('api_get_member/slot_item', { api_slot_item: [{ api_id: 1, api_slotitem_id: RYUSEI_KAI, api_level: 8, api_alv: 0, api_locked: 0 }] });
+        fire();
+        expect(host.querySelector('.ac-end')).toBe(end);
+        expect(host.querySelector('.ac-strategy')).toBe(strategy);
+        expect(strategy.value).toBe('sure');
+        expect(host.querySelector('.ac-start')).toBe(start);
+        expect(host.querySelector('.ac-dlg')).toBe(dlg);
+        expect(dlg.querySelector<HTMLInputElement>('.ac-dlg-search')!.value).toBe('熟練');
+        expect(dlg.querySelectorAll('[role="option"]').length).toBe(optionsBefore);
+    });
+
+    it('關閉「顯示步驟」仍能在右欄回答二番艦提問，選定後才出現合計', async () => {
+        const { host } = mountDom('#/factory?sub=calc&gear=121');
+        const state = makeState([[TYPE94, 6], [TEN_CM, 0], [10, 0]]);
+        for (const [i, mst] of [330, 428].entries()) state.ships.set(990001 + i, { api_id: 990001 + i, api_ship_id: mst, api_slot: [], api_slot_ex: 0 });
+        await akashiCalcSection.render(host, makeCtx(state).ctx);
+        const toggle = host.querySelector<HTMLInputElement>('.ac-show-steps')!;
+        toggle.checked = false;
+        change(toggle);
+        expect(host.querySelector('.ac-cols')!.classList.contains('ac-nosteps')).toBe(true);
+        expect(host.querySelectorAll('.ac-q-opt')).toHaveLength(2);
+        expect(host.querySelector('.ac-side-body table')).toBeNull();
+        host.querySelector<HTMLButtonElement>('.ac-q-opt')!.click();
+        expect(host.querySelector('.ac-side-body table')).not.toBeNull();
+        expect(host.querySelector('.ac-reopen')).not.toBeNull();
+    });
+});
+
+describe('工廠的日程捷徑', () => {
+    it('連續從日程帶入兩件不同裝備都切到試算；網址只用 replaceState，不帶 gear', async () => {
+        const { host, loc, store } = mountDom('#/factory?sub=improve');
+        const state = makeState([[RYUSEI_KAI, 6], [TYPE94, 3]]);
+        const { ctx } = makeCtx(state);
+        await factorySection.render(host, ctx);
+        const page = (key: string) => host.querySelector<HTMLElement>(`#fa-page-${key}`)!;
+        const shortcut = async (gear: number) => {
+            page('improve').dispatchEvent(new CustomEvent(CALC_SHORTCUT_EVENT, { bubbles: true, cancelable: true, detail: { gear } }));
+            await vi.waitFor(() => expect(page('calc').hidden).toBe(false));
+            await new Promise(resolve => setTimeout(resolve, 0));
+        };
+        await shortcut(RYUSEI_KAI);
+        expect(loc.hash).toBe('#/factory?sub=calc');
+        expect(store.get('kc-factory-view')).toBe('"calc"');
+        expect(page('calc').querySelector('.ac-start')!.textContent).toContain(state.gearName(RYUSEI_KAI));
+        const endSelect = page('calc').querySelector('.ac-end');
+        host.querySelector<HTMLButtonElement>('.fa-tab[data-sub="improve"]')!.click();
+        await vi.waitFor(() => expect(page('improve').hidden).toBe(false));
+        await shortcut(TYPE94);
+        expect(page('calc').querySelector('.ac-start')!.textContent).toContain(state.gearName(TYPE94));
+        // 子頁只 render 一次：第二次捷徑沿用同一組控制項
+        expect(page('calc').querySelector('.ac-end')).toBe(endSelect);
+        expect(page('calc').querySelector<HTMLSelectElement>('.ac-end')!.value).toBe('10');
+    });
+
+    it('日程的試算鈕放在裝備格內、帶動作與裝備名，不觸發釘選', async () => {
+        const { host } = mountDom('#/factory?sub=improve');
+        const state = makeState([[RYUSEI_KAI, 6]]);
+        const { improvePlanHtml, defaultOptions } = await import('../entrypoints/overview/sections/improve-plan');
+        const opts = { ...defaultOptions(Date.now()), scope: 'all' as const, query: '流星改' };
+        host.innerHTML = improvePlanHtml(state, Date.now(), [], opts, []);
+        const btn = host.querySelector<HTMLButtonElement>(`.ip-calc[data-calc="${RYUSEI_KAI}"]`)!;
+        expect(btn.closest('.ip-gear')).not.toBeNull();
+        expect(btn.getAttribute('aria-label')).toContain(state.gearName(RYUSEI_KAI));
+        expect(btn.hasAttribute('data-pin')).toBe(false);
+        expect(host.querySelector('thead tr')!.children).toHaveLength(8);
+    });
+});
+
+describe('自動本體依目的重挑', () => {
+    it('autoPickBody 依路線目的決定（直接升星與更新取得互換）', () => {
+        const state = makeState([[RYUSEI_KAI, 10], [RYUSEI_KAI, 6]]);
+        const inst = calcInstances(state).list;
+        const sel = emptyCalcSel();
+        sel.route = { start: RYUSEI_KAI, hops: [] };
+        autoPickBody(state, sel, inst);
+        expect(sel.bodyReason).toBe('belowCap');
+        sel.route = { start: RYUSEI_KAI, hops: [{ to: SKILLED, star: 0 }] };
+        autoPickBody(state, sel, inst);
+        expect(sel).toMatchObject({ body: { kind: 'held', id: 800001 }, bodyReason: 'highest' });
+    });
+});

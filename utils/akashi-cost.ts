@@ -3,7 +3,7 @@
 // 只回傳代碼（status／reason 字串），可見文案由介面層處理。四個入口各自可單獨測試：
 // pickDefaultBody（預設本體）、rankRoutes（路線排序）、resolveSegments（逐段選二番艦組合）、computeCost（步驟與缺口）。
 // 路線只由起點與各跳更新目標決定；普通改修與更新各段用哪個子區塊，是路線內的段落選項。
-import type { AkashiCostBlock, AkashiCostRef, AkashiHelper, AkashiStepCost } from './akashi-cost-data';
+import type { AkashiCostBlock, AkashiCostRef, AkashiCostHelper, AkashiStepCost } from './akashi-cost-data';
 
 /** normal＝全程一般；sure6＝★6 起確實化（含更新）；upgradeOnly＝只有更新確實化；sure＝全程確實化。 */
 export type AkashiStrategy = 'normal' | 'sure6' | 'upgradeOnly' | 'sure';
@@ -217,7 +217,7 @@ export interface SegmentCandidate {
     block: number;
     /** 更新段才有：block.upgrades 的索引。 */
     upgrade: number | null;
-    helpers: readonly AkashiHelper[];
+    helpers: readonly AkashiCostHelper[];
 }
 /** 成本相同的候選合併為一組。 */
 export interface SegmentGroup {
