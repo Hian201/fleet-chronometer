@@ -772,7 +772,7 @@ npx vite-node --config vitest.config.ts tools/preview/panel-general.ts  # 一般
 npx vite-node --config vitest.config.ts tools/preview/panel-general-ledger.ts  # 母港／任務／道具版面
 npx vite-node --config vitest.config.ts tools/preview/panel-items.ts  # 道具頁（打包正式 general.ts；?lang=&q=&pins=&open=）
 npx vite-node --config vitest.config.ts tools/preview/fleet-photo-panel.ts  # 編成寫真托盤＋header 縮放（打包正式 fleet-photo.ts；?lang=&mode=&shots=&export=1&nick=）
-npx vite-node --config vitest.config.ts tools/preview/panel-order.ts  # 調度裝備表（打包正式 order.ts；?lang=&theme=&view=holders&open=<mst,...>）
+npx vite-node --config vitest.config.ts tools/preview/panel-order.ts  # 調度裝備／配裝表（打包正式 order.ts；?lang=&theme=&view=holders|loadout&open=<mst,...>）
 npx vite-node --config vitest.config.ts tools/preview/panel-practice.ts  # 出擊分頁演習畫面（三語、清單／戰況／夜戰目標）
 ```
 
@@ -834,6 +834,16 @@ npx vite-node --config vitest.config.ts tools/preview/panel-practice.ts  # 出�
 與道具搜尋同一套正規化）。只比對裝備名，不比對艦名。列高隨內容變、名稱與秘書艦欄折行不截字；
 清單在自己的區域內捲動，切換、展開、輸入與捲動都不得改變 `#tabpanel` 高度。搜尋框屬於外殼，不進
 每秒重畫的區塊，輸入值與游標不得被倒數的 tick 洗掉。
+
+調度分頁（`entrypoints/panel/order.ts`）同樣固定於 270px `#tabpanel` 內捲動表身。兩個模式的第一顆鈕都是換檢視：
+裝備模式「裝備艦」、艦娘模式「配裝」，兩者都免橫捲。配裝檢視只列身上至少有一件裝備的艦娘（含只有增設格的），
+這個篩選寫在 `shipRowsWithoutCtype()`，艦型選單的艘數才會一致；`slotItems` 未載入時顯示尚無資料，不出半套清單。
+表格是「艦名｜Lv｜裝備」三欄 `table-layout: fixed`：面板捲軸固定佔 10px，可用寬度 341px；Lv 30px、裝備 224px
+（36px×5＋增設 31px＋1px 間距×5＝216px，加左右內距 4px×2），艦名吃剩下約 87px。裝備格沿用編成列的 chip
+（`entrypoints/panel/gear-chips.ts`），但條寬不寫死、由 chip 撐出；編成列 `.ship-gear-row > .chips` 的 221px 不動。
+224px 與 chip 尺寸綁在一起，`tests/order-table-layout.test.ts` 會一起檢查。`OwnedShipView` 不帶搭載數，`oc` 一律留白。
+「裝備」欄不排序：已裝件數大多由艦種槽數決定，排出來等於按艦種排。艦名格提示（素質表與配裝表共用）是
+「譯名（日文名，相同時省略）・所屬艦隊」；在編艦不另加 F1–F4 標籤，以 `tr.in-fleet` 艦名色表示。
 
 出擊戰鬥列第二列另釘 **165px**；陣型／支援／対空CI／夜戰／rank／友軍列釘在敵艦區下方，
 不隨敵艦數量上移。敵艦少於 6 時列內留白是刻意的。

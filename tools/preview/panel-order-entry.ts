@@ -51,27 +51,65 @@ const state = new GameState();
 for (const g of gears) state.slotItems.set(g.id, { mst: g.mst, level: g.level, alv: 0 });
 state.ownedGears = () => gears;
 
-const showShips = params.get('view') === 'ships';
+const view = params.get('view');
+const showShips = view === 'ships' || view === 'loadout';
 if (showShips) {
-    const stats = [
-        { lv: 99, firepower: 100, torpedo: 0 },
-        { lv: 80, firepower: 50, torpedo: 90 },
-        { lv: 75, firepower: 0, torpedo: 0 },
+    // 預覽用的簡化艦娘＋裝備實例（master id 對齊 gamedata-names 譯名表，英文／華語才顯示正確艦名），涵蓋 5 槽滿裝、空槽、空打洞、僅增設有裝與無裝備情境。
+    const shipBase = {
+        fuelMax: 100, bullMax: 100, afterLv: 0, afterShipId: 0, kyoukaMax: [],
+        afterAmmo: 0, afterSteel: 0, taik0: 50, luck0: 10, luckMax: 50, luckMod: 40, taikMax: 60,
+    };
+    const mockMasterShips = [
+        { id: 916, name: '大和改二重', sortId: 101, sortno: 546, stype: 8, ctype: 37, slotNum: 5 },
+        { id: 541, name: '長門改二', sortId: 102, sortno: 275, stype: 9, ctype: 19, slotNum: 4 },
+        { id: 920, name: 'Samuel B.Roberts Mk.II', sortId: 301, sortno: 495, stype: 2, ctype: 87, slotNum: 3 },
+        { id: 656, name: '雪風改二', sortId: 302, sortno: 228, stype: 2, ctype: 18, slotNum: 3 },
+        { id: 229, name: '島風改', sortId: 303, sortno: 50, stype: 2, ctype: 22, slotNum: 3 },
     ];
-    stats.forEach(({ lv, firepower, torpedo }, index) => {
-        const id = index + 1;
-        state.ships.set(id, {
-            api_id: id, api_ship_id: id, api_lv: lv, api_karyoku: [firepower], api_raisou: [torpedo],
+    for (const ms of mockMasterShips) state.master.set(ms.id, { ...shipBase, ...ms });
+    const mockMasterGears = [
+        { mst: 9, name: '46cm三連装砲', icon: 3, cat: 3, stats: { houg: 26, tyku: 0, houm: 0, leng: 4, luck: 0, houk: 0, baku: 0, raig: 0, saku: 0, tais: 0, souk: 0 } },
+        { mst: 36, name: '九一式徹甲弾', icon: 13, cat: 19, stats: { houg: 8, tyku: 0, houm: 1, leng: 0, luck: 0, houk: 0, baku: 0, raig: 0, saku: 0, tais: 0, souk: 0 } },
+        { mst: 102, name: '九八式水上偵察機(夜偵)', icon: 10, cat: 10, stats: { houg: 0, tyku: 0, houm: 1, leng: 0, luck: 0, houk: 0, baku: 0, raig: 0, saku: 3, tais: 0, souk: 0 } },
+        { mst: 124, name: 'FuMO25 レーダー', icon: 11, cat: 13, stats: { houg: 3, tyku: 7, houm: 10, leng: 0, luck: 0, houk: 0, baku: 0, raig: 0, saku: 9, tais: 0, souk: 0 } },
+        { mst: 173, name: 'Bofors 40mm四連装機関砲', icon: 15, cat: 21, stats: { houg: 1, tyku: 10, houm: 1, leng: 0, luck: 0, houk: 2, baku: 0, raig: 0, saku: 0, tais: 0, souk: 0 } },
+        { mst: 149, name: '四式水中聴音機', icon: 18, cat: 14, stats: { houg: 0, tyku: 0, houm: 1, leng: 0, luck: 0, houk: 0, baku: 0, raig: 0, saku: 0, tais: 12, souk: 0 } },
+    ];
+    for (const mg of mockMasterGears) {
+        state.masterGears.set(mg.mst, {
+            ...mg, aa: mg.stats.tyku, los: mg.stats.saku, distance: 0, sortNo: mg.mst,
         });
-    });
+    }
+    let slotId = 9000;
+    const addGear = (mst: number, level = 0, alv = 0) => {
+        const sid = ++slotId;
+        state.slotItems.set(sid, { mst, level, alv });
+        return sid;
+    };
+    const mockShips = [
+        { id: 1, mst: 916, lv: 155, fp: 162, tp: 0, slots: [addGear(9, 10), addGear(9, 8), addGear(102, 0, 7), addGear(36, 6), addGear(124)], ex: addGear(173), fleet: true },
+        { id: 2, mst: 541, lv: 138, fp: 144, tp: 0, slots: [addGear(9, 10), addGear(102, 0, 5), -1, -1], ex: -1, fleet: true },
+        { id: 3, mst: 920, lv: 131, fp: 42, tp: 54, slots: [addGear(149, 6), addGear(124, 4), -1], ex: addGear(173), fleet: false },
+        { id: 4, mst: 656, lv: 124, fp: 66, tp: 99, slots: [-1, -1, -1], ex: addGear(173), fleet: false },
+        { id: 5, mst: 229, lv: 112, fp: 59, tp: 99, slots: [-1, -1, -1], ex: 0, fleet: false },
+    ];
+    for (const s of mockShips) {
+        state.ships.set(s.id, {
+            api_id: s.id, api_ship_id: s.mst, api_lv: s.lv, api_cond: 49,
+            api_nowhp: 50, api_maxhp: 50, api_karyoku: [s.fp], api_raisou: [s.tp],
+            api_slot: s.slots, api_slot_ex: s.ex,
+        });
+    }
+    state.decks[0] = { api_ship: [1, 2, -1, -1, -1, -1] };
 }
 
 const el = document.getElementById('tab-order')!;
 mountOrder(el, () => state);
 renderOrder();
-if (showShips) document.querySelector<HTMLElement>('[data-sort="night"]')?.click();
+if (view === 'loadout') document.querySelector<HTMLButtonElement>('[data-toggle="shipView"]')?.click();
+else if (showShips) document.querySelector<HTMLElement>('[data-sort="night"]')?.click();
 else document.getElementById('od-mode')!.click();
-if (params.get('view') === 'holders') document.querySelector<HTMLButtonElement>('[data-toggle="gearView"]')!.click();
+if (view === 'holders') document.querySelector<HTMLButtonElement>('[data-toggle="gearView"]')!.click();
 for (const mst of (params.get('open') ?? '').split(',').filter(Boolean)) {
     document.querySelector<HTMLElement>(`[data-gear="${mst}"]`)?.click();
 }

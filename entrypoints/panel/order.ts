@@ -22,8 +22,11 @@ import {
 } from '@/utils/gear-inventory';
 import { esc } from '@/utils/html-escape';
 import { getLang, t } from '@/utils/ui-i18n';
+import { blankChip, gearChip, hasEquipment } from './gear-chips';
 
 type Mode = 'ship' | 'gear';
+/** 艦娘表的呈現：素質欄，或只列有裝備艦娘的配裝條（免橫捲）。不影響篩選。 */
+type ShipView = 'stats' | 'loadout';
 /** 裝備表的呈現：素質欄，或改列裝備艦（收起素質欄、整表不需橫捲）。不影響篩選。 */
 type GearView = 'stats' | 'holders';
 type Amphib = 'all' | 'daihatsu' | 'naikatei' | 'either' | 'both';
@@ -92,6 +95,7 @@ let shellReady = false;
 let langToken = '';
 
 let mode: Mode = 'ship';
+let shipView: ShipView = 'stats';
 let command = false;
 let amphib: Amphib = 'all';
 let nation: Nation | 'all' = 'all';
@@ -224,6 +228,7 @@ function paintGoals(): void {
     const el = root!.querySelector('#od-goals')!;
     const parts: string[] = [];
     if (mode === 'ship') {
+        parts.push(`<button type="button" class="od-pill ${shipView === 'loadout' ? 'on' : ''}" data-toggle="shipView" aria-pressed="${shipView === 'loadout'}" title="${esc(t('order.viewLoadoutTitle'))}">${esc(t('order.viewLoadout'))}</button>`);
         parts.push(pill('command', t('order.command'), command));
         parts.push(ddBtn('amphib', amphibLabel(), amphib !== 'all'));
         parts.push(ddBtn('nation', nation === 'all' ? t('order.nation') : t(`nation.${nation}`), nation !== 'all'));
@@ -306,6 +311,7 @@ function shipRowsWithoutCtype(): ShipRow[] {
         ...s, night: nightBattlePower(s.stats), nation: nationOf(s.ctype), nations: nationsOf(s.masterId, s.ctype),
     }));
     rows = rows.filter(s => {
+        if (shipView === 'loadout' && !hasEquipment(s)) return false;
         if (!matchSpeed(s.soku, speed)) return false;
         if (!matchOrderStype(s.stypeId, stypeGroup)) return false;
         if (nation !== 'all' && !s.nations.includes(nation)) return false;
@@ -368,13 +374,19 @@ function paintTable(): void {
         wrap.scrollLeft = scrollLeft;
     };
     if (mode === 'ship') {
-        if (state.ships.size === 0) {
+        // 配裝檢視需要 slotItems 才能判別有裝備；裝備資料未到時比照裝備模式顯示尚無資料，不出半套清單。
+        if (state.ships.size === 0 || (shipView === 'loadout' && state.slotItems.size === 0)) {
             wrap.innerHTML = `<div class="od-empty">${esc(t('order.noneLoaded'))}</div>`;
             return;
         }
         const rows = shipRows();
         if (!rows.length) {
             wrap.innerHTML = `<div class="od-empty">${esc(t('order.empty'))}</div>`;
+            return;
+        }
+        if (shipView === 'loadout') {
+            wrap.innerHTML = loadoutTable(rows, state);
+            restoreScroll();
             return;
         }
         const head = SHIP_COLS.map(c => sortHead(c.key, c.labelKey, c.key === 'name' ? 'n' : '')).join('');
@@ -384,7 +396,7 @@ function paintTable(): void {
                 : s.cond < 20 ? 'cond-red' : s.cond < 30 ? 'cond-tired' : s.cond < 40 ? 'cond-mild' : '';
             const fleet = s.fleetNo != null ? 'in-fleet' : '';
             return `<tr class="${fleet} ${picked ? 'picked' : ''}">
-              <td class="n" data-pick="${s.id}" title="${esc(state.shipNameJa(s.masterId))}">${esc(s.name)}</td>
+              <td class="n" data-pick="${s.id}" title="${esc(shipNameTitle(s, state.shipNameJa(s.masterId)))}">${esc(s.name)}</td>
               <td>${s.lv}</td>
               <td class="${condCls}">${s.cond}</td>
               <td>${s.maxhp}</td>
@@ -452,6 +464,43 @@ function sortHead(key: GearSortKey | ShipSortKey, labelKey: string, cls: string)
     return `<th class="${cls} ${on ? 'on' : ''}" data-sort="${key}"${tip}><span class="od-head"><span class="od-label">${esc(t(labelKey))}</span><span class="od-arrow" aria-hidden="true">${arrow}</span></span></th>`;
 }
 
+/** 艦名格 hover 提示：譯名、原名（相異時補）、所屬艦隊；素質表與配裝表共用。 */
+function shipNameTitle(s: ShipRow, nameJa: string): string {
+    const en = getLang() === 'en';
+    const ja = nameJa && nameJa !== s.name ? (en ? ` (${nameJa})` : `（${nameJa}）`) : '';
+    const fleet = s.fleetNo != null
+        ? `${en ? ' · ' : '・'}${t('fleet.default', { n: s.fleetNo })}`
+        : '';
+    return `${s.name}${ja}${fleet}`;
+}
+
+const LOADOUT_REGULAR_SLOTS = 5;
+
+function loadoutChips(s: ShipRow): string {
+    const real = s.gears.map(g => (g ? gearChip(g) : blankChip('chip-empty'))).join('');
+    const pad = blankChip('chip-pad').repeat(Math.max(0, LOADOUT_REGULAR_SLOTS - s.gears.length));
+    const ex = s.exGear
+        ? gearChip(s.exGear, true)
+        : s.exEmpty
+            ? blankChip('chip-empty ex', true)
+            : blankChip('chip-pad ex', true);
+    return `<div class="chips">${real}${pad}${ex}</div>`;
+}
+
+function loadoutTable(rows: ShipRow[], state: GameState): string {
+    const head = `${sortHead('name', 'order.colName', 'n')}${sortHead('lv', 'order.colLv', 'lv')}<th class="eq"><span class="od-head"><span class="od-label">${esc(t('order.colGear'))}</span></span></th>`;
+    const body = rows.map(s => {
+        const picked = selected.has(s.id);
+        const fleet = s.fleetNo != null ? 'in-fleet' : '';
+        return `<tr class="${fleet} ${picked ? 'picked' : ''}">
+          <td class="n" data-pick="${s.id}" title="${esc(shipNameTitle(s, state.shipNameJa(s.masterId)))}">${esc(s.name)}</td>
+          <td class="lv">${s.lv}</td>
+          <td class="eq">${loadoutChips(s)}</td>
+        </tr>`;
+    }).join('');
+    return `<table class="od od-lv"><thead><tr>${head}</tr></thead><tbody>${body}</tbody></table>`;
+}
+
 function holderTable(rows: GearGroup[]): string {
     const head = HOLDER_COLS.map(c => sortHead(c.key, c.labelKey, c.cls)).join('');
     const state = getState!();
@@ -498,7 +547,8 @@ function onGoalsClick(e: Event): void {
     const btn = (e.target as HTMLElement).closest('button') as HTMLElement | null;
     if (!btn) return;
     if (btn.dataset.toggle) {
-        if (btn.dataset.toggle === 'command') command = !command;
+        if (btn.dataset.toggle === 'shipView') shipView = shipView === 'stats' ? 'loadout' : 'stats';
+        else if (btn.dataset.toggle === 'command') command = !command;
         else if (btn.dataset.toggle === 'gearView') gearView = gearView === 'stats' ? 'holders' : 'stats';
         paint();
         return;

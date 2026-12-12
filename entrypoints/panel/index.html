@@ -452,6 +452,10 @@
             border-color: var(--brass);
             background: color-mix(in srgb, var(--brass) 14%, transparent);
         }
+        .od-pill:focus-visible, .od-dd-btn:focus-visible {
+            outline: 2px solid var(--sparkle);
+            outline-offset: 1px;
+        }
         .od-sel {
             display: flex;
             flex: none;
@@ -720,6 +724,32 @@
         /* 數量／閒置欄表頭不可被裝備艦欄壓到省略：改 flex，項目保有內容寬度。 */
         table.od.od-hv th:not(.n):not(.h) .od-head { display: flex; justify-content: center; }
         table.od.od-hv th:not(.n):not(.h) .od-label { overflow: visible; }
+        /* 配裝檢視（三欄固定版面免橫捲）：捲軸固定佔 10px，可用寬度 341px。
+           覆寫 width: 100% 讓 table-layout: fixed 生效，欄寬寫在 thead th。
+           裝備欄 224px＝5×36px 一般槽＋31px 增設槽＋5×1px 間距（216px）＋左右內距 4px×2。 */
+        table.od.od-lv { width: 100%; table-layout: fixed; }
+        table.od.od-lv th,
+        table.od.od-lv td { padding: 3px 4px; }
+        table.od.od-lv th.n,
+        table.od.od-lv td.n { width: auto; max-width: none; }
+        table.od.od-lv th.lv,
+        table.od.od-lv td.lv { padding: 3px 3px; }
+        table.od.od-lv th.lv { width: 30px; }
+        table.od.od-lv th.lv .od-head { display: flex; justify-content: center; }
+        table.od.od-lv th.lv .od-label { overflow: visible; }
+        table.od.od-lv th.eq { width: 224px; cursor: default; }
+        table.od.od-lv th.eq:hover { color: var(--dim); }
+        table.od.od-lv th.eq,
+        table.od.od-lv td.eq { text-align: left; }
+        table.od.od-lv th.eq .od-head { display: flex; justify-content: flex-start; }
+        /* 調度表 .chips 獨立於編成列 .ship-gear-row > .chips（221px），不寫死寬度由 nowrap chip 自然撐出 216px。 */
+        table.od.od-lv td.eq .chips {
+            flex: none;
+            gap: 1px;
+            height: 16px;
+            min-height: 16px;
+            overflow: visible;
+        }
 
         h3 {
             margin: 12px 0 6px;
@@ -2676,6 +2706,7 @@
             overflow: visible;
         }
 
+        table.od.od-lv td.eq .chip,
         .ship-gear-row .chip {
             height: 16px;
             min-height: 16px;
@@ -2683,18 +2714,22 @@
             padding-bottom: 0;
         }
 
+        table.od.od-lv td.eq .chip:not(.ex),
         .ship-gear-row .chip:not(.ex) {
             width: 36px;
             min-width: 36px;
             max-width: 36px;
         }
 
+        table.od.od-lv td.eq .chip.ex,
         .ship-gear-row .chip.ex {
             width: 31px;
             min-width: 31px;
             max-width: 31px;
         }
 
+        table.od.od-lv td.eq .chip:not(.ex) > .g-icon,
+        table.od.od-lv td.eq .chip:not(.ex) > .g-icon-slot,
         .ship-gear-row .chip:not(.ex) > .g-icon,
         .ship-gear-row .chip:not(.ex) > .g-icon-slot {
             width: 14px;
@@ -2703,6 +2738,8 @@
             max-width: 14px;
         }
 
+        table.od.od-lv td.eq .chip.ex > .g-icon,
+        table.od.od-lv td.eq .chip.ex > .g-icon-slot,
         .ship-gear-row .chip.ex > .g-icon,
         .ship-gear-row .chip.ex > .g-icon-slot {
             width: 12px;
@@ -2711,18 +2748,21 @@
             max-width: 12px;
         }
 
+        table.od.od-lv td.eq .chip:not(.ex) > .r-col,
         .ship-gear-row .chip:not(.ex) > .r-col {
             width: 19px;
             min-width: 19px;
             max-width: 19px;
         }
 
+        table.od.od-lv td.eq .chip.ex > b,
         .ship-gear-row .chip.ex > b {
             width: 11px;
             min-width: 11px;
             max-width: 11px;
         }
 
+        table.od.od-lv td.eq .chip .r-col,
         .ship-gear-row .chip .r-col {
             height: 14px;
             min-height: 14px;
@@ -2731,18 +2771,22 @@
             gap: 0;
         }
 
+        table.od.od-lv td.eq .chip .r-top,
         .ship-gear-row .chip .r-top {
             height: 7px;
             line-height: 7px;
             align-items: center;
         }
 
+        table.od.od-lv td.eq .chip .r-top u,
+        table.od.od-lv td.eq .chip .r-top b,
         .ship-gear-row .chip .r-top u,
         .ship-gear-row .chip .r-top b {
             font-size: 7px;
             line-height: 7px;
         }
 
+        table.od.od-lv td.eq .chip .r-col .oc,
         .ship-gear-row .chip .r-col .oc {
             height: 6px;
             font-size: 7px;
@@ -6325,7 +6369,9 @@
                 background: color-mix(in srgb, var(--dmg-major) 18%, var(--panel));
             }
 
-            #header #points[aria-expanded="true"] {
+            #header #points[aria-expanded="true"],
+            .od-pill.on,
+            .od-dd-btn.on {
                 background: color-mix(in srgb, var(--brass) 14%, var(--panel));
             }
         }
