@@ -19,6 +19,8 @@
   <艦名>は不可／以降は不可／は曜日が異なる／以降は曜日が異なる／まで同じ／は更新先が異なる（忽略），
   艦名可用 ・ 或 / 並列，缺艦名的相對寫法（改二は不可、乙…）以本列基準艦的名稱補全。
 
+同一次執行也產生 utils/akashi-cost-data.ts（配方，見 cost.py）；配方有未配對名稱或配對歧義時以非零碼結束。
+
 只在開發者更新資料時手動執行；擴充執行時不連網。每個來源 1 個請求，快取在
 tools/akashi-schedule/.cache/（不進 git）。
 
@@ -308,7 +310,8 @@ def resolve_item(master: Master, item: str, prefix_sources: list[str], note: str
     return list(next(iter(found)))
 
 
-def expand(master: Master, entry: Entry, ids: list[int]) -> set[int]:
+def expand(master: Master, entry: Entry, ids: list[int], different: set[int] | None = None) -> set[int]:
+    """二番艦記載涵蓋的艦 id。「は更新先が異なる」不影響涵蓋範圍；傳入 different 時把點名的形態收進去（配方產生器用）。"""
     covered: set[int] = set()
     for sid in ids:
         covered |= master.desc(sid)
@@ -317,7 +320,7 @@ def expand(master: Master, entry: Entry, ids: list[int]) -> set[int]:
         if not match:
             raise ValueError(f'未知的 tooltip 寫法：「{note}」（{entry.gear} / {entry.base}）')
         kind = match['kind']
-        if kind == 'は更新先が異なる':
+        if kind == 'は更新先が異なる' and different is None:
             continue
         targets: list[int] = []
         sources = [entry.base or '']
@@ -325,6 +328,9 @@ def expand(master: Master, entry: Entry, ids: list[int]) -> set[int]:
             hit = resolve_item(master, item, sources, note)
             targets += hit
             sources = [entry.base or '', master.ship_name[hit[0]]]
+        if kind == 'は更新先が異なる':
+            different.update(targets)
+            continue
         subtree: set[int] = set().union(*(master.desc(t) for t in targets))
         if kind == 'まで同じ':
             covered -= subtree - set(targets)
@@ -333,6 +339,15 @@ def expand(master: Master, entry: Entry, ids: list[int]) -> set[int]:
         else:
             covered -= set(targets)
     return covered
+
+
+def specific_items(master: Master, cand: list[tuple]) -> list[tuple]:
+    """涵蓋同一艦的記載中只留最具體者；項目為（記載, 基準艦 ids, 涵蓋, 原始涵蓋, ...），只讀前兩個欄位。"""
+
+    def strictly_deeper(a, b) -> bool:  # a 比 b 更具體
+        return any(x in master.desc(y) and y not in master.desc(x) for x in a[1] for y in b[1])
+
+    return [c for c in cand if not any(strictly_deeper(o, c) for o in cand if o is not c)]
 
 
 def build_wiki(master: Master, entries: list[Entry], unmatched_ships: set[str]) -> dict[str, dict[int, int]]:
@@ -362,12 +377,7 @@ def build_wiki(master: Master, entries: list[Entry], unmatched_ships: set[str]) 
         helpers = [it for it in items if it[0].base is not None]
         # 深度比較用原始涵蓋：較具體的記載用註記把某形態排除（〇〇は不可）時，該形態不能退回較淺的記載而被加回。
         for sid in {s for it in helpers for s in it[2]}:
-            cand = [it for it in helpers if sid in it[3]]
-
-            def strictly_deeper(a, b) -> bool:  # a 比 b 更具體
-                return any(x in master.desc(y) and y not in master.desc(x) for x in a[1] for y in b[1])
-
-            keep = [c for c in cand if not any(strictly_deeper(o, c) for o in cand if o is not c)]
+            keep = specific_items(master, [it for it in helpers if sid in it[3]])
             bits = 0
             for entry, _, covered, _ in keep:
                 if sid in covered:
@@ -478,7 +488,7 @@ def main() -> None:
     for gid in sorted(merged):
         pairs = ','.join(f'[{sid},{bits}]' for sid, bits in sorted(merged[gid].items()))
         rows.append(f'[{gid},[{pairs}]]')
-    OUT.write_text(
+    schedule_text = (
         '// 改修日程資料（純資料，無 chrome.*）。\n'
         '//\n'
         '// **本檔由 tools/akashi-schedule/generate.py 產生，請勿手改**——來源為 wikiwiki.jp/kancolle 改修表\n'
@@ -517,10 +527,21 @@ def main() -> None:
         ' * 起點取 api_mst_shipupgrade 的 api_original_ship_id；沒有該筆時沿 api_aftershipid 往回推。\n'
         ' * 步數沿改造與改装換型邊算（不能用 master id 大小判斷先後：例 金剛改 209 → 金剛改二 149）。\n'
         ' */\n'
-        f'export const AKASHI_HELPER_BASE: readonly (readonly [number, number, number])[] = [{helper_base}];\n',
-        encoding='utf-8',
+        f'export const AKASHI_HELPER_BASE: readonly (readonly [number, number, number])[] = [{helper_base}];\n'
     )
-    print(f'{OUT.relative_to(ROOT)}：{len(merged)} 件裝備')
+    # 只有產生日期不同時保留舊檔，避免資料沒變卻每天出現差異。
+    date_free = lambda text: re.sub(r"generatedAt: '[\d-]+'", '', text)
+    if OUT.exists() and date_free(OUT.read_text(encoding='utf-8')) == date_free(schedule_text):
+        print(f'{OUT.relative_to(ROOT)}：{len(merged)} 件裝備（內容未變，保留原檔）')
+    else:
+        OUT.write_text(schedule_text, encoding='utf-8')
+        print(f'{OUT.relative_to(ROOT)}：{len(merged)} 件裝備')
+
+    # 與日程共用 start2 對照與別名表；generate.py 以腳本執行時模組名是 __main__，先登記，免得 cost.py 重載一份
+    sys.modules.setdefault('generate', sys.modules[__name__])
+    import cost
+    if cost.run(page, master, wiki_modified, wiki_caps, wiki):
+        sys.exit('改修配方有未配對或歧義的項目，見上方報告')
 
 
 if __name__ == '__main__':
