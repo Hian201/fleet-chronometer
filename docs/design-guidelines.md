@@ -968,8 +968,7 @@ header 固定 39px、單行：提督名＋Lv、艦數、裝備數、相機鈕。
 
 ### 7.4.1 戰鬥扣血顯示
 
-設計比較的離線預覽在 `.preview/panel-hp-damage-proposal.html`（「方案 D」兩個視窗）；契約測試在
-`tests/fleet-layout.test.ts`（版面）與 `tests/battle-hp-delta.test.ts`（生命週期）。
+契約測試在 `tests/fleet-layout.test.ts`（版面）與 `tests/battle-hp-delta.test.ts`（生命週期）。
 
 **血條四層**（`.hpbar` 寬高與 75%／50%／25% 刻度不變），由下而上：
 
