@@ -745,18 +745,20 @@ TERMS AND CONDITIONS FOR COPYING, DISTRIBUTION AND MODIFICATION
 
 ---
 
-## 12. 改修日程資料 (Akashi workshop schedule)
+## 12. 改修日程與成本資料 (Akashi workshop schedule and costs)
 
 - **用途**：`utils/akashi-schedule-data.ts`（由 `tools/akashi-schedule/generate.py` 產生）的「裝備 × 曜日 × 第一艦隊
   二番艦」可改修對照，由 `utils/akashi-schedule.ts` 查詢。
+  改修試算的離線配方分析另取來源 2 的逐星消耗、更新條件與產出星級。來源 1 僅用於日程。
 - **來源 1**：KC3Kai `src/data/akashi.json` — https://github.com/KC3Kai/KC3Kai ，固定 commit
   `a8a828a907169c833dfe828f38bb2c262aa499a1`（上游自 2025-06-04 起未更新）。MIT License，
   Copyright (c) 2015-2026 dragonjet。用於交叉比對與補 wiki 缺的條目；該檔以「明石」「明石改」出現在清單內表示
   當天明石單獨即可，已與來源 2 逐日核對一致後換成單獨標記。
 - **來源 2（主要）**：wikiwiki.jp/kancolle「改修表」（日文「艦隊これくしょん -艦これ- 攻略 Wiki*」）——
-  https://wikiwiki.jp/kancolle/%E6%94%B9%E4%BF%AE%E8%A1%A8 ，取得日 2026-11-16，頁面
-  Last-modified 2026-11-16 12:10:08。只取數值事實（哪件裝備在哪個曜日、搭配哪艘二番艦可改修，以及頁面
-  「表の読み方」載明的改造形態展開規則），不複製表格文字、版面或說明；艦名、裝備名依
+  https://wikiwiki.jp/kancolle/%E6%94%B9%E4%BF%AE%E8%A1%A8 ，取得日 2026-11-24（依本機快取建立日期），頁面
+  Last-modified 2026-11-24 23:38:03。取用裝備、曜日、二番艦與改造形態適用條件、改修上限、
+  各星級的燃料／彈藥／鋼材／鋁土、一般及確實化的開發與改修資材、消耗裝備與道具數量、更新分支及
+  產出星級等遊戲事實。不複製表格文字、版面或說明。艦名、裝備名依
   `samples/start2-master.json` 換成 master id。
 - **性質**：clean-room，只取遊戲機制事實；未複製任何程式碼。
 - **授權**：KC3Kai 部分為 MIT License（全文見文末）；wiki 部分為事實性資料，未轉載其文字著作。
