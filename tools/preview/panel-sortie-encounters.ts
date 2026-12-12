@@ -106,14 +106,14 @@ const LANGS: Lang[] = ['zh-TW', 'en', 'ja'];
 const rows = LANGS.map(lang => `<div class="pv-row">${scenes(lang).map(([id, html]) => win(lang, id, html)).join('')}</div>`).join('');
 
 const extraCss = `
-body { margin: 0; padding: 12px; background: var(--bg); color: var(--text); font-family: system-ui, sans-serif; }
-.pv-row { display: flex; gap: 12px; margin-bottom: 14px; overflow-x: auto; }
-.pv-win { width: 370px; min-width: 370px; }
-.pv-label { font-size: 11px; color: var(--dim); margin-bottom: 4px; }
-.pv-app { width: 370px; border: 1px solid var(--line); border-radius: 6px; background: var(--bg); overflow: hidden; }
-.pv-measure { font-size: 11px; color: var(--dim); padding: 3px 2px; }
+body { margin: 0; padding: 13.2px; background: var(--bg); color: var(--text); font-family: system-ui, sans-serif; }
+.pv-row { display: flex; gap: 13.2px; margin-bottom: 15.4px; overflow-x: auto; }
+.pv-win { width: 407px; min-width: 407px; }
+.pv-label { font-size: 12.1px; color: var(--dim); margin-bottom: 4.4px; }
+.pv-app { width: 407px; border: 1px solid var(--line); border-radius: 6.6px; background: var(--bg); overflow: hidden; }
+.pv-measure { font-size: 12.1px; color: var(--dim); padding: 3.3px 2px; }
 .pv-measure.over { color: var(--dmg-major); }
-.pv-bar { margin-bottom: 10px; }
+.pv-bar { margin-bottom: 11px; }
 `;
 
 const page = `<!doctype html>

@@ -1,5 +1,5 @@
 // panel-factory 預覽的瀏覽器端入口：以正式 mountFactoryTabs 掛在正式面板骨架上，
-// 每個情境各一個 370×850 假窗，並把各情境實際量到的高度寫進 #measure 供 Node 端讀取。
+// 每個情境各一個 407×935 假窗，並把各情境實際量到的高度寫進 #measure 供 Node 端讀取。
 import { mountFactoryTabs } from '../../entrypoints/panel/factory-today';
 import { AKASHI_SCHEDULE } from '../../utils/akashi-schedule-data';
 import { IMPROVE_PINS_KEY, PANEL_IMPROVE_CAT_KEY } from '../../utils/improve-pins';
@@ -76,7 +76,7 @@ const measure: Record<string, unknown>[] = [];
 for (const scene of scenes) {
     const app = document.createElement('section');
     app.className = 'pv-app';
-    app.innerHTML = `<h2 class="pv-title">${scene.title}</h2><div class="pv-stub pv-top">header＋分頁列（≈70px）</div><div id="tabpanel" class="has-factory"></div><div class="pv-stub pv-bottom">編成區（其餘高度，不得被推動）</div>`;
+    app.innerHTML = `<h2 class="pv-title">${scene.title}</h2><div class="pv-stub pv-top">header＋分頁列（≈77px）</div><div id="tabpanel" class="has-factory"></div><div class="pv-stub pv-bottom">編成區（其餘高度，不得被推動）</div>`;
     const panel = app.querySelector<HTMLElement>('#tabpanel')!;
     panel.append(template.content.cloneNode(true));
     const root = panel.querySelector<HTMLElement>('#tab-factory')!;
@@ -132,7 +132,7 @@ for (const scene of scenes) {
         todayPageHeight: root.querySelector<HTMLElement>('#factory-page-today')!.offsetHeight,
         catBarHeight: catBarEl.offsetHeight, catBarOverflow: catBarEl.scrollWidth > catBarEl.clientWidth + 1 ? 1 : 0, catBtnOverflow: catOverflow,
         listClient: list.clientHeight, listScroll: list.scrollHeight,
-        rowCount: rows.length, wrappedRows: rows.filter(row => row.offsetHeight > 26).length, maxRowHeight: Math.max(0, ...rows.map(row => row.offsetHeight)),
+        rowCount: rows.length, wrappedRows: rows.filter(row => row.offsetHeight > 28.6).length, maxRowHeight: Math.max(0, ...rows.map(row => row.offsetHeight)),
         footHeight: root.querySelector<HTMLElement>('.fac-today-foot')!.offsetHeight,
         truncatedRows: rows.filter(row => [...row.querySelectorAll<HTMLElement>('.fac-t-name, .fac-t-ships, .fac-h')].some(el => el.scrollWidth > el.clientWidth + 1)).length, headOverflow: clipped('.fac-today-title'),
         sideOverlap: rows.filter(row => row.querySelector('.fac-t-side') && row.querySelector('.fac-t-gear')!.getBoundingClientRect().right > row.querySelector('.fac-t-side')!.getBoundingClientRect().left).length,

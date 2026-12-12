@@ -1,11 +1,11 @@
 // 面板「工廠」分頁（子分頁：今日改修）的離線預覽：打包正式 entrypoints/panel/factory-today.ts，
-// 掛在正式面板 index.html 的 #tab-factory 骨架與 <style> 上，每個情境一個 370×850 假窗（§7.5）。
+// 掛在正式面板 index.html 的 #tab-factory 骨架與 <style> 上，每個情境一個 407×935 假窗（§7.5）。
 // 資料：samples/start2-master.json＋samples/slot_to_port.json（真實封包）；sample 的 port 沒有裝備庫，
 // 持有的裝備是預覽專用的假資料（見 panel-factory-entry.ts）。
 //
 //   npx vite-node --config vitest.config.ts tools/preview/panel-factory.ts
 //   → .preview/panel-factory{,-en,-ja}.html（共用 .preview/panel-factory.bundle.js）
-//   並以本機 headless Chrome 開這三頁，印出各情境在 270px #tabpanel 內的實際高度。
+//   並以本機 headless Chrome 開這三頁，印出各情境在 297px #tabpanel 內的實際高度。
 import { build } from 'esbuild';
 import { execFileSync } from 'node:child_process';
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
@@ -28,16 +28,16 @@ const bundle = await build({
 mkdirSync(resolve(root, '.preview'), { recursive: true });
 writeFileSync(resolve(root, '.preview/panel-factory.bundle.js'), bundle.outputFiles[0].text);
 
-// §7.5：預覽頁必須覆寫 html/body 的高度與捲動；.pv-app 維持 370×850 且 overflow:hidden。
+// §7.5：預覽頁必須覆寫 html/body 的高度與捲動；.pv-app 維持 407×935 且 overflow:hidden。
 const frame = `
 html, body { height: auto; overflow: auto; }
-body { display: block; padding: 12px; }
-#stage { display: flex; flex-wrap: wrap; gap: 16px; align-items: flex-start; }
-.pv-app { position: relative; width: 370px; height: 850px; overflow: hidden; background: var(--bg); outline: 1px dashed var(--line); display: flex; flex-direction: column; }
-.pv-title { position: absolute; top: 0; left: 0; right: 0; z-index: 1; margin: 0; padding: 0 6px; font: 11px/16px system-ui, sans-serif; color: var(--dim); background: color-mix(in srgb, var(--bg) 85%, transparent); pointer-events: none; }
-.pv-stub { flex: none; box-sizing: border-box; display: flex; align-items: center; justify-content: center; font-size: 10px; color: var(--dim); border: 1px dashed var(--line); }
-.pv-top { height: 70px; padding-top: 14px; }
-.pv-app #tabpanel { flex: none; box-sizing: border-box; width: 370px; }
+body { display: block; padding: 13.2px; }
+#stage { display: flex; flex-wrap: wrap; gap: 17.6px; align-items: flex-start; }
+.pv-app { position: relative; width: 407px; height: 935px; overflow: hidden; background: var(--bg); outline: 1px dashed var(--line); display: flex; flex-direction: column; }
+.pv-title { position: absolute; top: 0; left: 0; right: 0; z-index: 1; margin: 0; padding: 0 6.6px; font: 12.1px/17.6px system-ui, sans-serif; color: var(--dim); background: color-mix(in srgb, var(--bg) 85%, transparent); pointer-events: none; }
+.pv-stub { flex: none; box-sizing: border-box; display: flex; align-items: center; justify-content: center; font-size: 11px; color: var(--dim); border: 1px dashed var(--line); }
+.pv-top { height: 77px; padding-top: 15.4px; }
+.pv-app #tabpanel { flex: none; box-sizing: border-box; width: 407px; }
 .pv-bottom { flex: 1; }`;
 
 const langs = [['zh-TW', 'panel-factory.html'], ['en', 'panel-factory-en.html'], ['ja', 'panel-factory-ja.html']] as const;
@@ -60,7 +60,7 @@ else {
         const raw = dom.match(/<pre id="measure"[^>]*>([\s\S]*?)<\/pre>/)?.[1];
         if (!raw) { console.log(`${lang}: 沒有量到資料（頁面腳本未執行）`); continue; }
         const rows = JSON.parse(raw.replace(/&quot;/g, '"').replace(/&amp;/g, '&')) as Record<string, number | string>[];
-        console.log(`\n[${lang}] #tabpanel 釘死 270px；panelHeight／panelScrollHeight 必須都是 270`);
+        console.log(`\n[${lang}] #tabpanel 釘死 297px；panelHeight／panelScrollHeight 必須都是 297`);
         console.table(rows);
     }
 }

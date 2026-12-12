@@ -20,9 +20,9 @@ import { setLang, t } from '../../utils/ui-i18n';
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '../..');
 setLang('zh-TW');
 
-// LBAS 區塊與 #fleets 共用同一塊可用高度：850 窗高扣掉 header／分頁列／#tabpanel 270px／
+// LBAS 區塊與 #fleets 共用同一塊可用高度：935 窗高扣掉 header／分頁列／#tabpanel 297px／
 // #fleetnav 之後約此數。超過就是實機要捲動的量。
-const BUDGET = 440;
+const BUDGET = 484;
 
 // 面板的兩支符號函式（與 panel/main.ts 同一份轉寫；那邊是 module-local 不能匯入）
 const alvMark = (alv: number) =>
@@ -114,10 +114,10 @@ const faceSvg = (kind: 'tired' | 'exhausted') => `<svg class="cond-face" viewBox
 </svg>`;
 
 const COND_STYLES: Record<string, { title: string; note: string; render: CondStyle }> = {
-    // 現況：三語字典各一條，且雙欄下「疲勞」兩字吃掉中隊名約 30px
+    // 現況：三語字典各一條，且雙欄下「疲勞」兩字吃掉中隊名約 33px
     text: {
         title: '（舊版）文字',
-        note: '「疲勞」文字。需要三語字典，且在雙欄下吃掉中隊名約 30px 寬。已改為 B。',
+        note: '「疲勞」文字。需要三語字典，且在雙欄下吃掉中隊名約 33px 寬。已改為 B。',
         render: c => (condLabel(c) ? `<span class="sq-cond cond-${condState(c)}">${condLabel(c)}</span>` : ''),
     },
     emoji: {
@@ -192,7 +192,7 @@ function condColumn(key: string): string {
       <div class="pv-title">${s.title}</div>
       <div class="pv-note">${s.note}</div>
       <div class="pv-frame"><div class="air-bases">${card(COND_DEMO, s.render)}</div></div>
-      <div class="pv-zoom"><span>放大 3×（實機是 11px，先確認縮到那麼小還讀得出來）</span>
+      <div class="pv-zoom"><span>放大 3×（實機是 12.1px，先確認縮到那麼小還讀得出來）</span>
         <div class="pv-zoom-in"><div class="air-bases">${card(COND_DEMO, s.render)}</div></div>
       </div>
     </div>`;
@@ -203,47 +203,47 @@ const css = panelHtml.slice(panelHtml.indexOf('<style>') + 7, panelHtml.indexOf(
 
 const page = `<!doctype html><html lang="zh-TW"><head><meta charset="utf-8">
 <title>基地航空隊版面預覽</title><style>${css}
-body { padding: 16px; background: var(--bg); }
-.pv-intro { color: var(--dim); font-size: 12px; max-width: 900px; line-height: 1.7; }
+body { padding: 17.6px; background: var(--bg); }
+.pv-intro { color: var(--dim); font-size: 13.2px; max-width: 990px; line-height: 1.7; }
 .pv-intro b { color: var(--text); }
-.pv-cols { display: flex; gap: 18px; align-items: flex-start; flex-wrap: wrap; margin-top: 14px; }
-.pv-col { width: 420px; }
-.pv-title { font-size: 13px; font-weight: 600; color: var(--brass); margin-bottom: 2px; }
-.pv-note { font-size: 11px; color: var(--dim); min-height: 32px; line-height: 1.5; }
-/* 面板實寬 420px；虛線＝可用高度上限 */
-.pv-frame { position: relative; width: 420px; border: 1px solid var(--line); }
+.pv-cols { display: flex; gap: 19.8px; align-items: flex-start; flex-wrap: wrap; margin-top: 15.4px; }
+.pv-col { width: 462px; }
+.pv-title { font-size: 14.3px; font-weight: 600; color: var(--brass); margin-bottom: 2px; }
+.pv-note { font-size: 12.1px; color: var(--dim); min-height: 35.2px; line-height: 1.5; }
+/* 面板實寬 462px；虛線＝可用高度上限 */
+.pv-frame { position: relative; width: 462px; border: 1px solid var(--line); }
 /* 高度驗收欄：框本身至少畫到可用高度線，否則那條線會落到框外、橫穿下方文字 */
 .pv-frame.limit { min-height: ${BUDGET + 24}px; }
 .pv-limit { position: absolute; left: 0; right: 0; top: ${BUDGET}px; border-top: 2px dashed var(--dmg-major);
             pointer-events: none; }
-.pv-limit span { position: absolute; right: 2px; top: 2px; font-size: 10px; color: var(--dmg-major); }
-.pv-measure { font-size: 11px; color: var(--dim); margin-top: 6px; font-variant-numeric: tabular-nums; }
+.pv-limit span { position: absolute; right: 2px; top: 2px; font-size: 11px; color: var(--dmg-major); }
+.pv-measure { font-size: 12.1px; color: var(--dim); margin-top: 6.6px; font-variant-numeric: tabular-nums; }
 .pv-measure b { color: var(--text); }
 .pv-measure.over b { color: var(--dmg-major); }
-.pv-h2 { color: var(--brass); font-size: 14px; margin: 26px 0 4px; border-top: 1px solid var(--line); padding-top: 18px; }
-.pv-navs { margin-top: 12px; }
-.pv-nav-row { display: flex; align-items: center; gap: 12px; margin-bottom: 6px; }
-.pv-nav-label { width: 200px; font-size: 11px; color: var(--dim); text-align: right; }
+.pv-h2 { color: var(--brass); font-size: 15.4px; margin: 28.6px 0 4.4px; border-top: 1px solid var(--line); padding-top: 19.8px; }
+.pv-navs { margin-top: 13.2px; }
+.pv-nav-row { display: flex; align-items: center; gap: 13.2px; margin-bottom: 6.6px; }
+.pv-nav-label { width: 220px; font-size: 12.1px; color: var(--dim); text-align: right; }
 /* 面板實寬，按鈕間距與換行壓力才是真的 */
-.pv-nav-row #fleetnav { width: 420px; }
-.pv-zoom { margin-top: 8px; font-size: 11px; color: var(--dim); }
-/* 3× 檢視：實機只有 11px，符號在那個尺寸下還能不能分辨才是重點。
+.pv-nav-row #fleetnav { width: 462px; }
+.pv-zoom { margin-top: 8.8px; font-size: 12.1px; color: var(--dim); }
+/* 3× 檢視：實機只有 12.1px，符號在那個尺寸下還能不能分辨才是重點。
    原點取右上角——疲勞標記在每格的最右端，從左上角放大會剛好把它裁掉。 */
-.pv-zoom-in { width: 420px; height: 280px; overflow: hidden; margin-top: 4px; }
-.pv-zoom-in .air-bases { width: 420px; transform: scale(3); transform-origin: 100% 0; }
+.pv-zoom-in { width: 462px; height: 308px; overflow: hidden; margin-top: 4.4px; }
+.pv-zoom-in .air-bases { width: 462px; transform: scale(3); transform-origin: 100% 0; }
 
 /* ── 落選候選的專屬 CSS（B 已搬進 panel/index.html，這裡不再重複定義） ── */
 /* A：emoji 用系統字形，字級要略降才不會比同列文字高 */
-.sq-cond.emoji { font-size: 10px; line-height: 1; }
+.sq-cond.emoji { font-size: 11px; line-height: 1; }
 /* C：色點（落選候選專用；必須限定在 .sq-cond.dot 底下，否則會蓋掉面板本身
    .sq-cond.mild .cond-dot 的空心點樣式） */
-.sq-cond.dot .cond-dot { display: inline-block; width: 6px; height: 6px; border-radius: 50%; background: currentColor; }
+.sq-cond.dot .cond-dot { display: inline-block; width: 6.6px; height: 6.6px; border-radius: 50%; background: currentColor; }
 </style></head>
 <body>
 <div class="pv-intro">
   <b>基地航空隊版面驗收</b>——面板 markup 與 CSS 原樣，假資料取遊戲中最長的中隊名並含機數
-  耗損／疲勞標記。紅色虛線＝可用高度（850 窗高扣掉 header／分頁／<code>#tabpanel</code>
-  270px／<code>#fleetnav</code>）。<b>越過虛線就是實機要捲動的量</b>；每欄下方是實測高度。
+  耗損／疲勞標記。紅色虛線＝可用高度（935 窗高扣掉 header／分頁／<code>#tabpanel</code>
+  297px／<code>#fleetnav</code>）。<b>越過虛線就是實機要捲動的量</b>；每欄下方是實測高度。
 </div>
 <div class="pv-cols">
 ${column('full', '最壞情況：三隊 × 四中隊全配備', '三隊全滿、名稱全長、全部帶改修/熟練標記。這一欄不越線才算過。', [BASE1, BASE2, BASE3_FULL])}
@@ -254,7 +254,7 @@ ${column('mixed', '常見情況：含未配備與待機隊', '第三隊只配兩
 <div class="pv-intro">
   遊戲內是三段：<b>cond 30–46 無標記／20–29 黃臉／0–19 紅臉</b>；封包的 <code>api_cond</code>
   已經是對應的狀態碼（1=無／2=黃／3=紅），顯示層只是換符號。示範用的一隊四個中隊剛好各擺
-  一種狀態（無／黃／紅／紅＋機數耗損 9/18）。每欄下方是 3× 放大版——<b>實機只有 11px，
+  一種狀態（無／黃／紅／紅＋機數耗損 9/18）。每欄下方是 3× 放大版——<b>實機只有 12.1px，
   縮到那個尺寸還分得出黃紅兩段才算數</b>。
 </div>
 <div class="pv-cols">

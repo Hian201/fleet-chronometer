@@ -1,5 +1,5 @@
 // 面板「出擊」分頁演習畫面的離線預覽（開發用，不進擴充 bundle）。
-// 套正式面板 CSS 與 entrypoints/panel/practice.ts 的同一組字串函式，量測 270px 資訊區是否捲動、各列是否溢出。
+// 套正式面板 CSS 與 entrypoints/panel/practice.ts 的同一組字串函式，量測 297px 資訊區是否捲動、各列是否溢出。
 // 對手資料取自 samples/practice-list-after-battles.json 的形狀（api_state 0／3／0／0／6、
 // 勳章 0／0／18／0／1、旗艦 369／538／187／156／911）；提督名與留言為假資料。
 //
@@ -85,23 +85,23 @@ function battleHtml(lang: Lang, player: BattleShipView[], enemy: BattleShipView[
 
 const pageCss = `
 html,body{overflow:auto!important;height:auto!important}
-body{display:block;margin:0;padding:16px;background:var(--bg);color:var(--text);font-family:system-ui,sans-serif}
-.cells{display:flex;flex-wrap:wrap;gap:20px;align-items:flex-start}
-.cell h3{margin:0 0 4px;color:var(--dim);font-size:11px;font-weight:500;width:370px}
-.pv-app{width:370px;border:1px solid var(--line);background:var(--bg);overflow:hidden}
-.pv-head{height:39px;border-bottom:1px solid var(--line);background:var(--panel)}
-.pv-fleetnav{height:32px;line-height:32px;padding:0 10px;color:var(--dim);font-size:10px;border-top:1px solid var(--line)}
-.pv-battle-stub{margin-top:1px;height:181px;border:1px dashed var(--line);color:var(--dim);font-size:10.5px;padding:8px;box-sizing:border-box}
-.pv-rail-stub{border:1px dashed var(--line);color:var(--dim);font-size:10px;display:flex;align-items:center;justify-content:center}
-.probe{margin:4px 0 0;color:var(--dim);font-size:10.5px;width:370px}.probe.bad{color:#e05555}
-.group{margin:0 0 6px;font-size:13px;color:var(--text)}
-section.wrap{margin-bottom:28px}`;
+body{display:block;margin:0;padding:17.6px;background:var(--bg);color:var(--text);font-family:system-ui,sans-serif}
+.cells{display:flex;flex-wrap:wrap;gap:22px;align-items:flex-start}
+.cell h3{margin:0 0 4.4px;color:var(--dim);font-size:12.1px;font-weight:500;width:407px}
+.pv-app{width:407px;border:1px solid var(--line);background:var(--bg);overflow:hidden}
+.pv-head{height:42.9px;border-bottom:1px solid var(--line);background:var(--panel)}
+.pv-fleetnav{height:35.2px;line-height:35.2px;padding:0 11px;color:var(--dim);font-size:11px;border-top:1px solid var(--line)}
+.pv-battle-stub{margin-top:1px;height:199.1px;border:1px dashed var(--line);color:var(--dim);font-size:11.6px;padding:8.8px;box-sizing:border-box}
+.pv-rail-stub{border:1px dashed var(--line);color:var(--dim);font-size:11px;display:flex;align-items:center;justify-content:center}
+.probe{margin:4.4px 0 0;color:var(--dim);font-size:11.6px;width:407px}.probe.bad{color:#e05555}
+.group{margin:0 0 6.6px;font-size:14.3px;color:var(--text)}
+section.wrap{margin-bottom:30.8px}`;
 
 // 量測：資訊區不得出現捲軸、各列內容不得溢出列寬。
 const probe = `<script>document.querySelectorAll('.cell').forEach(cell=>{const bad=[];
 const tp=cell.querySelector('.pv-tabpanel');if(tp.scrollHeight>tp.clientHeight+0.5)bad.push('資訊區需捲動 '+tp.scrollHeight+'px');
 cell.querySelectorAll('.pr-row,.pr-head,.s-header,.pr-night,.pr-need,#tabs').forEach(r=>{if(r.scrollWidth>r.clientWidth+0.5)bad.push((r.className||r.id)+' 溢出')});
-const p=cell.querySelector('.probe');p.textContent=bad.length?bad.join('、'):'270px 內無捲動、無溢出';p.classList.toggle('bad',bad.length>0)});</script>`;
+const p=cell.querySelector('.probe');p.textContent=bad.length?bad.join('、'):'297px 內無捲動、無溢出';p.classList.toggle('bad',bad.length>0)});</script>`;
 
 function page(theme: 'dark' | 'light') {
     const doneAll = opponents.map(o => ({ ...o, result: o.result ?? 'A' }));

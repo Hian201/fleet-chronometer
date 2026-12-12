@@ -50,17 +50,18 @@ describe('調度表格欄位對齊', () => {
 
     it('艦娘配裝表格使用固定版面免橫捲，裝備欄寬與 chip 尺寸保持一致', () => {
         expect(css).toMatch(/table\.od\.od-lv\s*\{\s*width:\s*100%;\s*table-layout:\s*fixed;/);
-        expect(css).toMatch(/table\.od\.od-lv th\.lv\s*\{\s*width:\s*30px;\s*\}/);
+        expect(css).toMatch(/table\.od\.od-lv th\.lv\s*\{\s*width:\s*33px;\s*\}/);
         expect(css).toMatch(/table\.od\.od-lv th\.lv \.od-label\s*\{\s*overflow:\s*visible;\s*\}/);
         expect(css).toMatch(/table\.od\.od-lv th\.n,\s*table\.od\.od-lv td\.n\s*\{\s*width:\s*auto;\s*max-width:\s*none;\s*\}/);
         const chipsRule = css.match(/table\.od\.od-lv td\.eq \.chips\s*\{([^}]*)\}/)?.[1] ?? '';
         expect(chipsRule).not.toMatch(/\bwidth\s*:/);
 
-        const eqW = Number(css.match(/table\.od\.od-lv th\.eq\s*\{[^}]*width:\s*(\d+)px;/)?.[1]);
-        const chipW = Number(css.match(/\.ship-gear-row \.chip:not\(\.ex\)\s*\{[^}]*width:\s*(\d+)px;/)?.[1]);
-        const exW = Number(css.match(/\.ship-gear-row \.chip\.ex\s*\{[^}]*width:\s*(\d+)px;/)?.[1]);
-        // 5 格一般槽 + 1 格補強增設 + 5 個 1px 間距 + 左右內距 4px×2
-        expect(eqW).toBe(5 * chipW + exW + 5 + 8);
+        const eqW = Number(css.match(/table\.od\.od-lv th\.eq\s*\{[^}]*width:\s*([\d.]+)px;/)?.[1]);
+        const chipW = Number(css.match(/\.ship-gear-row \.chip:not\(\.ex\)\s*\{[^}]*width:\s*([\d.]+)px;/)?.[1]);
+        const exW = Number(css.match(/\.ship-gear-row \.chip\.ex\s*\{[^}]*width:\s*([\d.]+)px;/)?.[1]);
+        // 5 格一般槽 + 1 格補強增設 + 5 個 1px 間距 + 左右內距 4.4px×2
+        expect(Number.isFinite(eqW) && Number.isFinite(chipW) && Number.isFinite(exW)).toBe(true);
+        expect(eqW).toBeCloseTo(5 * chipW + exW + 5 + 2 * 4.4, 5);
     });
 
     it('hasEquipment 與共用 gearChip 在無搭載數時不輸出數字或變色標記', () => {

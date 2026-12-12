@@ -1,5 +1,5 @@
 // 由 panel-sortie.ts 傳入正式面板樣式、出擊場景與七艘編成。
-// 方案 A：頁首戰果按鈕只在情報總括勾選後出現；點開後托盤取代 #tabpanel（同為 270px），
+// 方案 A：頁首戰果按鈕只在情報總括勾選後出現；點開後托盤取代 #tabpanel（同為 297px），
 // 不覆蓋艦隊編成。收起時機（進點、新戰鬥封包）以面板外的「模擬進點」鈕示意。
 import { readFileSync, writeFileSync } from 'node:fs';
 import { resolve } from 'node:path';
@@ -253,13 +253,13 @@ export function writeMonthlySenkaPreview(root: string, lang: Lang, css: string, 
     const fullTitle = tFor(lang, 'senka.full');
     const html = `<!doctype html><html lang="${lang}"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
 <title>${esc(fullTitle)} · A</title><style>${css}
-html,body{height:auto;overflow:auto}body{display:block;padding:16px;background:var(--bg);color:var(--text)}
-main{width:max-content;max-width:100%;margin:auto}h1{font-size:20px;margin:0 0 6px}
-.controls,footer{display:flex;gap:12px;align-items:center;flex-wrap:wrap;margin:10px 0;max-width:370px}
-.controls label{display:inline-flex;align-items:center;gap:5px}select,.controls button{background:var(--panel);color:var(--text);border:1px solid var(--line);border-radius:4px;padding:4px}
-a{color:var(--sparkle)}.pv-app{position:relative;width:370px;height:850px;overflow:hidden;display:flex;flex-direction:column;background:var(--bg);outline:1px solid var(--line)}
+html,body{height:auto;overflow:auto}body{display:block;padding:17.6px;background:var(--bg);color:var(--text)}
+main{width:max-content;max-width:100%;margin:auto}h1{font-size:22px;margin:0 0 6.6px}
+.controls,footer{display:flex;gap:13.2px;align-items:center;flex-wrap:wrap;margin:11px 0;max-width:407px}
+.controls label{display:inline-flex;align-items:center;gap:5.5px}select,.controls button{background:var(--panel);color:var(--text);border:1px solid var(--line);border-radius:4.4px;padding:4.4px}
+a{color:var(--sparkle)}.pv-app{position:relative;width:407px;height:935px;overflow:hidden;display:flex;flex-direction:column;background:var(--bg);outline:1px solid var(--line)}
 [hidden]{display:none!important}.pv-app :focus-visible{outline:2px solid var(--sparkle);outline-offset:1px}
-.sn-case{display:flex;flex-direction:column;gap:4px;flex:1;min-height:0}.sn-case[hidden]{display:none}
+.sn-case{display:flex;flex-direction:column;gap:4.4px;flex:1;min-height:0}.sn-case[hidden]{display:none}
 .sn-body[hidden]{display:none}
 </style><main><h1>${esc(fullTitle)} · A</h1><small>${esc(p.fixture)}</small>
 <div class="controls"><label>${esc(p.scenario)}<select id="scenario">${p.scenarios.map(s => `<option>${esc(s)}</option>`).join('')}</select></label>

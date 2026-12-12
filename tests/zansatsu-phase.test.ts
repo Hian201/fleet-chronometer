@@ -379,12 +379,12 @@ describe('斬殺期量表 HTML', () => {
 
     it('斬殺期標籤不再是純白粗體大字', () => {
         const rule = panelHtml.match(/\.s-gauge-final\s*\{([^}]+)\}/)?.[1] ?? '';
-        expect(rule).toContain('font-size: 9px');
+        expect(rule).toContain('font-size: 9.9px');
         expect(rule).toContain('font-weight: 700');
         expect(rule).toContain('color: color-mix(');   // 淡金，不是純白
         expect(rule).not.toContain('font-weight: 800');
         expect(rule).not.toContain('color: #fff');
-        expect(rule).not.toContain('font-size: 11px');
+        expect(rule).not.toContain('font-size: 12.1px');
     });
 
     // 這是版面硬約束：量表所在的標題列一長高，整個編成就往下位移，而斬殺期正是最需要

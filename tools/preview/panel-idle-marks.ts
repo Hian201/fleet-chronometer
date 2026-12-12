@@ -1,4 +1,4 @@
-// 登出前閒置標記（docs/engineering/fleet-status.md「登出前閒置檢查」）：三語並排，量測圓點是否撐破 370px 內容寬。
+// 登出前閒置標記（docs/engineering/fleet-status.md「登出前閒置檢查」）：三語並排，量測圓點是否撐破 407px 內容寬。
 // 只畫三排標籤列；樣式與標記 HTML 取自正式面板，數值為假設情境。
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { dirname, resolve } from 'node:path';
@@ -42,20 +42,20 @@ function cell(lang: keyof typeof labels) {
 const pageCss = `
 /* 正式面板 html, body 為 overflow:hidden；預覽頁要能捲動。 */
 html,body{overflow:auto!important;height:auto!important}
-body{margin:0;padding:16px;background:var(--bg);color:var(--text);font-family:system-ui,sans-serif}
-.cells{display:flex;flex-wrap:wrap;gap:16px}
-.cell h3{margin:0 0 4px;color:var(--dim);font-size:11px;font-weight:500}
-.frame{width:370px;border:1px solid var(--line);background:var(--bg);overflow:hidden}
-.pad{padding:6px 8px}.gap{height:56px}
-.probe{margin:4px 0 0;color:var(--dim);font-size:10.5px}
+body{margin:0;padding:17.6px;background:var(--bg);color:var(--text);font-family:system-ui,sans-serif}
+.cells{display:flex;flex-wrap:wrap;gap:17.6px}
+.cell h3{margin:0 0 4.4px;color:var(--dim);font-size:12.1px;font-weight:500}
+.frame{width:407px;border:1px solid var(--line);background:var(--bg);overflow:hidden}
+.pad{padding:6.6px 8.8px}.gap{height:61.6px}
+.probe{margin:4.4px 0 0;color:var(--dim);font-size:11.6px}
 .probe.bad{color:#e05555}`;
 
-// 量測：每個按鈕的內容寬不得超過按鈕本身；整排不得超過 370px。
+// 量測：每個按鈕的內容寬不得超過按鈕本身；整排不得超過 407px。
 const probe = `<script>document.querySelectorAll('.cell').forEach(cell=>{const bad=[];
 cell.querySelectorAll('#tabs,.ledger-nav,.ledger-group-tabs').forEach(row=>{
 if(row.scrollWidth>row.clientWidth+0.5)bad.push('整排溢出');
 row.querySelectorAll('button').forEach(b=>{if(b.scrollWidth>b.clientWidth+0.5)bad.push((b.textContent||'').trim()+' 溢出')})});
-const p=cell.querySelector('.probe');p.textContent=bad.length?bad.join('、'):'370px 內無溢出';p.classList.toggle('bad',bad.length>0)});</script>`;
+const p=cell.querySelector('.probe');p.textContent=bad.length?bad.join('、'):'407px 內無溢出';p.classList.toggle('bad',bad.length>0)});</script>`;
 
 function page(theme: 'dark' | 'light') {
     return `<!doctype html><html lang="zh-TW" data-theme="${theme}"><head><meta charset="utf-8">

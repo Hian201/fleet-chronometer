@@ -496,8 +496,8 @@ async function openPanelWindow() {
   }
   await browser.windows.create({
     url: browser.runtime.getURL('/panel.html'),
-    // create 的 width 含外框；面板啟動時 fitPanelInnerWidth 會調整 popup，將內容區補到 370px。
-    // height 850 須容納標題列、固定 270px 資訊區、固定 165px 戰鬥列與七艘單行編成；
+    // create 的 width 含外框；面板啟動時 fitPanelInnerWidth 會調整 popup，將內容區補到 407px。
+    // height 須容納標題列、固定 297px 資訊區、固定 181.5px 戰鬥列與七艘單行編成；
     // 這個高度已按面板 CSS 的實際列高保留少量餘裕。
     // ⚠️ 此高度假設裝備列單行。若 .chips wrap 成兩行，單艘變高，第 7 艘會被裁掉——
     // 見 panel/index.html .chips／.chip 寬度預算註解，勿靠加高視窗掩蓋換行。

@@ -9,16 +9,16 @@ const css = panelHtml.slice(panelHtml.indexOf('<style>') + 7, panelHtml.indexOf(
 describe('遠征收益與門檻版面', () => {
     it('四項資源共用固定欄位，圖示和右對齊數字上下對齊', () => {
         expect(css).toMatch(/\.exped-resource-matrix\s*\{[^}]*table-layout:\s*fixed/);
-        expect(css).toMatch(/\.exped-resource-matrix col\.exped-resource-stub,[\s\S]*?width:\s*112px/);
-        expect(css).toMatch(/\.exped-resource-head \.m-icon\s*\{[^}]*width:\s*16px/);
+        expect(css).toMatch(/\.exped-resource-matrix col\.exped-resource-stub,[\s\S]*?width:\s*123\.2px/);
+        expect(css).toMatch(/\.exped-resource-head \.m-icon\s*\{[^}]*width:\s*17\.6px/);
         expect(css).toMatch(/\.exped-resource-head\s*\{[^}]*text-align:\s*right/);
-        expect(css).toMatch(/\.exped-resource-head\s*\{[^}]*padding:\s*0 4px !important/);
+        expect(css).toMatch(/\.exped-resource-head\s*\{[^}]*padding:\s*0 4\.4px !important/);
         expect(css).toMatch(/\.exped-resource-head \.m-icon\s*\{[^}]*margin-left:\s*auto/);
         expect(css).toMatch(/\.exped-resource-head \.m-icon\s*\{[^}]*margin-right:\s*0/);
         expect(css).not.toMatch(/\.exped-resource-head \.m-icon\s*\{[^}]*margin-inline:\s*auto/);
         expect(css).toMatch(/\.exped-resource-value\s*\{[^}]*text-align:\s*right/);
         expect(css).toMatch(/\.exped-resource-value\s*\{[^}]*font-variant-numeric:\s*tabular-nums/);
-        expect(css).toMatch(/\.exped-resource-value\s*\{[^}]*padding:\s*0 4px !important/);
+        expect(css).toMatch(/\.exped-resource-value\s*\{[^}]*padding:\s*0 4\.4px !important/);
         expect(panelMain).toContain("file: 'fuel'");
         expect(panelMain).toContain("file: 'ammo'");
         expect(panelMain).toContain("file: 'steel'");
@@ -52,8 +52,8 @@ describe('遠征收益與門檻版面', () => {
         expect(css).toMatch(/\.check-row \.grow\s*\{[^}]*overflow-wrap:\s*anywhere/);
         expect(css).toMatch(/\.check-row \.num\s*\{[^}]*text-align:\s*right/);
         expect(css).toMatch(/\.exped-tier-heading\s*\{[^}]*height:\s*auto/);
-        expect(css).toMatch(/\.exped-tier-heading\s*\{[^}]*font-size:\s*11px/);
-        expect(css).toMatch(/\.exped-tier-heading\s*\{[^}]*line-height:\s*15px/);
+        expect(css).toMatch(/\.exped-tier-heading\s*\{[^}]*font-size:\s*12\.1px/);
+        expect(css).toMatch(/\.exped-tier-heading\s*\{[^}]*line-height:\s*16\.5px/);
         expect(css).toMatch(/\.exped-tier-heading\s*\{[^}]*padding:\s*0/);
         expect(css).toMatch(/\.exped-tier-heading\s*\{[^}]*border:\s*0/);
         expect(panelMain).toContain("renderTier(t('exped.successThreshold'), rows, true)");

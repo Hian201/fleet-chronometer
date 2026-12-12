@@ -1,6 +1,6 @@
 // 面板「遠征」分頁離線預覽的場景資料：正式 panel/index.html 的 CSS、七船編成與各場景的遠征區
 // markup（標頭、收益、成功／大成功門檻）。本檔不輸出頁面；畫面由 panel-exped-editorial.ts 在
-// 370×850 假窗內渲染，三語、深淺主題與七船底緣的排版目標量測都在那裡。
+// 407×935 假窗內渲染，三語、深淺主題與七船底緣的排版目標量測都在那裡。
 //
 //   npx vite-node --config vitest.config.ts tools/preview/panel-exped-editorial.ts
 //   → .preview/panel-exped-editorial.html
@@ -12,7 +12,7 @@ import { setLang, t } from '../../utils/ui-i18n';
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '../..');
 setLang('zh-TW');
-export const FLEET_LAYOUT_GOAL = 730;
+export const FLEET_LAYOUT_GOAL = 803;
 
 const panelHtml = readFileSync(resolve(root, 'entrypoints/panel/index.html'), 'utf8');
 export const css = panelHtml.match(/<style>([\s\S]*?)<\/style>/)?.[1] ?? '';

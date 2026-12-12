@@ -606,13 +606,14 @@ function placeMenu(anchor: HTMLElement): void {
     menuEl.classList.toggle('od-menu-wide', openMenu?.kind === 'ctype');
     menuEl.hidden = false;
     const r = anchor.getBoundingClientRect();
-    const pad = 4;
+    const pad = 4.4;
     const mw = menuEl.offsetWidth;
     const mh = menuEl.offsetHeight;
     let left = r.left;
     let top = r.bottom + pad;
-    if (left + mw > window.innerWidth - 8) left = Math.max(8, window.innerWidth - mw - 8);
-    if (top + mh > window.innerHeight - 8) top = Math.max(8, r.top - mh - pad);
+    const edge = 8.8;
+    if (left + mw > window.innerWidth - edge) left = Math.max(edge, window.innerWidth - mw - edge);
+    if (top + mh > window.innerHeight - edge) top = Math.max(edge, r.top - mh - pad);
     menuEl.style.left = `${Math.round(left)}px`;
     menuEl.style.top = `${Math.round(top)}px`;
 }

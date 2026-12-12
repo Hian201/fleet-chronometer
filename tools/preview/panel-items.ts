@@ -18,8 +18,8 @@ const bundle = await build({
 });
 const frame = [
     'html,body{height:auto;overflow:auto}body{display:block;padding:0}',
-    '.mock-panel{width:370px;height:270px;display:flex;flex-direction:column;overflow:hidden;background:var(--bg)}',
-    '.mock-panel #tabpanel{flex:none;box-sizing:border-box;height:270px}',
+    '.mock-panel{width:407px;height:297px;display:flex;flex-direction:column;overflow:hidden;background:var(--bg)}',
+    '.mock-panel #tabpanel{flex:none;box-sizing:border-box;height:297px}',
 ].join('\n');
 const page = '<!doctype html><html lang="zh-TW"><head><meta charset="utf-8"><title>panel items</title><style>' + css + '\n' + frame +
     '</style></head><body><div class="mock-panel"><div id="tabpanel" class="has-general">' +

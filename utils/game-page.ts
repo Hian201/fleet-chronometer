@@ -29,9 +29,13 @@ export const GAME_TAB_MATCHES = [
     '*://www.dmm.com/netgame/social/-/gadgets/=/app_id=854854*',
 ];
 
-/** 面板彈窗的內容區寬度（px）；彈窗外框寬度由 fitPanelInnerWidth 依實際內容區補足。 */
-export const PANEL_INNER_WIDTH = 370;
-/** 面板彈窗的視窗高度（px），須容納標題列、資訊區、戰鬥列與七艘單行編成。 */
+/** 面板彈窗的內容區寬度（px，瀏覽器縮放 100%）；彈窗外框寬度由 fitPanelInnerWidth 依實際內容區補足。 */
+export const PANEL_INNER_WIDTH = 407;
+/**
+ * 面板彈窗的視窗高度（px，含標題列），須容納資訊區、戰鬥列與七艘單行編成。
+ * windows.create 的高度是實體像素、不隨頁面縮放，介面尺寸以縮放 100% 為準後內容區約 822px，
+ * 七船硬安全線 814px 仍放得下。
+ */
 export const PANEL_WINDOW_HEIGHT = 850;
 
 /**

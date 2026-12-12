@@ -2,8 +2,8 @@ import { describe, expect, it } from 'vitest';
 import { readFileSync } from 'node:fs';
 
 // 基地航空隊版面的硬約束（見 panel/index.html「基地航空隊」段）：一個海域最多三隊、
-// 一隊最多四個中隊，**三隊必須在不捲動的前提下全部看得完**（區塊可用高度約 440px）。
-// 版面採用「抬頭列（隊名＋制空＋半徑＋行動）＋中隊 2×2」，最壞情況量到 329px；
+// 一隊最多四個中隊，**三隊必須在不捲動的前提下全部看得完**（區塊可用高度約 484px）。
+// 版面採用「抬頭列（隊名＋制空＋半徑＋行動）＋中隊 2×2」，最壞情況量到 361.9px；
 // 高度本身要用離線預覽量：
 //   npx vite-node --config vitest.config.ts tools/preview/lbas-layout.ts
 // 這裡鎖的是 2×2 排列與避免內容被壓縮的 min-width。
@@ -20,7 +20,7 @@ describe('基地航空隊版面', () => {
     it('隊名與制空/半徑併在同一列，不再各佔一列', () => {
         expect(panelMain).toContain('ab-head1');
         expect(panelMain).toContain('ab-inline-stats');
-        // 制空資訊與隊名共用同一列，避免每張卡額外增加 23px。
+        // 制空資訊與隊名共用同一列，避免每張卡額外增加 25.3px。
         expect(panelMain).not.toContain('class="ab-stats"');
         expect(panelMain).not.toContain('class="ab-header"');
     });
@@ -46,10 +46,10 @@ describe('中隊疲勞標記', () => {
         expect(panelMain).toMatch(/<svg class="cond-face"/);
         expect(panelMain).toContain('stroke="currentColor"');
         expect(panelMain).not.toMatch(/cond-face[^>]*<img/);
-        expect(css).toMatch(/\.ab-sq \.cond-face\s*\{[^}]*width:\s*11px/);
+        expect(css).toMatch(/\.ab-sq \.cond-face\s*\{[^}]*width:\s*12\.1px/);
     });
 
-    // 只靠顏色分兩段，色覺障礙者與 11px 縮小後都分不出來
+    // 只靠顏色分兩段，色覺障礙者與 12.1px 縮小後都分不出來
     it('黃臉與紅臉的造型不同（階序不只靠顏色）', () => {
         const tired = panelMain.slice(panelMain.indexOf("kind === 'tired'"));
         // 黃臉：兩顆圓眼＋平嘴；紅臉：閉眼斜線＋苦笑曲線

@@ -120,41 +120,41 @@ const out = `<!doctype html><html><head><meta charset="utf-8">
 <title>關卡量表版面預覽</title><style>${css}
 /* 面板本身 html, body 不捲動（側欄固定高度）；預覽頁很長，要恢復一般頁面的捲動。 */
 html, body { overflow: auto; height: auto; }
-body { padding: 16px; background: var(--bg, #1a1f2e); }
-h2 { color: var(--dim); font-size: 12px; margin: 18px 0 6px; }
-h3 { color: var(--text); font-size: 11px; font-weight: 600; margin: 14px 0 6px; }
-.pv-row { display: flex; align-items: center; gap: 10px; margin-bottom: 6px;
-          padding: 4px; outline: 1px dashed rgba(255,255,255,.15); }
-.pv-label { width: 110px; color: var(--dim); font-size: 11px; }
-.pv-variant-row { margin-bottom: 4px; }
+body { padding: 17.6px; background: var(--bg, #1a1f2e); }
+h2 { color: var(--dim); font-size: 13.2px; margin: 19.8px 0 6.6px; }
+h3 { color: var(--text); font-size: 12.1px; font-weight: 600; margin: 15.4px 0 6.6px; }
+.pv-row { display: flex; align-items: center; gap: 11px; margin-bottom: 6.6px;
+          padding: 4.4px; outline: 1px dashed rgba(255,255,255,.15); }
+.pv-label { width: 121px; color: var(--dim); font-size: 12.1px; }
+.pv-variant-row { margin-bottom: 4.4px; }
 .pv-gauge-shell {
-  display: inline-flex; align-items: center; gap: 5px; flex: 0 0 132px; width: 132px; min-width: 0;
+  display: inline-flex; align-items: center; gap: 5.5px; flex: 0 0 145.2px; width: 145.2px; min-width: 0;
   font-variant-numeric: tabular-nums; white-space: nowrap;
 }
 .pv-gauge-variant {
-  position: relative; display: inline-flex; align-items: center; justify-content: center; flex: 0 0 82px; width: 82px; min-width: 0; max-width: 82px;
-  height: 15px; box-sizing: border-box; border-radius: 999px; overflow: hidden;
+  position: relative; display: inline-flex; align-items: center; justify-content: center; flex: 0 0 90.2px; width: 90.2px; min-width: 0; max-width: 90.2px;
+  height: 16.5px; box-sizing: border-box; border-radius: 999px; overflow: hidden;
   color: #e0bd70; background: var(--gauge-track); white-space: nowrap;
 }
 .pv-gauge-fill { position: absolute; inset: 0 auto 0 0; z-index: 0; pointer-events: none; background: var(--dmg-major); opacity: .84; }
-.pv-gauge-label { position: relative; z-index: 2; color: #e0bd70; font-size: 8px; font-weight: 700; line-height: 1; letter-spacing: .04em; }
+.pv-gauge-label { position: relative; z-index: 2; color: #e0bd70; font-size: 8.8px; font-weight: 700; line-height: 1; letter-spacing: .04em; }
 .pv-gauge-external { display: inline-flex; align-items: baseline; gap: 1px; line-height: 1; }
-.pv-gauge-external strong { font-size: 10px; font-weight: 750; color: var(--dmg-major); }
-.pv-gauge-external small { font-size: 8px; color: #8caab8; }
+.pv-gauge-external strong { font-size: 11px; font-weight: 750; color: var(--dmg-major); }
+.pv-gauge-external small { font-size: 8.8px; color: #8caab8; }
 .pv-gauge-split { border: 1px solid color-mix(in srgb, var(--dmg-major) 72%, var(--line)); }
 .pv-gauge-split .pv-gauge-fill { background: linear-gradient(90deg, color-mix(in srgb, var(--dmg-major) 88%, var(--gauge-track)), var(--dmg-major)); }
-.pv-gauge-focus { border: 1px solid color-mix(in srgb, var(--dmg-major) 62%, var(--line)); box-shadow: inset 0 -3px 0 color-mix(in srgb, var(--dmg-major) 70%, transparent); }
-.pv-gauge-focus .pv-gauge-fill { bottom: 0; height: 3px; top: auto; background: var(--dmg-major); opacity: .92; }
+.pv-gauge-focus { border: 1px solid color-mix(in srgb, var(--dmg-major) 62%, var(--line)); box-shadow: inset 0 -3.3px 0 color-mix(in srgb, var(--dmg-major) 70%, transparent); }
+.pv-gauge-focus .pv-gauge-fill { bottom: 0; height: 3.3px; top: auto; background: var(--dmg-major); opacity: .92; }
 .pv-gauge-critical { border: 1px solid color-mix(in srgb, var(--dmg-major) 78%, var(--line)); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--dmg-major) 32%, transparent); }
-.pv-gauge-critical .pv-gauge-fill { background: repeating-linear-gradient(135deg, color-mix(in srgb, var(--dmg-major) 82%, var(--gauge-track)) 0 5px, color-mix(in srgb, var(--dmg-major) 58%, var(--gauge-track)) 5px 10px); }
-.pv-gauge-critical .pv-gauge-alert { position: absolute; left: 4px; z-index: 2; display: inline-flex; align-items: center; justify-content: center; width: 11px; height: 11px; border-radius: 50%; color: #f29b8f; border: 1px solid #d8766c; font-size: 8px; font-weight: 800; line-height: 1; }
+.pv-gauge-critical .pv-gauge-fill { background: repeating-linear-gradient(135deg, color-mix(in srgb, var(--dmg-major) 82%, var(--gauge-track)) 0 5.5px, color-mix(in srgb, var(--dmg-major) 58%, var(--gauge-track)) 5.5px 11px); }
+.pv-gauge-critical .pv-gauge-alert { position: absolute; left: 4.4px; z-index: 2; display: inline-flex; align-items: center; justify-content: center; width: 12.1px; height: 12.1px; border-radius: 50%; color: #f29b8f; border: 1px solid #d8766c; font-size: 8.8px; font-weight: 800; line-height: 1; }
 .pv-gauge-variant.critical { box-shadow: inset 0 0 0 2px var(--dmg-major); }
 .s-gauge-num { color: #c7dfec; }
 .s-gauge-final { color: #e0bd70; }
 /* 面板實際寬度，用來重現換行壓力 */
-.sortie-container { width: 420px; height: auto; max-height: none; } /* 面板的出擊區固定 258px 高；預覽只看標題列，不需要撐滿 */
+.sortie-container { width: 462px; height: auto; max-height: none; } /* 面板的出擊區固定 283.8px 高；預覽只看標題列，不需要撐滿 */
 </style></head><body>
-<p style="color:var(--dim);font-size:11px">虛線框＝每列的實際佔用高度。斬殺態與一般態的框高必須相同，
+<p style="color:var(--dim);font-size:12.1px">虛線框＝每列的實際佔用高度。斬殺態與一般態的框高必須相同，
 且標題列不得換行。</p>
 ${body}</body></html>`;
 

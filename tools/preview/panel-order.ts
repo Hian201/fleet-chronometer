@@ -16,8 +16,8 @@ const bundle = await build({
 });
 const frame = [
     'html,body{height:auto;overflow:auto}body{display:block;padding:0}',
-    '.mock-panel{width:370px;height:270px;display:flex;flex-direction:column;overflow:hidden;background:var(--bg)}',
-    '.mock-panel #tabpanel{flex:none;box-sizing:border-box;height:270px}',
+    '.mock-panel{width:407px;height:297px;display:flex;flex-direction:column;overflow:hidden;background:var(--bg)}',
+    '.mock-panel #tabpanel{flex:none;box-sizing:border-box;height:297px}',
 ].join('\n');
 const scriptJs = bundle.outputFiles[0].text
     .replaceAll('/icons/', '../public/icons/')

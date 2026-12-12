@@ -14,7 +14,7 @@ describe('一般分頁', () => {
         expect(panelHtml).toContain('id="general-quests" hidden');
         expect(panelHtml).toContain('id="general-items" hidden');
         expect(css).toMatch(/#tabpanel\.has-general\s*\{[^}]*overflow:\s*hidden/);
-        expect(css).toMatch(/#tabpanel\.has-general>#tab-general\.ledger\{[^}]*grid-template-rows:27px minmax\(0,1fr\)/);
+        expect(css).toMatch(/#tabpanel\.has-general>#tab-general\.ledger\{[^}]*grid-template-rows:29\.7px minmax\(0,1fr\)/);
         expect(panelMain).toContain('mountGeneral(state, fmt, countdownText)');
     });
 
@@ -29,7 +29,7 @@ describe('一般分頁', () => {
         expect(panelMain).toMatch(/path === 'api_get_member\/ndock'[\s\S]{0,160}if \(autoSwitch\('general', 'dock'\)\) renderGeneral\.showDock\(\);/);
         expect(general).toMatch(/function showDock\(\) \{\s*page = 'harbor';\s*operation = 'dock';\s*dockView = 'slots';/);
         // 時間欄固定寬，HP 條在不同位數的時間下仍對齊。
-        expect(css).toMatch(/\.dock-row\{[^}]*grid-template-columns:16px minmax\(0,1fr\) 40px 38px 34px 54px/);
+        expect(css).toMatch(/\.dock-row\{[^}]*grid-template-columns:17\.6px minmax\(0,1fr\) 44px 41\.8px 37\.4px 59\.4px/);
     });
 
     it('進入任務畫面切到任務子頁，回到母港切到母港「遠征中」分組', () => {
@@ -49,14 +49,14 @@ describe('一般分頁', () => {
         expect(css).toMatch(/\.ledger-nav button\[aria-selected=true\]\s*\{[^}]*border-bottom-color:\s*var\(--brass\)[^}]*font-weight:\s*600/);
         expect(css).toMatch(/\.ledger-nav button\s*\{[^}]*display:flex[^}]*justify-content:center/);
         expect(css).toMatch(/\.ledger-group-tabs button\s*\{[^}]*display:flex[^}]*justify-content:center/);
-        expect(css).toMatch(/\.ledger-item-switch button\s*\{[^}]*display:flex[^}]*justify-content:center[^}]*gap:5px/);
+        expect(css).toMatch(/\.ledger-item-switch button\s*\{[^}]*display:flex[^}]*justify-content:center[^}]*gap:5\.5px/);
         expect(css).toMatch(/\.ledger-nav \.count\s*\{[^}]*font-variant-numeric:tabular-nums/);
         expect(general).toContain('<span class="count">${quests.length}</span>');
         expect(general).toContain('<span class="count">${groupCounts[key]}</span>');
-        expect(css).toMatch(/\.ledger-materials\s*\{[^}]*grid-template-columns:\s*repeat\(4,minmax\(0,1fr\)\)[^}]*gap:\s*2px 12px/);
-        expect(css).toMatch(/\.ledger-material\s*\{[^}]*display:flex[^}]*align-items:center[^}]*gap:5px/);
-        expect(css).toMatch(/\.ledger-material \.value\s*\{[^}]*font-size:\s*12px[^}]*font-weight:\s*600[^}]*font-variant-numeric:\s*tabular-nums[^}]*text-align:\s*left/);
-        expect(css).toMatch(/\.ledger-quest \.description\s*\{[^}]*font-size:\s*12px[^}]*line-height:\s*1\.5/);
+        expect(css).toMatch(/\.ledger-materials\s*\{[^}]*grid-template-columns:\s*repeat\(4,minmax\(0,1fr\)\)[^}]*gap:\s*2px 13\.2px/);
+        expect(css).toMatch(/\.ledger-material\s*\{[^}]*display:flex[^}]*align-items:center[^}]*gap:5\.5px/);
+        expect(css).toMatch(/\.ledger-material \.value\s*\{[^}]*font-size:\s*13\.2px[^}]*font-weight:\s*600[^}]*font-variant-numeric:\s*tabular-nums[^}]*text-align:\s*left/);
+        expect(css).toMatch(/\.ledger-quest \.description\s*\{[^}]*font-size:\s*13\.2px[^}]*line-height:\s*1\.5/);
         expect(css).toContain('html[lang="en"] .ledger-item-grid,html[lang="ja"] .ledger-item-grid');
     });
 
@@ -84,16 +84,16 @@ describe('一般分頁', () => {
         expect(general).toContain('<img class="upkeep-icon" src="/icons/ui/provision.svg"');
         expect(existsSync(new URL('../public/icons/ui/provision.svg', import.meta.url))).toBe(true);
         expect(css).toMatch(/\.ledger-group-tabs\.has-anchor\{grid-template-columns:repeat\(4,minmax\(0,1fr\)\)\}/);
-        expect(css).toMatch(/\.upkeep-row\{display:grid;grid-template-columns:23px minmax\(0,1fr\) minmax\(0,1fr\)/);
+        expect(css).toMatch(/\.upkeep-row\{display:grid;grid-template-columns:25\.3px minmax\(0,1fr\) minmax\(0,1fr\)/);
         // 欄界（design-guidelines §4.1.2）：左欄以倒數收尾、右欄以艦數開頭，要欄距＋分隔線。
-        expect(css).toMatch(/\.upkeep-row\{[^}]*column-gap:12px/);
-        expect(css).toMatch(/\.upkeep-row>:last-child\{padding-left:12px;border-left:1px solid var\(--line\)/);
+        expect(css).toMatch(/\.upkeep-row\{[^}]*column-gap:13\.2px/);
+        expect(css).toMatch(/\.upkeep-row>:last-child\{padding-left:13\.2px;border-left:1px solid var\(--line\)/);
         expect(css).toMatch(/\.upkeep-cell\.accel \.time\{color:var\(--sparkle\)\}/);
     });
 
     it('並排成欄的清單遵守欄界：欄距明顯大於欄內間距', () => {
-        expect(css).toMatch(/\.ledger-item-grid\{[^}]*gap:1px 12px/);
-        expect(css).toMatch(/\.exped-check-group\s*\{[^}]*column-gap:\s*14px/);
+        expect(css).toMatch(/\.ledger-item-grid\{[^}]*gap:1px 13\.2px/);
+        expect(css).toMatch(/\.exped-check-group\s*\{[^}]*column-gap:\s*15\.4px/);
         const guide = readFileSync(new URL('../docs/design-guidelines.md', import.meta.url), 'utf8');
         expect(guide).toContain('### 4.1.2 多欄資訊的欄界（硬約束）');
     });
@@ -131,15 +131,15 @@ describe('一般分頁', () => {
         expect(preview).toContain('<div class="ledger-quest-list" id="quests">');
     });
 
-    it('八項收攏任務在 270px 面板內全數可見，展開後才在任務清單內捲動', () => {
-        expect(css).toMatch(/\.ledger-quest summary\s*\{[^}]*min-height:24px[^}]*padding:3px 4px/);
+    it('八項收攏任務在 297px 面板內全數可見，展開後才在任務清單內捲動', () => {
+        expect(css).toMatch(/\.ledger-quest summary\s*\{[^}]*min-height:26\.4px[^}]*padding:3\.3px 4\.4px/);
         expect(css).toMatch(/\.ledger-quest-list\s*\{[^}]*overflow-y:auto/);
         const questListHeight = 270 - 12 - 27 - 6 - 21;
         expect(8 * 25).toBeLessThanOrEqual(questListHeight);
     });
 
-    it('四個入渠與建造船塢在 270px 面板內可一次看完', () => {
-        expect(css).toMatch(/\.ledger-op\s*\{[^}]*min-height:25px/);
+    it('四個入渠與建造船塢在 297px 面板內可一次看完', () => {
+        expect(css).toMatch(/\.ledger-op\s*\{[^}]*min-height:27\.5px/);
         expect(css).toMatch(/\.ledger-group-list\s*\{[^}]*overflow-y:auto/);
         const operationListHeight = 270 - 12 - 27 - 6 - 48 - 34 - 14 - 20;
         expect(4 * 25).toBeLessThanOrEqual(operationListHeight);
@@ -176,7 +176,7 @@ describe('一般分頁', () => {
         expect(panelHtml).toContain('<div class="ledger-item-tools" id="item-search-row" hidden>');
         expect(panelHtml).not.toContain('item-search-label');
         expect(css).toMatch(/\.ledger-item-layout\{display:flex;flex-direction:column/);
-        expect(css).toMatch(/\.ledger-item-bar\{[^}]*height:28px/);
+        expect(css).toMatch(/\.ledger-item-bar\{[^}]*height:30\.8px/);
         expect(css).toContain('.ledger-item-tools[hidden]');
         expect(general).toContain("if (!open && search.value) search.value = ''");
         expect(general).toContain("if (event.key !== 'Escape') return;");

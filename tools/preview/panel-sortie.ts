@@ -27,8 +27,8 @@ import '../../utils/state-display';
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '../..');
 setLang('zh-TW');
 
-// 以 730px 作為編成排版目標，為 740px 硬上限保留 10px 餘裕；超出目標就在預覽標紅。
-const FLEET_SAFE_HEIGHT = 730;
+// 以 803px 作為編成排版目標，為 814px 硬上限保留 11px 餘裕；超出目標就在預覽標紅。
+const FLEET_SAFE_HEIGHT = 803;
 
 const panelHtml = readFileSync(resolve(root, 'entrypoints/panel/index.html'), 'utf8');
 const css = panelHtml.match(/<style>([\s\S]*?)<\/style>/)?.[1] ?? '';
@@ -722,31 +722,31 @@ html, body {
 }
 
 .pv-notes {
-  margin: 12px 0 16px;
-  padding: 10px 14px;
-  border-radius: 6px;
+  margin: 13.2px 0 17.6px;
+  padding: 11px 15.4px;
+  border-radius: 6.6px;
   background: var(--panel);
   border: 1px solid var(--line);
-  font-size: 12.5px;
+  font-size: 13.8px;
   line-height: 1.6;
 }
 .pv-notes b { color: var(--sparkle); }
-.pv-notes ul { margin: 6px 0 0 18px; padding: 0; }
-.pv-notes li { margin: 3px 0; color: var(--dim); }
+.pv-notes ul { margin: 6.6px 0 0 19.8px; padding: 0; }
+.pv-notes li { margin: 3.3px 0; color: var(--dim); }
 
 .pv-bar {
   display: flex;
-  gap: 6px;
-  margin: 10px 0 12px;
+  gap: 6.6px;
+  margin: 11px 0 13.2px;
   flex-wrap: wrap;
 }
 .pv-bar button {
-  padding: 4px 10px;
-  border-radius: 4px;
+  padding: 4.4px 11px;
+  border-radius: 4.4px;
   border: 1px solid var(--line);
   background: var(--panel);
   color: var(--dim);
-  font-size: 12px;
+  font-size: 13.2px;
   cursor: pointer;
 }
 .pv-bar button.on {
@@ -757,7 +757,7 @@ html, body {
 
 .pv-wins {
   display: flex;
-  gap: 12px;
+  gap: 13.2px;
   flex-wrap: nowrap;
   align-items: flex-start;
   overflow-x: auto;
@@ -765,13 +765,13 @@ html, body {
 .pv-win {
   display: flex;
   flex-direction: column;
-  gap: 6px;
-  width: 370px;
-  min-width: 370px;
+  gap: 6.6px;
+  width: 407px;
+  min-width: 407px;
   flex: 0 0 auto;
 }
 .pv-win-label {
-  font-size: 11px;
+  font-size: 12.1px;
   font-weight: 700;
   letter-spacing: .06em;
   color: var(--dim);
@@ -779,25 +779,25 @@ html, body {
 .pv-win.pv-left .pv-win-label { color: var(--text); }
 .pv-win.pv-right .pv-win-label { color: var(--sparkle); }
 .pv-app {
-  width: 370px;
-  height: 850px;
-  max-height: 850px;
-  border-radius: 6px;
+  width: 407px;
+  height: 935px;
+  max-height: 935px;
+  border-radius: 6.6px;
   border: 1px solid var(--line);
   background: var(--bg);
   color: var(--text);
   overflow: hidden;
-  box-shadow: 0 4px 20px rgba(0, 0, 0, .4);
+  box-shadow: 0 4.4px 22px rgba(0, 0, 0, .4);
   display: flex;
   flex-direction: column;
 }
 .pv-measure {
-  font-size: 11px;
+  font-size: 12.1px;
   color: var(--dim);
   line-height: 1.4;
-  padding: 4px 2px;
-  width: 370px;
-  max-width: 370px;
+  padding: 4.4px 2px;
+  width: 407px;
+  max-width: 407px;
   min-width: 0;
   box-sizing: border-box;
   overflow: hidden;
@@ -805,11 +805,11 @@ html, body {
 .pv-measure.over { color: var(--dmg-major); }
 
 .pv-prop .pv-final-gauge {
-  display: inline-flex; align-items: center; gap: 4px; flex: 0 0 auto; min-width: 0;
+  display: inline-flex; align-items: center; gap: 4.4px; flex: 0 0 auto; min-width: 0;
   font-variant-numeric: tabular-nums; white-space: nowrap;
 }
 .pv-prop .pv-final-gauge-track {
-  position: relative; display: inline-flex; align-items: center; justify-content: center; flex: 0 0 50px; width: 50px; height: 13px;
+  position: relative; display: inline-flex; align-items: center; justify-content: center; flex: 0 0 55px; width: 55px; height: 14.3px;
   box-sizing: border-box; overflow: hidden; border-radius: 999px;
   background: var(--gauge-track); border: 1px solid color-mix(in srgb, var(--dmg-major) 72%, var(--line));
 }
@@ -817,11 +817,11 @@ html, body {
   position: absolute; inset: 0 auto 0 0; background: var(--dmg-major); opacity: .84;
 }
 .pv-prop .pv-final-gauge-track > b {
-  position: relative; z-index: 1; color: #e0bd70; font-size: 8px; font-weight: 700; letter-spacing: .04em; line-height: 1;
+  position: relative; z-index: 1; color: #e0bd70; font-size: 8.8px; font-weight: 700; letter-spacing: .04em; line-height: 1;
 }
 .pv-prop .pv-final-gauge-value { display: inline-flex; align-items: baseline; gap: 1px; line-height: 1; }
-.pv-prop .pv-final-gauge-value strong { color: var(--dmg-major); font-size: 9px; font-weight: 750; }
-.pv-prop .pv-final-gauge-value small { color: #8caab8; font-size: 7.5px; }
+.pv-prop .pv-final-gauge-value strong { color: var(--dmg-major); font-size: 9.9px; font-weight: 750; }
+.pv-prop .pv-final-gauge-value small { color: #8caab8; font-size: 8.2px; }
 .pv-prop .pv-final-gauge.normal .pv-final-gauge-track {
   border-color: color-mix(in srgb, var(--brass) 70%, var(--line));
 }
@@ -835,7 +835,7 @@ html, body {
   gap: 0;
 }
 .pv-app .sortie-combined-fleet .c-fleet-row {
-  gap: 6px;
+  gap: 6.6px;
 }
 .pv-app .sortie-combined-fleet section.fleet.compact {
   min-width: 0;
@@ -844,54 +844,54 @@ html, body {
 .pv-drop-reference,
 .pv-support-reference,
 .pv-formation-board {
-  max-width: 900px;
-  margin: 0 0 16px;
-  padding: 8px 12px 10px;
+  max-width: 990px;
+  margin: 0 0 17.6px;
+  padding: 8.8px 13.2px 11px;
   background: var(--panel);
   border: 1px solid var(--line);
-  border-radius: 6px;
+  border-radius: 6.6px;
 }
 .pv-drop-reference-head,
 .pv-support-reference-head,
-.pv-formation-board-head { display: flex; align-items: baseline; gap: 8px; color: var(--dim); font-size: 10px; margin-bottom: 7px; }
+.pv-formation-board-head { display: flex; align-items: baseline; gap: 8.8px; color: var(--dim); font-size: 11px; margin-bottom: 7.7px; }
 .pv-drop-reference-head b,
 .pv-support-reference-head b,
-.pv-formation-board-head b { color: var(--text); font-size: 11px; }
+.pv-formation-board-head b { color: var(--text); font-size: 12.1px; }
 
-.pv-drop-options { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
-.pv-drop-option { min-width: 0; padding: 6px 7px 7px; border: 1px solid var(--line); border-radius: 4px; background: color-mix(in srgb, var(--bg) 48%, transparent); }
-.pv-drop-option-head { display: flex; align-items: baseline; justify-content: space-between; gap: 5px; margin-bottom: 6px; }
-.pv-drop-option-head b { color: var(--text); font-size: 10px; }
-.pv-drop-option-head em { color: var(--brass); font-size: 8px; font-style: normal; }
-.pv-drop-pair { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 5px; }
-.pv-drop-state { min-width: 0; min-height: 56px; display: grid; grid-template-columns: 39px minmax(0, 1fr); align-items: center; gap: 4px; padding: 5px; border: 1px solid var(--line); border-radius: 4px; background: var(--panel); }
+.pv-drop-options { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8.8px; }
+.pv-drop-option { min-width: 0; padding: 6.6px 7.7px 7.7px; border: 1px solid var(--line); border-radius: 4.4px; background: color-mix(in srgb, var(--bg) 48%, transparent); }
+.pv-drop-option-head { display: flex; align-items: baseline; justify-content: space-between; gap: 5.5px; margin-bottom: 6.6px; }
+.pv-drop-option-head b { color: var(--text); font-size: 11px; }
+.pv-drop-option-head em { color: var(--brass); font-size: 8.8px; font-style: normal; }
+.pv-drop-pair { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 5.5px; }
+.pv-drop-state { min-width: 0; min-height: 61.6px; display: grid; grid-template-columns: 42.9px minmax(0, 1fr); align-items: center; gap: 4.4px; padding: 5.5px; border: 1px solid var(--line); border-radius: 4.4px; background: var(--panel); }
 .pv-drop-state.new { border-color: color-mix(in srgb, var(--sparkle) 72%, var(--line)); background: color-mix(in srgb, var(--sparkle) 8%, var(--panel)); }
-.pv-drop-icon { display: flex; align-items: center; justify-content: center; width: 39px; height: 39px; }
-.pv-sakura-anchor { display: block; width: 38px; height: 38px; object-fit: contain; }
+.pv-drop-icon { display: flex; align-items: center; justify-content: center; width: 42.9px; height: 42.9px; }
+.pv-sakura-anchor { display: block; width: 41.8px; height: 41.8px; object-fit: contain; }
 .pv-drop-state.new .pv-sakura-anchor {
   filter:
-    drop-shadow(0 0 5px rgba(255, 218, 105, .92))
-    drop-shadow(0 0 13px rgba(236, 169, 42, .62));
+    drop-shadow(0 0 5.5px rgba(255, 218, 105, .92))
+    drop-shadow(0 0 14.3px rgba(236, 169, 42, .62));
 }
 .pv-drop-state.owned .pv-sakura-anchor { opacity: .88; }
 .pv-drop-copy { min-width: 0; }
-.pv-drop-copy b { display: block; overflow: hidden; font-size: 12px; font-weight: 750; line-height: 1.15; text-overflow: ellipsis; white-space: nowrap; }
+.pv-drop-copy b { display: block; overflow: hidden; font-size: 13.2px; font-weight: 750; line-height: 1.15; text-overflow: ellipsis; white-space: nowrap; }
 .pv-drop-state.new .pv-drop-copy b { color: var(--sparkle); }
 
-.pv-support-reference-items { display: flex; flex-wrap: wrap; gap: 6px 18px; }
-.pv-support-reference-item { display: inline-flex; flex-direction: column; align-items: center; gap: 3px; color: var(--dim); font-size: 10px; min-width: 76px; }
-.pv-support-reference-item .s-system-glyph { width: 20px; height: 18px; color: var(--sparkle); }
-.pv-support-reference-item .s-system-glyph.support-shell { width: 28px; }
-.pv-support-reference-item.active { padding: 4px 8px 5px; border: 1px solid color-mix(in srgb, var(--brass) 74%, var(--line)); border-radius: 4px; background: color-mix(in srgb, var(--bg) 48%, transparent); }
+.pv-support-reference-items { display: flex; flex-wrap: wrap; gap: 6.6px 19.8px; }
+.pv-support-reference-item { display: inline-flex; flex-direction: column; align-items: center; gap: 3.3px; color: var(--dim); font-size: 11px; min-width: 83.6px; }
+.pv-support-reference-item .s-system-glyph { width: 22px; height: 19.8px; color: var(--sparkle); }
+.pv-support-reference-item .s-system-glyph.support-shell { width: 30.8px; }
+.pv-support-reference-item.active { padding: 4.4px 8.8px 5.5px; border: 1px solid color-mix(in srgb, var(--brass) 74%, var(--line)); border-radius: 4.4px; background: color-mix(in srgb, var(--bg) 48%, transparent); }
 .pv-support-reference-item b { color: var(--text); font-weight: 650; }
-.pv-support-reference-item em { color: var(--brass); font-size: 9px; font-style: normal; }
+.pv-support-reference-item em { color: var(--brass); font-size: 9.9px; font-style: normal; }
 
-.pv-formation-groups { display: flex; flex-wrap: wrap; gap: 12px 20px; }
-.pv-formation-group { min-width: 260px; }
-.pv-formation-group-label { display: block; color: var(--brass); font-size: 10px; letter-spacing: var(--track-label); margin-bottom: 4px; }
-.pv-formation-grid { display: flex; flex-wrap: wrap; gap: 5px 8px; }
-.pv-formation-item { display: inline-flex; align-items: center; gap: 3px; color: var(--dim); font-size: 9px; white-space: nowrap; }
-.pv-formation-item .s-formation-icon { width: 25px; height: 25px; color: var(--dim); }
+.pv-formation-groups { display: flex; flex-wrap: wrap; gap: 13.2px 22px; }
+.pv-formation-group { min-width: 286px; }
+.pv-formation-group-label { display: block; color: var(--brass); font-size: 11px; letter-spacing: var(--track-label); margin-bottom: 4.4px; }
+.pv-formation-grid { display: flex; flex-wrap: wrap; gap: 5.5px 8.8px; }
+.pv-formation-item { display: inline-flex; align-items: center; gap: 3.3px; color: var(--dim); font-size: 9.9px; white-space: nowrap; }
+.pv-formation-item .s-formation-icon { width: 27.5px; height: 27.5px; color: var(--dim); }
 `;
 
 /** Final pill 樣式 */
@@ -1302,7 +1302,7 @@ const SCENES = [
     {
         id: 'six-fleet-taiha',
         label: '編成預覽｜六船大破狀態',
-        note: '六船單隊大破列：大破標籤在 32px 狀態槽，不得另增列高。',
+        note: '六船單隊大破列：大破標籤在 35.2px 狀態槽，不得另增列高。',
         current: REFERENCE_SORTIE_HTML,
         proposed: REFERENCE_SORTIE_HTML,
         fleet: SIX_FLEET_TAIHA_HTML,
@@ -1310,7 +1310,7 @@ const SCENES = [
     {
         id: 'five-fleet-spacing',
         label: '編成預覽｜五船間距（無 .fs-ops）',
-        note: '五艦只減少艦列數，不縮小單艦列高；摘要指標至首艦與艦間距皆為 8px。',
+        note: '五艦只減少艦列數，不縮小單艦列高；摘要指標至首艦與艦間距皆為 8.8px。',
         current: REFERENCE_SORTIE_HTML,
         proposed: REFERENCE_SORTIE_HTML,
         fleet: FIVE_FLEET_SPACING_HTML,
@@ -1318,7 +1318,7 @@ const SCENES = [
     {
         id: 'five-fleet-spacing-ops',
         label: '編成預覽｜五船間距（有 .fs-ops）',
-        note: '五艦帶操作摘要時，單艦列高與六艦一致；摘要指標至首艦與艦間距皆為 5px。',
+        note: '五艦帶操作摘要時，單艦列高與六艦一致；摘要指標至首艦與艦間距皆為 5.5px。',
         current: REFERENCE_SORTIE_HTML,
         proposed: REFERENCE_SORTIE_HTML,
         fleet: FIVE_FLEET_SPACING_OPS_HTML,
@@ -1326,7 +1326,7 @@ const SCENES = [
     {
         id: 'single-fleet-taiha',
         label: '編成預覽｜七船大破狀態',
-        note: '七船單隊大破列：整列紅色警示、狀態槽顯示大破標籤，編成總高不得超出 730px 目標。',
+        note: '七船單隊大破列：整列紅色警示、狀態槽顯示大破標籤，編成總高不得超出 803px 目標。',
         current: REFERENCE_SORTIE_HTML,
         proposed: REFERENCE_SORTIE_HTML,
         fleet: SEVEN_FLEET_TAIHA_HTML,
@@ -1350,7 +1350,7 @@ const SCENES = [
     {
         id: 'six-fleet-fatigue',
         label: '編成預覽｜六船疲勞倒數',
-        note: '六船單隊出現狀態列時，檢查艦列間距並保留 730px 排版目標。',
+        note: '六船單隊出現狀態列時，檢查艦列間距並保留 803px 排版目標。',
         current: REFERENCE_SORTIE_HTML,
         proposed: REFERENCE_SORTIE_HTML,
         fleet: SIX_FLEET_FATIGUE_HTML,
@@ -2217,19 +2217,19 @@ const page = `<!doctype html>
 <html lang="zh-TW">
 <head>
 <meta charset="utf-8">
-<title>出擊分頁左右比較預覽（370×850）</title>
+<title>出擊分頁左右比較預覽（407×935）</title>
 <style>${css}${extraCss}</style>
 </head>
 <body>
   <p class="pv-intro">
     <b>出擊分頁左右比較（參考畫面校正版）</b>
-    左側為目前面板，右側為修正版；兩個 370×850 假窗使用同一組 E3 甲資料，下方依場景切換單隊六／七船或連合艦隊雙欄編成並量測 ${FLEET_SAFE_HEIGHT}px 安全線。
+    左側為目前面板，右側為修正版；兩個 407×935 假窗使用同一組 E3 甲資料，下方依場景切換單隊六／七船或連合艦隊雙欄編成並量測 ${FLEET_SAFE_HEIGHT}px 安全線。
   </p>
   <div class="pv-bar">
     ${SCENES.map(s => `<button type="button" data-sc="${s.id}"${s.id === 'reference' ? ' class="on"' : ''}>${esc(s.label)}</button>`).join('')}
     <button type="button" data-theme>亮／暗主題切換</button>
   </div>
-  <p class="pv-scene-note" id="scene-note" style="font-size:12px;color:var(--dim);margin:0 0 10px;"></p>
+  <p class="pv-scene-note" id="scene-note" style="font-size:13.2px;color:var(--dim);margin:0 0 11px;"></p>
   <div class="pv-wins" id="wins"></div>
 
 <script>
@@ -2408,15 +2408,15 @@ const enPage = `<!DOCTYPE html>
 <style>
 ${css}
 html, body { height: auto; overflow: auto; }
-body { display: block; margin: 0; padding: 16px; background: var(--bg); color: var(--text); font: 13px/1.4 system-ui, sans-serif; }
-.en-block { width: 370px; margin: 0 0 28px; }
-.en-block h2 { margin: 0 0 8px; font-size: 13px; color: var(--brass); }
-.en-measure { margin: 6px 0 0; font-size: 12px; color: var(--dim); }
-.en-eside { width: 171px; }
+body { display: block; margin: 0; padding: 17.6px; background: var(--bg); color: var(--text); font: 14.3px/1.4 system-ui, sans-serif; }
+.en-block { width: 407px; margin: 0 0 30.8px; }
+.en-block h2 { margin: 0 0 8.8px; font-size: 14.3px; color: var(--brass); }
+.en-measure { margin: 6.6px 0 0; font-size: 13.2px; color: var(--dim); }
+.en-eside { width: 188.1px; }
 </style>
 </head>
 <body>
-<h1 style="font-size:16px;color:var(--sparkle)">English taiha layout</h1>
+<h1 style="font-size:17.6px;color:var(--sparkle)">English taiha layout</h1>
 <div class="en-block">
   <h2>Sortie overlay · no retreat</h2>
   <div class="en-eside" id="en-overlay-none">${enOverlay(t('sortie.taihaRetreatNoEscort'))}</div>
@@ -2512,7 +2512,7 @@ document.getElementById('m-combined').textContent += ' · ' + markReport;
 </body></html>`.replace(/src="\/icons\//g, 'src="../public/icons/');
 writeFileSync(resolve(root, '.preview/panel-taiha-en.html'), enPage);
 
-// 出擊大破覆蓋框三語對照：實際航空戰格約 150×44px。每種警告文案都要放得下，
+// 出擊大破覆蓋框三語對照：實際航空戰格約 150×48.4px。每種警告文案都要放得下，
 // 文字隱藏態也一併列出；量測結果寫在每格下方，overflow 必須為 0。
 const taihaOverlayPage = (lang: 'zh-TW' | 'en' | 'ja') => {
     setLang(lang);
@@ -2534,9 +2534,9 @@ const taihaOverlayPage = (lang: 'zh-TW' | 'en' | 'ja') => {
   <p class="tc-m"></p></div>`;
     return `<!DOCTYPE html><html lang="${lang}"><head><meta charset="utf-8"><title>Taiha overlay ${lang}</title><style>
 ${css}
-html,body{height:auto;overflow:auto}body{display:block;margin:0;padding:16px;background:var(--bg);color:var(--text);font:13px/1.4 system-ui,sans-serif}
-.tc-grid{display:flex;flex-wrap:wrap;gap:12px}.tc p{margin:0 0 4px;font-size:11px;color:var(--dim)}.tc-cell{width:150px}.tc-m.bad{color:var(--dmg-major)}
-</style></head><body><h1 style="font-size:14px;color:var(--sparkle)">Taiha overlay · ${lang} · 150×44</h1>
+html,body{height:auto;overflow:auto}body{display:block;margin:0;padding:17.6px;background:var(--bg);color:var(--text);font:14.3px/1.4 system-ui,sans-serif}
+.tc-grid{display:flex;flex-wrap:wrap;gap:13.2px}.tc p{margin:0 0 4.4px;font-size:12.1px;color:var(--dim)}.tc-cell{width:165px}.tc-m.bad{color:var(--dmg-major)}
+</style></head><body><h1 style="font-size:15.4px;color:var(--sparkle)">Taiha overlay · ${lang} · 150×44</h1>
 <div class="tc-grid">${cases.map(cell).join('')}</div>
 <script>
 const bad = [];
@@ -2576,9 +2576,9 @@ const summaryLanguagePage = (lang: 'zh-TW' | 'en' | 'ja') => {
     const dcSupplyFleet = sevenFleetHtml(DC_SHIPS, condRecoverOp('1:10:34', 3, '1:25:10') + dcOp(true));
     return `<!DOCTYPE html><html lang="${lang}"><head><meta charset="utf-8"><title>Summary ${lang}</title><style>
 ${css}
-html,body{height:auto;overflow:auto}body{display:block;margin:0;padding:16px;background:var(--bg);color:var(--text);font:13px/1.4 system-ui,sans-serif}.pv-lang{width:370px;border:1px solid var(--line);box-sizing:border-box;margin-bottom:16px}.pv-lang h1{font-size:14px;color:var(--sparkle);margin:0 10px 10px;padding-top:8px}.pv-lang .fsummary{margin-bottom:8px}.pv-lang .fs-metrics{margin-bottom:4px}
+html,body{height:auto;overflow:auto}body{display:block;margin:0;padding:17.6px;background:var(--bg);color:var(--text);font:14.3px/1.4 system-ui,sans-serif}.pv-lang{width:407px;border:1px solid var(--line);box-sizing:border-box;margin-bottom:17.6px}.pv-lang h1{font-size:15.4px;color:var(--sparkle);margin:0 11px 11px;padding-top:8.8px}.pv-lang .fsummary{margin-bottom:8.8px}.pv-lang .fs-metrics{margin-bottom:4.4px}
 </style></head><body>
-<main class="pv-lang" data-frame="370"><h1>${lang.toUpperCase()} 370 inner</h1>
+<main class="pv-lang" data-frame="407"><h1>${lang.toUpperCase()} 407 inner</h1>
 <div id="fleets">${hardCase}${speedSamples}${fleet}${supplyFleet}${supplyReadyFleet}${supplyLongFleet}${dcFleet}${dcSupplyFleet}</div></main>
 </body></html>`.replace(/src="\/icons\//g, 'src="../public/icons/');
 };
@@ -2637,13 +2637,13 @@ for (const lang of ['zh-TW', 'en', 'ja'] as const) {
     const fatigue = sevenFleetHtml(ships, condRecoverOp(etaText, eta?.below ?? 0));
     const fatigueReady = sevenFleetHtml(ships, condRecoverOp(t('cond.recoverReady'), eta?.below ?? 0));
     const combined = `<div class="c-fleet-row">${combinedFleetColumn(ships.slice(0, 6), 1)}${combinedFleetColumn(ships.slice(0, 6), 2)}</div>`;
-    const body = `<div class="pv-intro">ASW · ${lang} · 370px · 離線配裝示意 / Offline fixtures</div>
+    const body = `<div class="pv-intro">ASW · ${lang} · 407px · 離線配裝示意 / Offline fixtures</div>
       <button id="theme">Light / Dark</button><div class="asw-previews">
       ${[['7 ships', seven], ['6 ships', six], ['7 ships + operations', ops], ['7 ships + fatigue', fatigue], ['fatigue ready', fatigueReady], ['Combined fleet', combined]].map(([label, fleet]) =>
         `<div><p>${label}</p><div class="asw-panel">${fleet}</div></div>`).join('')}</div>`;
     writeFileSync(resolve(root, `.preview/panel-asw-${lang}.html`), `<!doctype html><html lang="${lang}"><meta charset="utf-8"><title>ASW fleet preview</title><style>${css}
-      html,body{height:auto;overflow:auto}body{display:block;padding:16px;background:var(--bg);color:var(--text)}
-      .asw-previews{display:flex;gap:20px;flex-wrap:wrap}.asw-panel{width:370px;background:var(--bg);padding:0}.asw-panel .fleet{display:block}
+      html,body{height:auto;overflow:auto}body{display:block;padding:17.6px;background:var(--bg);color:var(--text)}
+      .asw-previews{display:flex;gap:22px;flex-wrap:wrap}.asw-panel{width:407px;background:var(--bg);padding:0}.asw-panel .fleet{display:block}
       </style>${body.replaceAll('src="/icons/', 'src="../public/icons/')}<script>document.getElementById('theme').onclick=()=>{document.documentElement.dataset.theme=document.documentElement.dataset.theme==='light'?'dark':'light'}</script></html>`);
 }
 setLang('zh-TW');
@@ -2759,7 +2759,7 @@ for (const lang of ['zh-TW', 'en', 'ja'] as const) {
             return `<div class="lbas-pv-item" data-pv-card="${esc(opts.cardKey)}">
           <div class="lbas-pv-title">${esc(title)}</div>
           <div class="lbas-pv-panel">
-            <div id="tabpanel" style="width:370px;box-sizing:border-box;">
+            <div id="tabpanel" style="width:407px;box-sizing:border-box;">
               <div class="sortie-container">
                 <div class="s-header"><span class="s-map-id">E-5</span></div>
                 <div class="s-battle-row">
@@ -2922,15 +2922,15 @@ for (const lang of ['zh-TW', 'en', 'ja'] as const) {
         ].join('');
 
         const page = `<!doctype html><html lang="${lang}"><meta charset="utf-8"><title>Tactical Hover (${lang})</title><style>${css}
-          html,body{height:auto;overflow:auto}body{display:block;padding:16px;background:var(--bg);color:var(--text)}
-          .lbas-pv-grid{display:flex;flex-wrap:wrap;gap:20px;align-items:flex-start}
-          .lbas-pv-title{font-size:12px;color:var(--sparkle);margin-bottom:6px;font-weight:600}
-          .lbas-pv-panel{width:370px;background:var(--bg);border:1px solid var(--line);border-radius:6px;overflow:hidden}
-          .lbas-pv-measure{margin-top:6px;font-size:11px;font-family:monospace;color:var(--dim)}
+          html,body{height:auto;overflow:auto}body{display:block;padding:17.6px;background:var(--bg);color:var(--text)}
+          .lbas-pv-grid{display:flex;flex-wrap:wrap;gap:22px;align-items:flex-start}
+          .lbas-pv-title{font-size:13.2px;color:var(--sparkle);margin-bottom:6.6px;font-weight:600}
+          .lbas-pv-panel{width:407px;background:var(--bg);border:1px solid var(--line);border-radius:6.6px;overflow:hidden}
+          .lbas-pv-measure{margin-top:6.6px;font-size:12.1px;font-family:monospace;color:var(--dim)}
           .lbas-pv-measure.bad{color:var(--dmg-major);font-weight:700}
         </style>
-        <div style="margin-bottom:12px;display:flex;gap:12px;align-items:center">
-          <b>Tactical Hover Preview · ${lang} · 370px</b>
+        <div style="margin-bottom:13.2px;display:flex;gap:13.2px;align-items:center">
+          <b>Tactical Hover Preview · ${lang} · 407px</b>
           <button id="theme" type="button">Light / Dark</button>
         </div>
         <div class="lbas-pv-grid">${cards}</div>

@@ -17,13 +17,13 @@ describe('出擊面板的固定資訊密度', () => {
 
     it('十個節點含 Boss 時，標頭不會因 Gauge 的固定預留寬度而裁切節點', () => {
         const sortieHeader = panelHtml.match(/\.sortie-container \{[\s\S]*?\.s-node\.boss \{/)?.[0] ?? '';
-        expect(sortieHeader).toContain('gap: 4px');
+        expect(sortieHeader).toContain('gap: 4.4px');
         expect(sortieHeader).toContain('.s-gauge');
         expect(sortieHeader).toContain('flex: 0 0 auto');
         expect(sortieHeader).toContain('.s-nodes');
         expect(sortieHeader).toContain('gap: 2px');
-        expect(sortieHeader).not.toContain('max-width: 122px');
-        expect(sortieHeader).not.toContain('flex: 0 1 122px');
+        expect(sortieHeader).not.toContain('max-width: 134.2px');
+        expect(sortieHeader).not.toContain('flex: 0 1 134.2px');
     });
 
     it('左側出擊資訊區保留底色但不繪製大外框', () => {
@@ -53,7 +53,7 @@ describe('出擊面板的固定資訊密度', () => {
     it('陸航抵達使用不裁字的專用標籤規則，並與支援／友軍共用戰術詳細 hover', () => {
         expect(panelHtml).toMatch(/\.s-system-signal\.lbas \.s-system-label\s*\{[^}]*overflow:\s*visible/);
         expect(panelHtml).toMatch(/\.s-system-signal\.lbas \.s-system-label\s*\{[^}]*text-overflow:\s*clip/);
-        // 陸航／支援詳細 hover 錨定整條 .s-action-rail，避免寬表從左緣溢出被 370px 面板裁切。
+        // 陸航／支援詳細 hover 錨定整條 .s-action-rail，避免寬表從左緣溢出被 407px 面板裁切。
         expect(panelHtml).toMatch(/\.s-system-signal\.support,\s*\.s-system-signal\.lbas\s*\{[^}]*position:\s*static/);
         expect(panelMain).toContain('sortieLbasHoverHtml(');
         expect(panelMain).toContain('sortieSupportHoverHtml(');
@@ -76,9 +76,9 @@ describe('出擊面板的固定資訊密度', () => {
         expect(panelHtml).toMatch(/\.s-system-signal\.support \.s-system-label\s*\{[^}]*overflow:\s*visible/);
         expect(panelHtml).toContain('.s-system-signal.aaci .s-system-label,');
         expect(panelHtml).toMatch(/\.s-system-signal\.aaci \.s-system-val\s*\{[^}]*overflow:\s*visible/);
-        expect(panelHtml).toContain('padding-inline-end: 6px;');
-        expect(panelHtml).toContain('.s-system-label { color: var(--dim); font-size: 8.5px; font-weight: 500; }');
-        expect(panelHtml).toContain('.s-system-val { color: currentColor; font-size: 8.5px; font-weight: 500; }');
+        expect(panelHtml).toContain('padding-inline-end: 6.6px;');
+        expect(panelHtml).toContain('.s-system-label { color: var(--dim); font-size: 9.4px; font-weight: 500; }');
+        expect(panelHtml).toContain('.s-system-val { color: currentColor; font-size: 9.4px; font-weight: 500; }');
         expect(panelHtml).toContain('.s-system-signal.on .s-system-label { color: var(--sparkle); font-weight: 500; }');
         expect(panelMain).toContain("'sortie.supportRailShelling'");
         expect(panelMain).toContain('const supportRailLabel = support');
@@ -196,7 +196,7 @@ describe('出擊面板的固定資訊密度', () => {
         expect(finalOverrides.join('\n')).not.toContain('color: #fff');
         expect(finalOverrides.join('\n')).not.toContain('font-weight: 800');
         const finalRule = panelHtml.match(/\.s-gauge-final\s*\{([^}]+)\}/)?.[1] ?? '';
-        expect(finalRule).toContain('font-size: 9px');
+        expect(finalRule).toContain('font-size: 9.9px');
         expect(finalRule).toContain('font-weight: 700');
         expect(finalRule).not.toContain('color: #fff');
     });
@@ -235,15 +235,15 @@ describe('出擊面板的固定資訊密度', () => {
 
     it('敵艦晶片固定高度、長 Rank 不蓋陣形、節點狀態與掉落底色規則在正式與預覽同步', () => {
         for (const source of [panelHtml]) {
-            expect(source).toContain('flex: 0 0 25px');
-            expect(source).toContain('min-height: 25px');
-            expect(source).toContain('height: 25px');
+            expect(source).toContain('flex: 0 0 27.5px');
+            expect(source).toContain('min-height: 27.5px');
+            expect(source).toContain('height: 27.5px');
             expect(source).toContain('gap: 2px');
             expect(source).toContain('text-overflow: ellipsis');
         }
-        expect(panelHtml).toContain('grid-template-columns: 18px minmax(0, 1fr)');
-        expect(panelHtml).toContain('width: 18px;');
-        expect(panelHtml).toMatch(/\.s-nodes\s*\{[\s\S]*?padding-inline:\s*4px;/);
+        expect(panelHtml).toContain('grid-template-columns: 19.8px minmax(0, 1fr)');
+        expect(panelHtml).toContain('width: 19.8px;');
+        expect(panelHtml).toMatch(/\.s-nodes\s*\{[\s\S]*?padding-inline:\s*4\.4px;/);
         expect(panelHtml).toMatch(/\.s-drop-slot\.empty\s*\{[^}]*border:\s*0;/);
         expect(panelDrop).toContain("'<span class=\"s-drop-empty\">No Drop</span>'");
         expect(preview).toContain("'<span class=\"s-drop-empty\">No Drop</span>'");
@@ -341,8 +341,8 @@ describe('出擊面板的固定資訊密度', () => {
         expect(preview).toContain("for (const lang of ['zh-TW', 'en', 'ja'] as const) {\n    writeFileSync(resolve(root, `.preview/panel-taiha-overlay-${lang}.html`), taihaOverlayPage(lang));");
     });
 
-    it('大破警告釘在 44px 航空戰格內，英文短句走 i18n', () => {
-        expect(panelHtml).toMatch(/min-height:\s*44px;\s*margin:\s*0;\s*overflow:\s*hidden;/);
+    it('大破警告釘在 48.4px 航空戰格內，英文短句走 i18n', () => {
+        expect(panelHtml).toMatch(/min-height:\s*48\.4px;\s*margin:\s*0;\s*overflow:\s*hidden;/);
         expect(panelHtml).toMatch(/\.s-taiha\.open\s*\{[\s\S]*?display:\s*flex;[\s\S]*?overflow:\s*hidden;/);
         expect(preview).toContain('.preview/panel-taiha-en.html');
         expect(preview).toContain("t('sortie.taihaWarning')");

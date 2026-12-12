@@ -91,12 +91,12 @@ const labels = {
     },
 } as const;
 const proposalCss = [
-    'html,body{height:auto;overflow:auto}body{display:block;padding:18px}',
-    '.preview-heading{margin:0 0 12px;font-size:13px;color:var(--dim)}.preview-heading strong{color:var(--text)}',
-    '.mock-panel{position:relative;width:370px;height:850px;display:flex;flex-direction:column;overflow:hidden;background:var(--bg);border:1px solid var(--line)}',
+    'html,body{height:auto;overflow:auto}body{display:block;padding:19.8px}',
+    '.preview-heading{margin:0 0 13.2px;font-size:14.3px;color:var(--dim)}.preview-heading strong{color:var(--text)}',
+    '.mock-panel{position:relative;width:407px;height:935px;display:flex;flex-direction:column;overflow:hidden;background:var(--bg);border:1px solid var(--line)}',
     'body.capture{padding:0;overflow:hidden}body.capture .preview-heading{display:none}body.capture .mock-panel{border:0}',
     '.mock-panel #tabpanel{flex:none;box-sizing:border-box}.mock-panel #fleets{min-height:0;flex:1;overflow:hidden}.mock-panel #tabs button{cursor:default}',
-    '#tabpanel.has-general>#tab-general.ledger{display:grid;grid-template-rows:27px minmax(0,1fr);gap:6px}',
+    '#tabpanel.has-general>#tab-general.ledger{display:grid;grid-template-rows:29.7px minmax(0,1fr);gap:6.6px}',
     '.ledger-item-grid{flex:1}',
 ].join('\n');
 
@@ -191,7 +191,7 @@ function render(lang: PreviewLang, theme: 'dark' | 'light') {
     const page = '<!doctype html><html lang="' + lang + '" data-theme="' + theme +
         '"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>' +
         l.title + '</title><style>' + css + '\n' + proposalCss + '</style></head><body>' +
-        '<p class="preview-heading"><strong>' + l.title + '</strong> · 370 × 850 · ' + l.sample + '</p>' +
+        '<p class="preview-heading"><strong>' + l.title + '</strong> · 407 × 935 · ' + l.sample + '</p>' +
         '<div class="mock-panel"><div id="header"><span class="idbox"><span class="nick">' +
         t('fleet.default', { n: 1 }) + '</span><span class="num">Lv120</span></span><span class="grow"></span>' +
         '<span class="stat"><img class="h-icon" src="/icons/ui/ship.svg" alt=""> <b>198/250</b></span>' +

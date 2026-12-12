@@ -72,7 +72,7 @@ function rowHtml(
     const badgeHtml = allMaxed
         ? akashiMaxedHtml(state, row.gearMst, 'fac-t-maxed')
         : akashiCapHtml(state, row.gearMst, 'fac-t-cap');
-    // 標記與持有數收進 .fac-t-gear，使 .fac-t-row 的 12px 欄距只隔離左側裝備欄與右側秘書艦欄（§4.1.2）。
+    // 標記與持有數收進 .fac-t-gear，使 .fac-t-row 的 13.2px 欄距只隔離左側裝備欄與右側秘書艦欄（§4.1.2）。
     const left = `<span class="fac-t-gear" title="${esc(name)}">${pinBtn}${gearIconHtml(state.gearIconId(row.gearMst), '')}<span class="fac-t-name">${esc(name)}</span>${badgeHtml}<span class="fac-t-held">×${row.held}</span></span>`;
     const rowCls = allMaxed ? 'fac-t-row is-maxed' : 'fac-t-row';
     if (row.solo) return `<div class="${rowCls}">${left}<span class="fac-t-side"><span class="fac-solo" title="${esc(t('factory.todaySoloTitle'))}">${esc(t('factory.todaySolo'))}</span></span></div>`;

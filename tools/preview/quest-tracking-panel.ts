@@ -1,5 +1,5 @@
 // 面板任務分頁的離線核對頁：用 linkedom 載入正式 panel/index.html，呼叫正式的
-// mountGeneral() 渲染 quest-tracking-fixture 的情境，再取出任務清單放進 370px 框。
+// mountGeneral() 渲染 quest-tracking-fixture 的情境，再取出任務清單放進 407px 框。
 // 三個框分別是：展開預設（說明）、切到進度、其他可信度狀態的進度分頁。
 //
 //   npx vite-node --config vitest.config.ts tools/preview/quest-tracking-panel.ts
@@ -65,10 +65,10 @@ function page(lang: Lang): string {
     return `<!doctype html><html lang="${lang}"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Quest tracking panel</title><style>${css}
 html, body { overflow: auto !important; height: auto; }
-body { padding: 16px; }
-.pv-scenes { display: flex; flex-wrap: wrap; gap: 20px; align-items: flex-start; }
-.pv-scene > h2 { margin: 0 0 6px; font-size: 11px; font-weight: 600; color: var(--dim); }
-.pv-frame { width: 370px; padding: 6px 8px; background: var(--bg); border: 1px solid var(--line); border-radius: 4px; }
+body { padding: 17.6px; }
+.pv-scenes { display: flex; flex-wrap: wrap; gap: 22px; align-items: flex-start; }
+.pv-scene > h2 { margin: 0 0 6.6px; font-size: 12.1px; font-weight: 600; color: var(--dim); }
+.pv-frame { width: 407px; padding: 6.6px 8.8px; background: var(--bg); border: 1px solid var(--line); border-radius: 4.4px; }
 </style></head><body><div class="pv-scenes">${frames}</div>
 <script>
 document.querySelectorAll('[data-quest-pane]').forEach(button => button.addEventListener('click', () => {

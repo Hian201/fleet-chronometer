@@ -82,7 +82,7 @@ export function practiceBattleHeadHtml(rows: PracticeRow[] | null, opponent: num
 export function practiceNightHtml(needs: NightRankNeed[] | null, allSunk: boolean): string {
     const label = `<span class="pr-night-label">${esc(t('practice.night'))}</span>`;
     if (needs === null) return `<div class="pr-night idle" aria-hidden="true">${label}<span class="pr-night-body"><span class="pr-need-none">—</span></span></div>`;
-    // 只列下一級與 S：兩列放得進 35px 高的格子。
+    // 只列下一級與 S：兩列放得進 38.5px 高的格子。
     const shown = needs.length > 2 ? [needs[0], needs[needs.length - 1]] : needs;
     const body = shown.length
         ? shown.map(need => `<span class="pr-need">${practiceMarkHtml(need.rank, false, true)}<span>${esc(need.sink !== undefined

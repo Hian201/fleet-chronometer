@@ -20,10 +20,10 @@ const bundle = await build({
     alias: { '@': root },
 });
 const frame = [
-    'html,body{height:auto;overflow:auto}body{display:flex;gap:24px;align-items:flex-start;padding:16px}',
-    '.mock-panel{width:370px;height:620px;flex:none;display:flex;flex-direction:column;overflow:hidden;background:var(--bg);border:1px solid var(--line);border-radius:6px}',
-    '.pv-meta{font:11px/1.6 system-ui;color:var(--dim);margin-top:6px}',
-    '#out img{max-width:640px;height:auto;border:1px solid var(--line);display:block}',
+    'html,body{height:auto;overflow:auto}body{display:flex;gap:26.4px;align-items:flex-start;padding:17.6px}',
+    '.mock-panel{width:407px;height:682px;flex:none;display:flex;flex-direction:column;overflow:hidden;background:var(--bg);border:1px solid var(--line);border-radius:6.6px}',
+    '.pv-meta{font:12.1px/1.6 system-ui;color:var(--dim);margin-top:6.6px}',
+    '#out img{max-width:704px;height:auto;border:1px solid var(--line);display:block}',
 ].join('\n');
 const page = '<!doctype html><html lang="zh-TW"><head><meta charset="utf-8"><title>fleet photo panel</title><style>' + css + '\n' + frame +
     '</style></head><body><div><div class="mock-panel"><div id="header"></div><div id="tabs"></div><div id="photo-tray" hidden></div>' +

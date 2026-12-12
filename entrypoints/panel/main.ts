@@ -647,7 +647,7 @@ function switchFleetViewToSortie() {
 }
 // 艦隊編號鈕上的泊地修理／給糧標記：不切換艦隊也看得出哪幾隊在運作。
 // 只有一種時用圖示（吊臂＝修理、冰淇淋＝給糧，與母港「泊地」欄頭同一組），比文字好認；
-// 兩種並存時兩顆圖示擠不進 370px 艦隊列（四隊全開會溢出），改用上下疊的 AR／AO 文字
+// 兩種並存時兩顆圖示擠不進 407px 艦隊列（四隊全開會溢出），改用上下疊的 AR／AO 文字
 // （三語共用的艦種代號，色同艦列範圍軌）。艦數放提示，倒數在母港「泊地」分組
 // （提示不放倒數，因為鈕不會每秒重繪）。
 function fleetOpsMarks(f: FleetView | undefined, n: number) {
@@ -687,7 +687,7 @@ function renderFleetNav() {
         // 聯合艦隊＝1+2 同時檢視的捷徑。遊戲當下若真的組了連合艦隊
         // （state.combinedFlag: 1=機動/2=水上/3=輸送），按鈕文字改顯示對應部隊種類，
         // 讓使用者不用猜就知道現在是哪種連合；未組連合時維持通用「連合艦隊」字樣。
-        // 按鈕用短稱（英文全名在 370px 會換成兩行、把七船推出安全線），全名放提示。
+        // 按鈕用短稱（英文全名在 407px 會換成兩行、把七船推出安全線），全名放提示。
         `<button data-combined="1" class="${!showLbas && isCombinedView() ? 'on' : ''}" title="${esc(combinedTitle)}">${combinedLabel}</button>` +
         // 疲勞（中隊 cond）與未補給（機數耗損）是兩種不同的提醒，各走各的 class：
         // 前者染文字與外框（分黃/紅兩段），後者維持既有的紅框。兩者可同時成立。
@@ -816,7 +816,7 @@ function repairMarks(idx: number, rep: AnchorageRepairPlan, mor: MoralePlan) {
     }
     return { cls: cls.join(' ') };
 }
-// 退避艦標記：單隊放在固定 32px 狀態槽（標籤本身不跟著列變暗）；聯合仍附在艦名旁並整列淡出。
+// 退避艦標記：單隊放在固定 35.2px 狀態槽（標籤本身不跟著列變暗）；聯合仍附在艦名旁並整列淡出。
 // 退避是「這艘已經不在艦隊裡了」的狀態，不是傷害等級，故用中性灰標，不佔用大破/中破語意色。
 function escapedTag(s: ShipView) {
     return s.escaped
@@ -1091,7 +1091,7 @@ expedSel.addEventListener('change', () => {
     selectedExpedByFleet.set(currentExpedFleet(), expedId);
     renderExped();
 });
-// 聯合艦隊 370px 雙欄使用精簡裝備格：列面保留圖示與搭載數，改修／熟練度收在 title；
+// 聯合艦隊 407px 雙欄使用精簡裝備格：列面保留圖示與搭載數，改修／熟練度收在 title；
 // 增設格滿改另顯示 ★，以便在五格一般裝備加增設格的最窄案例中辨識完整狀態。
 // 未裝備槽位也保留空圖示與搭載容量，讓可用空格一眼可辨。
 function compactGearRow(s: ShipView) {
@@ -1232,7 +1232,7 @@ fleetsEl.addEventListener('click', e => {
 // `api_cond` 是換算好的**顯示碼**（0=全滿／1=輕度疲勞（遊戲同樣不顯示標記）／2=橙／3=赤，
 // 四份真封包定案，見 GameState.lbasCondState），故這裡只是換符號、不含任何判定。
 // 用**表情**而非「疲勞」二字的理由：(a) 零 i18n（符號不必進三語字典）、(b) 中隊改 2×2
-// 雙欄後欄寬只剩一半，兩個漢字要吃掉中隊名約 30px。
+// 雙欄後欄寬只剩一半，兩個漢字要吃掉中隊名約 33px。
 // ⚠️ **必須是內聯 SVG**：面板其他圖示走 `<img src>`，SVG 是獨立文件、吃不到外部 CSS，
 // 那條路無法用 currentColor 沿用既有的 `.cond-tired`／`.cond-exhausted` 語意色。
 // 造型本身也要帶階序（不只靠顏色，色覺障礙者才分得出）：黃臉平眼平嘴、紅臉閉眼苦笑。
@@ -1283,7 +1283,7 @@ function renderAirBases() {
     if (selectedLbasArea === null || !areas.includes(selectedLbasArea)) {
         selectedLbasArea = areas[0]!;
     }
-    // 英文大區名較長，370px 內與活動海域並列會被擠出；分頁改用 wiki 慣用的 World n，
+    // 英文大區名較長，407px 內與活動海域並列會被擠出；分頁改用 wiki 慣用的 World n，
     // 完整名稱放 title，選中海域的完整名稱另由下方標題呈現。
     const tabLabel = (a: number) => getLang() === 'en' && a < 10 ? `World ${a}` : state.mapAreaName(a);
     let html = `<div class="ab-tabs">` + areas.map(a =>
@@ -1484,7 +1484,7 @@ function encounterSectionHtml(sortie: SortieInfoView): string {
             : encounterCache?.key === plan.key ? encounterCache.html
                 : `<p class="s-enc-empty-msg">${esc(t('sortie.encLoading'))}</p>`;
     const keyAttr = plan && typeof plan !== 'string' ? ` data-enc-key="${esc(plan.key)}"` : '';
-    // 選陣形前沒有任何系統訊號：系統列整排以未發動狀態占位，維持 258px 版面不跳動。
+    // 選陣形前沒有任何系統訊號：系統列整排以未發動狀態占位，維持 283.8px 版面不跳動。
     return `<div class="s-encounters"${keyAttr}>${body}</div>
         <div class="s-action-rail with-system">
           <div class="s-system-rail" aria-hidden="true">
@@ -1741,7 +1741,7 @@ function renderSortie() {
         const colBody = (ships: typeof eMain, ids: number[], details: BattleEnemyShipView[]) =>
             `<div class="s-ecol-body">${ships.map((s, i) => enemyChip(s, ids[i] || 0, details[i])).join('')}</div>`;
         const singleCls = eEsc.length ? '' : ' single';
-        // 敵艦晶片區（左）與索敵/戰爆（右）固定並排在同一個 165px 高的 row，
+        // 敵艦晶片區（左）與索敵/戰爆（右）固定並排在同一個 181.5px 高的 row，
         // 不論敵艦數量都不移動位置：上緣接晶片頂＝不是跟「主隊/隨伴」文字對齊，
         // 下緣接晶片底＝我方/敵方戰爆的下緣對齊敵艦晶片區下緣。
         html += `<div class="s-battle-row">
