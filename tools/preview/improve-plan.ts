@@ -37,12 +37,13 @@ function makeState(held: ReadonlyMap<number, number>): GameState {
     return state;
 }
 
-// 假資料：表內前 30 種裝備各持有 1～3 件，另加 4 種表內查不到的裝備。
+// 假資料：表內前 120 種裝備各持有 1～3 件，另加 4 種表內查不到的裝備。
 const unlisted = [...makeState(new Map()).masterGears.keys()].filter(mst => !AKASHI_SCHEDULE.some(([id]) => id === mst));
 const FAKE_HELD = new Map<number, number>([
-    ...AKASHI_SCHEDULE.slice(0, 30).map(([mst], index) => [mst, index % 3 + 1] as [number, number]),
+    ...AKASHI_SCHEDULE.slice(0, 120).map(([mst], index) => [mst, index % 3 + 1] as [number, number]),
     ...unlisted.slice(0, 4).map(mst => [mst, 1] as [number, number]),
 ]);
+const FAKE_PINS = [...FAKE_HELD.keys()].slice(0, 5);
 // 假資料：改修紀錄彙總（正式畫面讀 db.factory 的 kind==='improve' 列）。
 const FAKE_STATS: ImproveStat[] = [...FAKE_HELD.keys()].slice(0, 8).map((gearMst, index) => ({
     gearMst, attempts: 12 - index, successes: 9 - index, certain: index % 3, lastTs: NOW - index * 86_400_000,
@@ -51,6 +52,7 @@ const FAKE_STATS: ImproveStat[] = [...FAKE_HELD.keys()].slice(0, 8).map((gearMst
 const full = makeState(FAKE_HELD);
 const noGear = makeState(new Map());
 const SCENES = [
+    { title: '1920 寬（側欄釘選）', width: 1920 - 200, pad: '16px 20px' },
     { title: '1366 寬（側欄釘選）', width: 1366 - 200, pad: '16px 20px' },
     { title: '760 寬（側欄浮層）', width: 760, pad: '12px 12px 20px' },
 ];
@@ -64,10 +66,13 @@ const frame = (title: string, width: number, pad: string, html: string) =>
 const MEASURE = `(() => {
   const rows = [...document.querySelectorAll('.pv-frame')].map(frame => {
     const ip = frame.querySelector('.ip'); if (!ip) return null;
+    const tw = ip.querySelector('.ip-table-wrap');
+    const th = tw && tw.querySelector('thead');
+    if (tw && th) tw.style.setProperty('--ip-head-h', Math.ceil(th.getBoundingClientRect().height) + 'px');
     const main = ip.querySelector('.ip-main'), side = ip.querySelector('.ip-side');
     const wrap = sel => { const el = ip.querySelector(sel); return el ? el.clientWidth + '/' + el.scrollWidth : '-'; };
     return { scene: frame.previousElementSibling.textContent, ip: ip.clientWidth, main: main.clientWidth, side: side.clientWidth,
-      layout: main.offsetTop === side.offsetTop ? '雙欄' : '單欄', weekWrap: wrap('.ip-table-wrap'), statsWrap: wrap('.ip-stats-wrap'),
+      layout: main.offsetTop === side.offsetTop ? '雙欄' : '單欄', catBar: wrap('.ip-catbar'), weekWrap: wrap('.ip-table-wrap'), statsWrap: wrap('.ip-stats-wrap'),
       helperList: wrap('.ip-helper-list'),
       helperGroups: [...ip.querySelectorAll('.ip-helper optgroup')].map(group => group.label + ':' + group.children.length).join(' '),
       helperSelect: (() => { const sel = ip.querySelector('.ip-helper'), bar = ip.querySelector('.ip-helper-pick'); return sel ? sel.offsetWidth + '/' + bar.clientWidth + (sel.scrollWidth > sel.clientWidth + 1 ? ' 截斷' : '') : '-'; })(), overflowX: getComputedStyle(ip.querySelector('.vl-table-wrap') || ip).overflowX };
@@ -77,13 +82,15 @@ const MEASURE = `(() => {
 
 function page(lang: Lang, theme: 'dark' | 'light'): string {
     setLang(lang);
-    const blocks = SCENES.map(scene => frame(scene.title, scene.width, scene.pad, improvePlanHtml(full, NOW, FAKE_STATS)));
-    // 「全部」＋曜日不限＋搜尋：未持有的列淡化（只看 1366 寬）
-    const all = frame('全部／不限曜日', SCENES[0].width, SCENES[0].pad,
-        improvePlanHtml(full, NOW, FAKE_STATS, { ...defaultOptions(NOW), heldOnly: false, day: 'all' }));
-    const noData = frame('尚未取得裝備資料；沒有改修紀錄', SCENES[0].width, SCENES[0].pad, improvePlanHtml(noGear, NOW, []));
-    const loading = frame('改修紀錄讀取中', SCENES[0].width, SCENES[0].pad, improvePlanHtml(full, NOW, null));
-    const noMaster = frame('遊戲資料尚未載入', SCENES[0].width, SCENES[0].pad, improvePlanHtml(new GameState(), NOW, null));
+    const blocks = SCENES.map(scene => frame(scene.title, scene.width, scene.pad, improvePlanHtml(full, NOW, FAKE_STATS, defaultOptions(NOW), FAKE_PINS)));
+    const iconFiltered = frame('選中裝備圖示篩選（多選聯集）', SCENES[1].width, SCENES[1].pad,
+        improvePlanHtml(full, NOW, FAKE_STATS, { ...defaultOptions(NOW), icons: [3, 11] }, FAKE_PINS));
+    // 「全部」＋曜日不限＋搜尋：未持有的列淡化（1366 寬）
+    const all = frame('全部／不限曜日（含三位數主砲）', SCENES[1].width, SCENES[1].pad,
+        improvePlanHtml(full, NOW, FAKE_STATS, { ...defaultOptions(NOW), scope: 'all', day: 'all' }, FAKE_PINS));
+    const noData = frame('尚未取得裝備資料；沒有改修紀錄', SCENES[1].width, SCENES[1].pad, improvePlanHtml(noGear, NOW, []));
+    const loading = frame('改修紀錄讀取中', SCENES[1].width, SCENES[1].pad, improvePlanHtml(full, NOW, null));
+    const noMaster = frame('遊戲資料尚未載入', SCENES[1].width, SCENES[1].pad, improvePlanHtml(new GameState(), NOW, null));
     return `<!doctype html><html lang="${lang}" data-theme="${theme}"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>${t('ov.improvePlan')}</title>
@@ -91,7 +98,7 @@ function page(lang: Lang, theme: 'dark' | 'light'): string {
 body { display: block; height: auto; padding: 16px; overflow: auto; background: var(--bg); color: var(--text); }
 .pv-title { display: flex; gap: 12px; align-items: baseline; font-size: 13px; margin: 28px 0 6px; }
 .pv-frame { border: 1px dashed var(--line); }
-</style></head><body><pre id="measure" hidden></pre>${blocks.join('')}${all}${noData}${loading}${noMaster}<script>${MEASURE}</script></body></html>`
+</style></head><body><pre id="measure" hidden></pre>${blocks.join('')}${iconFiltered}${all}${noData}${loading}${noMaster}<script>${MEASURE}</script></body></html>`
         // 預覽頁在 .preview/ 下，絕對路徑的圖示改指到 public/
         .replaceAll('src="/icons/', 'src="../public/icons/');
 }

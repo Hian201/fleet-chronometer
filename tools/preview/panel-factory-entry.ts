@@ -2,6 +2,7 @@
 // 每個情境各一個 370×850 假窗，並把各情境實際量到的高度寫進 #measure 供 Node 端讀取。
 import { mountFactoryTabs } from '../../entrypoints/panel/factory-today';
 import { AKASHI_SCHEDULE } from '../../utils/akashi-schedule-data';
+import { IMPROVE_PINS_KEY, PANEL_IMPROVE_CAT_KEY } from '../../utils/improve-pins';
 import { GameState } from '../../utils/state';
 import { setLang, t } from '../../utils/ui-i18n';
 import start2 from '../../samples/start2-master.json';
@@ -33,22 +34,30 @@ function makeState(held: Map<number, number>, caps: number[] = []): GameState {
     return state;
 }
 
+// 預覽每次重跑先清掉舊的釘選與記憶大類，確保情境可重現。
+localStorage.removeItem(IMPROVE_PINS_KEY);
+localStorage.removeItem(PANEL_IMPROVE_CAT_KEY);
+
 const notInSchedule = [...makeState(new Map()).masterGears.keys()].filter(mst => !AKASHI_SCHEDULE.some(([id]) => id === mst));
-const manyTuesday = new Map<number, number>(scheduleDay(2).slice(0, 40).map((mst, index) => [mst, index % 3 + 1]));
+// 110 件週二裝備（涵蓋三位數主砲壓測）
+const manyTuesday = new Map<number, number>(scheduleDay(2).slice(0, 110).map((mst, index) => [mst, index % 3 + 1]));
 for (const mst of notInSchedule.slice(0, 6)) manyTuesday.set(mst, 2);
 // 曜日資料待確認的裝備（AKASHI_UNCONFIRMED）
 for (const mst of [305, 466, 579, 580]) manyTuesday.set(mst, 1);
 const few = new Map<number, number>([[8, 1], ...scheduleDay(3).slice(0, 3).map(mst => [mst, 1] as [number, number])]);
 few.set(notInSchedule[0], 1);
 
-interface Scene { key: string; title: string; now: number; held: Map<number, number>; caps?: number[]; openNeed?: boolean; openFoot?: boolean; search?: string }
+interface Scene { key: string; title: string; now: number; held: Map<number, number>; caps?: number[]; openNeed?: boolean; openFoot?: boolean; search?: string; clickCat?: string; pins?: number[] }
 // 搜尋情境的關鍵字依語言各挑一個會命中多件的字（繁中／日文用「砲」，英文用 gun）
 const GUN = lang === 'en' ? 'gun' : '砲';
+const pinSample = [...manyTuesday.keys()].slice(0, 4);
 const scenes: Scene[] = [
-    { key: 'many', title: '週二・持有 50 種（含不能改修 6 種、待確認 4 種；前 8 種有改修上限）', now: TUESDAY, held: manyTuesday, caps: [...manyTuesday.keys()].slice(0, 8) },
+    { key: 'many', title: '週二・持有 120 種（含不能改修 6 種、待確認 4 種；A4 圖示列）', now: TUESDAY, held: manyTuesday, caps: [...manyTuesday.keys()].slice(0, 8) },
+    { key: 'cat-main', title: '週二・點選主砲大類（小段標題＋三位數壓測）', now: TUESDAY, held: manyTuesday, clickCat: 'mainGun' },
+    { key: 'pinned', title: '週二・有釘選裝備（預設開啟 📌）', now: TUESDAY, held: manyTuesday, pins: pinSample },
     { key: 'need', title: '週二・展開「需要未持有的改修秘書艦」', now: TUESDAY, held: manyTuesday, openNeed: true },
     { key: 'foot', title: '週二・展開「資料待確認」', now: TUESDAY, held: manyTuesday, openFoot: true },
-    { key: 'search', title: '週二・搜尋裝備（展開「需要未持有」）', now: TUESDAY, held: manyTuesday, openNeed: true, search: GUN },
+    { key: 'search', title: '週二・搜尋裝備（跨越全類＋更新各類命中數）', now: TUESDAY, held: manyTuesday, clickCat: 'radar', openNeed: true, search: GUN },
     { key: 'search-none', title: '週二・搜尋沒有符合', now: TUESDAY, held: manyTuesday, search: 'zzzz' },
     { key: 'few', title: '週三・持有 5 種', now: WEDNESDAY, held: few },
     { key: 'none', title: '週三・只持有今天不能改修的裝備', now: WEDNESDAY, held: new Map([[8, 1]]) },
@@ -68,9 +77,13 @@ for (const scene of scenes) {
     root.style.display = '';
     root.querySelectorAll<HTMLElement>('[data-i18n]').forEach(el => { el.textContent = t(el.dataset.i18n!); });
     stage.append(app);
+    if (scene.pins?.length) localStorage.setItem(IMPROVE_PINS_KEY, JSON.stringify(scene.pins));
+    else localStorage.removeItem(IMPROVE_PINS_KEY);
+    localStorage.removeItem(PANEL_IMPROVE_CAT_KEY);
     const render = mountFactoryTabs(root, makeState(scene.held, scene.caps), () => scene.now);
     render();
     root.querySelector<HTMLButtonElement>('[data-fsub="today"]')!.click();
+    if (scene.clickCat) root.querySelector<HTMLButtonElement>(`.fac-cat-btn[data-cat="${scene.clickCat}"]`)?.click();
     // 展開 <details> 後等 toggle 事件記下狀態，再 render 一次，同時驗證重畫不會把它收回去。
     for (const [wanted, selector] of [[scene.openNeed, '.fac-need'], [scene.openFoot, '.fac-unconfirmed']] as const) {
         const details = wanted ? root.querySelector<HTMLDetailsElement>(selector) : null;
@@ -105,10 +118,13 @@ for (const scene of scenes) {
     const visible = (el: HTMLElement) => el.offsetParent !== null;
     const rows = [...root.querySelectorAll<HTMLElement>('.fac-t-row')].filter(visible);
     const clipped = (selector: string) => [...root.querySelectorAll<HTMLElement>(selector)].filter(visible).filter(el => el.scrollWidth > el.clientWidth + 1).length;
+    const catBarEl = root.querySelector<HTMLElement>('#factory-cat-bar')!;
+    const catOverflow = [...catBarEl.querySelectorAll<HTMLElement>('.fac-cat-btn')].filter(btn => btn.scrollWidth > btn.clientWidth + 1).length;
     measure.push({
         scene: scene.key, ...searchCheck,
         panelHeight: panel.offsetHeight, panelScrollHeight: panel.scrollHeight,
         todayPageHeight: root.querySelector<HTMLElement>('#factory-page-today')!.offsetHeight,
+        catBarHeight: catBarEl.offsetHeight, catBarOverflow: catBarEl.scrollWidth > catBarEl.clientWidth + 1 ? 1 : 0, catBtnOverflow: catOverflow,
         listClient: list.clientHeight, listScroll: list.scrollHeight,
         rowCount: rows.length, wrappedRows: rows.filter(row => row.offsetHeight > 26).length, maxRowHeight: Math.max(0, ...rows.map(row => row.offsetHeight)),
         footHeight: root.querySelector<HTMLElement>('.fac-today-foot')!.offsetHeight,

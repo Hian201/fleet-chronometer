@@ -9260,25 +9260,89 @@
            一週總表沿用 .vl-table：裝備欄與曜日欄之間、各曜日欄之間都畫 1px 分隔線（§4.1.2，
            格子是單一符號，貼在一起會讀成同一欄）。今天那欄用底色標示（不借語意色）；
            ● 明石單獨、○ 需改修秘書艦（持有者亮、未持有者淡）、– 不可改修。 */
-        /* 兩欄並排與否由內容決定：flex-wrap 加 max-content 基準，兩欄的自然寬度加總放不下就自己折成單欄
-           （不寫死視窗或欄寬斷點）。工具列與圖例用 width:0＋min-width:100% 不計入自然寬度；
-           表格容器一律可橫向捲動，單欄也放不下時才由捲軸補。 */
-        .ip-cols { display: flex; flex-wrap: wrap; align-items: flex-start; column-gap: 24px; }
-        .ip-main { flex: 1 1 max-content; min-width: 0; }
-        .ip-side { flex: 0 1 max-content; min-width: 0; }
+        /* 雙欄（design-guidelines §4.7）：以 .ip 容器寬度決定並排或單欄（Grid＋@container），
+           右欄上限 500px（容納英文改修紀錄表 488px）；左欄表格與右欄裝備名允許換行，不撐出單欄。 */
+        .ip { container-type: inline-size; container-name: ip; }
+        .ip-cols {
+            display: grid;
+            grid-template-columns: minmax(0, 1fr) fit-content(500px);
+            align-items: start;
+            column-gap: 24px;
+            row-gap: 20px;
+        }
+        @container ip (max-width: 1020px) {
+            .ip-cols { grid-template-columns: minmax(0, 1fr); }
+        }
+        .ip-main { min-width: 0; }
+        .ip-side { min-width: 0; }
         .ip-main > .ov-subhead:first-child, .ip-side > .ov-subhead:first-child { margin-top: 12px; }
-        .ip-bar, .ip-legend { width: 0; min-width: 100%; }
         .ip-date { font-size: 12px; }
         .ip-count { align-self: center; font-size: 12px; font-variant-numeric: tabular-nums; }
-        .ip-table .ip-c-gear { min-width: 200px; padding-right: 16px; }
+        /* 圖示篩選架（7.4 建議版：📌 加實際裝備圖示多選，沿用 .eq-rail／.eq-icon 外觀） */
+        .ip-rail-wrap { margin: 0 0 8px; }
+        .ip-rail-wrap .eq-rail { margin-bottom: 0; max-height: 150px; }
+        .ip-rail-wrap .eq-icon .ip-cat-pin { width: 15px; height: 15px; fill: var(--dim); }
+        .ip-rail-wrap .eq-icon.on .ip-cat-pin { fill: var(--sparkle); }
+        .ip-rail-wrap .eq-icon:disabled { opacity: .35; cursor: default; }
+        .ip-rail-wrap .eq-icon:disabled:hover { border-color: var(--line); }
+        .ip-rail-wrap .eq-icon:disabled:active { transform: none; }
+        .ip-rail-foot { display: flex; align-items: center; gap: 8px; margin-top: 4px; }
+        /* 表格區填滿視窗、區內自捲、黏附表頭，保底 440px（§4.7.1）。 */
+        .ip-table-wrap {
+            overflow: auto;
+            max-height: max(440px, calc(100vh - var(--ip-top-h, 290px)));
+        }
+        .ip-stats-wrap { overflow-x: auto; max-height: none; }
+        .ip-table { width: 100%; }
+        .ip-table .ip-c-gear { min-width: 200px; padding-right: 16px; white-space: normal; }
         .ip-table .ip-c-day { width: 40px; min-width: 40px; padding-left: 4px; padding-right: 4px; text-align: center; border-left: 1px solid var(--line); font-size: 14px; }
         .ip-table th.ip-c-day { font-size: 11px; }
         .ip-table .ip-today { background: color-mix(in srgb, var(--brass) 12%, var(--panel)); }
         .ip-table th.ip-today { color: var(--text); border-bottom: 2px solid var(--brass); }
+        /* 分段標題列：黏在表頭下方，top 由渲染後實測 thead 高度寫入 --ip-head-h。 */
+        .ip-table .ip-grp-row th {
+            position: sticky;
+            top: var(--ip-head-h, 30px);
+            z-index: 1;
+            padding: 4px 8px;
+            font-size: 11.5px;
+            font-weight: 600;
+            letter-spacing: var(--track-body);
+            color: var(--text);
+            background: color-mix(in srgb, var(--brass) 10%, var(--panel));
+            border-bottom: 1px solid var(--line);
+            white-space: nowrap;
+        }
+        .ip-table tbody + tbody .ip-grp-row th { border-top: 1px solid var(--line); }
+        .ip-grp-head { display: inline-flex; align-items: center; gap: 6px; }
+        .ip-grp-head .g-icon { width: 16px; height: 16px; flex: none; }
+        .ip-grp-head .ip-grp-glyph { font-size: 14px; line-height: 1; color: var(--text); }
+        .ip-grp-head b { font-weight: 500; color: var(--dim); font-variant-numeric: tabular-nums; }
         .ip-gear { display: inline-flex; align-items: center; gap: 6px; max-width: 100%; }
         .ip-gear .g-icon { flex: none; }
-        .ip-gear-name { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
-        .ip-held { color: var(--dim); font-size: 11px; font-variant-numeric: tabular-nums; }
+        .ip-gear-name { min-width: 0; overflow-wrap: anywhere; white-space: normal; line-height: 1.3; }
+        .ip-pin {
+            appearance: none;
+            flex: none;
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            width: 18px;
+            height: 18px;
+            padding: 0;
+            border: 1px solid color-mix(in srgb, var(--line) 65%, transparent);
+            border-radius: 4px;
+            background: transparent;
+            color: var(--dim);
+            cursor: pointer;
+            transition: color 100ms ease-out, border-color 100ms ease-out, transform 100ms ease-out;
+        }
+        .ip-pin svg { width: 12px; height: 12px; fill: currentColor; }
+        .ip-pin:hover { color: var(--text); border-color: var(--line); }
+        .ip-pin:active { transform: scale(.97); }
+        .ip-pin:focus-visible { outline: 2px solid var(--sparkle); outline-offset: -1px; }
+        .ip-pin.on { color: var(--sparkle); }
+        .ip-held { flex: none; color: var(--dim); font-size: 11px; font-variant-numeric: tabular-nums; white-space: nowrap; }
         .ip-cap { flex: none; color: var(--dim); font-size: 11px; white-space: nowrap; }
         .ip-off .ip-gear-name { color: var(--dim); }
         .ip-solo { color: var(--text); }
@@ -9288,9 +9352,8 @@
         .ip-legend { margin: 8px 0 0; font-size: 12px; }
         .ip-helper-head { margin: 0 0 6px; font-size: 12px; }
         .ip-helper-list { display: flex; flex-direction: column; gap: 4px; margin: 0; padding: 0; list-style: none; }
-        .ip-table-wrap, .ip-stats-wrap { overflow-x: auto; }
-        .ip-stats-wrap { max-height: none; }
         .ip-stats :is(th, td) { padding-left: 6px; padding-right: 6px; }
+        .ip-stats td:first-child { white-space: normal; }
         .ip-stats .ip-num { text-align: right; font-variant-numeric: tabular-nums; }
         .ip-stats td:last-child, .ip-stats th:last-child { padding-left: 16px; }
         .ip-stats .ip-gear-name { max-width: 170px; }
@@ -9371,7 +9434,8 @@
             .eq-seg button,
             .eq-icon,
             .eq-chip,
-            .sl-head {
+            .sl-head,
+            .ip-pin {
                 transition: none;
             }
 
@@ -9398,7 +9462,8 @@
             .eq-bar select:active,
             .eq-seg button:active,
             .eq-icon:active,
-            .eq-chip:active {
+            .eq-chip:active,
+            .ip-pin:active {
                 transform: none;
             }
         }
@@ -9623,6 +9688,9 @@
             .ic-dot.is-sa { background: var(--dim); }
             .ic-dot.is-other { border-color: var(--text); }
             .ic-step.is-focus { outline: 1px solid var(--sparkle); }
+
+            .ip-rail-wrap .eq-rail { border-color: var(--dim); }
+            .ip-pin.on { outline: 1px solid var(--sparkle); }
         }
     </style>
 </head>

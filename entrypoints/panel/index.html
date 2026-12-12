@@ -5957,6 +5957,61 @@
         }
         .fac-page.fac-today[hidden] { display: none; }
         .fac-today-head { flex: none; gap: 8px; margin-bottom: 4px; font-size: 12px; font-weight: 600; }
+        /* 今日改修圖示分類列（A4）：10 顆等分固定位置，只放圖示與等寬數字；三位數時收緊內距。 */
+        .fac-cat-bar {
+            flex: none;
+            display: flex;
+            gap: 2px;
+            margin-bottom: 3px;
+            padding-bottom: 3px;
+            border-bottom: 1px solid var(--line);
+        }
+        .fac-cat-bar[hidden] { display: none; }
+        .fac-cat-btn {
+            appearance: none;
+            flex: 1 1 0;
+            min-width: 0;
+            height: 26px;
+            padding: 0 1px;
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            gap: 1px;
+            border: 1px solid transparent;
+            border-radius: 4px;
+            background: transparent;
+            color: var(--dim);
+            font: inherit;
+            font-size: 10px;
+            font-variant-numeric: tabular-nums;
+            cursor: pointer;
+            transition: border-color 100ms ease-out, color 100ms ease-out, transform 100ms ease-out;
+        }
+        .fac-cat-btn .g-icon { width: 16px; height: 16px; flex: none; }
+        .fac-cat-btn .fac-cat-pin { width: 12px; height: 12px; flex: none; fill: currentColor; }
+        .fac-cat-btn .fac-cat-glyph { width: 14px; text-align: center; font-size: 13px; line-height: 1; color: var(--text); }
+        .fac-cat-btn.wide { padding: 0; gap: 0; font-size: 9px; }
+        .fac-cat-btn.wide .g-icon { width: 14px; height: 14px; }
+        .fac-cat-btn:hover:not(:disabled) { border-color: var(--line); color: var(--text); }
+        .fac-cat-btn:active:not(:disabled) { transform: scale(.97); }
+        .fac-cat-btn:focus-visible { outline: 2px solid var(--sparkle); outline-offset: -2px; }
+        .fac-cat-btn[aria-pressed="true"] {
+            border-color: var(--sparkle);
+            color: var(--sparkle);
+            background: color-mix(in srgb, var(--brass) 18%, transparent);
+        }
+        .fac-cat-btn:disabled { opacity: .35; cursor: default; }
+        /* 清單內原始裝備類別小段標題（不黏附，不佔額外固定層） */
+        .fac-subhead {
+            display: flex;
+            align-items: center;
+            gap: 6px;
+            padding: 4px 4px 1px;
+            font-size: 10px;
+            color: var(--dim);
+            white-space: nowrap;
+        }
+        .fac-subhead::after { content: ''; flex: 1; border-top: 1px solid var(--line); }
         .fac-today-list {
             flex: 1;
             min-height: 0;
@@ -5978,6 +6033,27 @@
             line-height: 1.3;
         }
         .fac-t-gear { display: flex; align-items: center; gap: 4px; flex: 1 1 0; min-width: 0; }
+        .fac-t-pin {
+            appearance: none;
+            flex: none;
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            width: 16px;
+            height: 18px;
+            padding: 0;
+            border: 0;
+            border-radius: 3px;
+            background: transparent;
+            color: var(--dim);
+            opacity: .65;
+            cursor: pointer;
+            transition: opacity 100ms ease-out, color 100ms ease-out, transform 100ms ease-out;
+        }
+        .fac-t-pin:hover { opacity: 1; color: var(--text); }
+        .fac-t-pin:active { transform: scale(.92); }
+        .fac-t-pin.on { opacity: 1; color: var(--sparkle); }
+        .fac-t-pin-ico { width: 12px; height: 12px; fill: currentColor; }
         .fac-t-gear .g-icon { width: 16px; height: 16px; flex: none; }
         .fac-t-name { min-width: 0; overflow-wrap: anywhere; }
         .fac-t-cap { flex: none; color: var(--dim); font-size: 10px; white-space: nowrap; }
@@ -6304,11 +6380,15 @@
 
             .s-taiha-toggle,
             .taiha-flip,
-            #header #points {
+            #header #points,
+            .fac-cat-btn,
+            .fac-t-pin {
                 transition: none;
             }
 
-            #header #points:active {
+            #header #points:active,
+            .fac-cat-btn:active:not(:disabled),
+            .fac-t-pin:active {
                 transform: none;
             }
         }
@@ -6371,7 +6451,8 @@
 
             #header #points[aria-expanded="true"],
             .od-pill.on,
-            .od-dd-btn.on {
+            .od-dd-btn.on,
+            .fac-cat-btn[aria-pressed="true"] {
                 background: color-mix(in srgb, var(--brass) 14%, var(--panel));
             }
         }
@@ -6459,6 +6540,14 @@
                 border-width: 1px;
                 box-shadow: inset 0 0 0 1px var(--sparkle);
             }
+
+            .fac-cat-btn[aria-pressed="true"] {
+                border-width: 2px;
+                outline: 1px solid var(--sparkle);
+                outline-offset: -2px;
+            }
+            .fac-t-pin { opacity: 1; }
+            .fac-t-pin.on { outline: 1px solid var(--sparkle); }
         }
 
         /* 一般分頁沿用主分頁的底線導覽，數值欄位以等寬數字對齊。 */
@@ -6772,6 +6861,7 @@
                     <a class="akashi-link" href="https://akashi-list.me/" target="_blank" rel="noopener"
                         data-i18n="factory.akashiLink">明石の改修工廠 早見表 ↗</a>
                 </div>
+                <div class="fac-cat-bar" id="factory-cat-bar" role="group" hidden></div>
                 <div class="fac-today-list"></div>
                 <div class="fac-today-foot"></div>
             </div>

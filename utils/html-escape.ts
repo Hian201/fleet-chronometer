@@ -27,3 +27,7 @@ export const questCategoryMarkHtml = (category: QuestCategory, label: string) =>
 export const idleLabelHtml = (label: string, tip: string | null) => tip
     ? `<span class="idle-host" title="${esc(tip)}">${esc(label)}<i class="idle-mark" role="img" aria-label="${esc(tip)}"></i></span>`
     : `<span>${esc(label)}</span>`;
+
+/** 共用圖釘向量圖示（與道具欄 pinMark 同形狀）；label 留空時為純裝飾（aria-hidden）。 */
+export const pinIconHtml = (cls = 'pin-mark', label = '') =>
+    `<svg class="${esc(cls)}" viewBox="0 0 10 10" ${label ? `role="img" aria-label="${esc(label)}"` : 'aria-hidden="true"'}><path d="M3 1h4v1L6.2 2.6V5L8 6.4V7H5.5v2.5L5 10l-.5-.5V7H2v-.6L3.8 5V2.6L3 2z"/></svg>`;

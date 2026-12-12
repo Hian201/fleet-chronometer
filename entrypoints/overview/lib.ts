@@ -2,7 +2,7 @@
 // 需要「當前狀態」時就地重建一個 GameState（重播 db.snapshot 墊底＋db.events，同面板
 // 啟動流程）——讀取用途，不寫任何 DB（擷取/歸檔是面板的職責，見 panel/main.ts）。
 import { db } from '@/utils/db';
-import { esc, gearIconHtml, matIconHtml } from '@/utils/html-escape';
+import { esc, gearIconHtml, matIconHtml, pinIconHtml } from '@/utils/html-escape';
 import { eventTermLabel, eventTermSeasonLabel } from '@/utils/event-calendar';
 import { eventWorldLabel, type EventMapFilterPlan, type EventWorldFilter } from '@/utils/sortie-detail';
 import { GameState } from '@/utils/state';
@@ -15,7 +15,7 @@ import { itemCatalog } from '@/utils/item-catalog';
 import { formatDateTime, formatShortDateTime } from '@/utils/date-format';
 import { downloadBlob } from '@/utils/download';
 
-export { esc, gearIconHtml, matIconHtml };
+export { esc, gearIconHtml, matIconHtml, pinIconHtml };
 
 // 遠征紀錄與遠征開放共用：useitem id 的名稱與圖示。資材在目錄中也以同一組 id 識別，不能拿 material apiId 對照。
 export const itemName = (id: number) => itemCatalog.find(entry => entry.id === id

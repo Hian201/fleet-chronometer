@@ -4076,6 +4076,21 @@ export class GameState {
         return this.masterGears.get(mst)?.icon ?? 0;
     }
 
+    /** 裝備 master id → 類別 id（api_type[2]）。 */
+    gearCatId(mst: number): number {
+        return this.masterGears.get(mst)?.cat ?? 0;
+    }
+
+    /** 裝備 master id → 圖鑑順序（api_sortno）。 */
+    gearSortNo(mst: number): number {
+        return this.masterGears.get(mst)?.sortNo ?? 0;
+    }
+
+    /** 裝備類別 id（api_type[2]）→ 當地語系裝備類別名稱。 */
+    gearCatName(catId: number): string {
+        return localizeEquipmentType(catId, this.masterEquipTypes.get(catId) ?? '');
+    }
+
     // 把戰鬥模擬結果的 HP 寫回 this.ships（api_nowhp），供編成面板即時顯示受損。
     // resultFleets 的順序與出擊 deck 中「存在艦（id>0）」的順序一致。
     private applyBattleHp(f: BattleFleetView) {

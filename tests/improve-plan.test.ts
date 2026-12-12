@@ -11,9 +11,15 @@ import { akashiCapHtml, akashiDataDate, groupHelpers } from '../utils/akashi-own
 import { akashiMaxLevel } from '../utils/akashi-schedule';
 import { AKASHI_MAX_LEVEL } from '../utils/akashi-schedule-data';
 import {
-    defaultOptions, helperCandidates, helperGroups, helperPickHtml, helperResultHtml, improvePlanHtml, statsBodyHtml, weekBodyHtml, weekRows,
+    AKASHI_CATEGORIES, akashiCategoryOf, compareGearBookOrder, groupByAkashiCategory,
+    groupByEquipType, sortByAkashiCategoryAndBook,
+} from '../utils/akashi-categories';
+import { parseImprovePins, toggleImprovePin } from '../utils/improve-pins';
+import {
+    defaultOptions, helperCandidates, helperGroups, helperPickHtml, helperResultHtml,
+    iconRailHtml, improvePlanHtml, statsBodyHtml, weekBodyHtml, weekRows,
 } from '../entrypoints/overview/sections/improve-plan';
-import { TODAY_HELPER_LIMIT, factoryTodayView } from '../entrypoints/panel/factory-today';
+import { TODAY_HELPER_LIMIT, factoryTodayView, resolveInitialTodayFilter } from '../entrypoints/panel/factory-today';
 
 // 本測試斷言的是顯示名稱：匯入 state-display 安裝真正的實作（見 utils/state-format.ts），
 // 否則 t() 會回傳 key、艦名與艦種名會回退成封包原名或數字。
@@ -56,7 +62,7 @@ const state = makeState([87, 87, 2, 8, uncoveredMst]);
 
 afterEach(() => setLang('zh-TW'));
 
-const NEW_PREFIXES = ['ov.ip', 'ov.improvePlan', 'factory.today'];
+const NEW_PREFIXES = ['ov.ip', 'ov.improvePlan', 'factory.today', 'akashi.cat.'];
 const newKeys = (lang: Lang) => uiStringKeys(lang).filter(key => NEW_PREFIXES.some(prefix => key.startsWith(prefix)));
 
 describe('文案', () => {
@@ -93,7 +99,7 @@ describe('情報總括「改修日程」', () => {
     });
 
     it('一週總表的第二艦提示：同一艘艦的各形態併成一個名字', () => {
-        const opts = { ...defaultOptions(TUESDAY), heldOnly: false, day: 'all' as const };
+        const opts = { ...defaultOptions(TUESDAY), scope: 'all' as const, day: 'all' as const };
         const html = weekBodyHtml(state, TUESDAY, weekRows(state, opts), opts);
         const titles = [...html.matchAll(/class="ip-need[^"]*" role="img" title="改修秘書艦：([^"]*)"/g)].map(match => match[1]);
         expect(titles.length).toBeGreaterThan(100);
@@ -110,36 +116,37 @@ describe('情報總括「改修日程」', () => {
         expect(improvePlanHtml(new GameState(), TUESDAY, null)).toContain(t('ov.glNoMaster'));
     });
 
-    it('一週總表：預設今天、只看持有；持有且可改修的列才出現，今天那欄有標記', () => {
+    it('一週總表：預設今天、可立即改修；持有且可改修的列才出現，今天那欄有標記', () => {
         const opts = defaultOptions(TUESDAY);
-        expect(opts).toMatchObject({ day: 2, heldOnly: true });
+        expect(opts).toMatchObject({ day: 2, scope: 'ready', icons: [], pinnedOnly: false });
         const rows = weekRows(state, opts);
-        expect(rows.map(row => row.gearMst)).toEqual([2, 8, 87]); // 沒持有的、以及週二不能改修的都不列
+        expect(rows.map(row => row.gearMst)).toEqual([2, 8, 87]); // 依圖鑑順（api_sortno）；沒持有與週二不可改不列
         const html = weekBodyHtml(state, TUESDAY, rows, opts);
         expect(html).toContain('ip-solo');
         expect(html).toContain('ip-today');
         expect(html).toContain('×2'); // 87 持有兩件
+        expect(html).toContain('scope="rowgroup"');
     });
 
     it('全部／曜日不限：顯示未持有者，並可用名稱搜尋', () => {
-        const all = weekRows(state, { ...defaultOptions(TUESDAY), heldOnly: false, day: 'all' });
+        const all = weekRows(state, { ...defaultOptions(TUESDAY), scope: 'all', day: 'all' });
         expect(all.length).toBe(AKASHI_SCHEDULE.length);
         expect(all.slice(0, 3).every(row => row.held > 0)).toBe(true); // 持有的排前面
-        const found = weekRows(state, { ...defaultOptions(TUESDAY), heldOnly: false, day: 'all', query: state.gearName(87) });
+        const found = weekRows(state, { ...defaultOptions(TUESDAY), scope: 'all', day: 'all', query: state.gearName(87) });
         expect(found.map(row => row.gearMst)).toContain(87);
         expect(found.length).toBeLessThan(all.length);
     });
 
     it('總括的名稱搜尋三語比對：顯示語言是繁中時，日文與英文關鍵字也找得到', () => {
         setLang('zh-TW');
-        const base = { ...defaultOptions(TUESDAY), heldOnly: false, day: 'all' as const };
+        const base = { ...defaultOptions(TUESDAY), scope: 'all' as const, day: 'all' as const };
         expect(state.gearName(87)).toBe('新型高溫高壓罐');
         for (const query of ['高温高圧缶', 'New Model High Temperature', 'HIGH TEMPERATURE', '新型高溫']) {
             expect(weekRows(state, { ...base, query }).map(row => row.gearMst), query).toContain(87);
         }
         // 與「只看持有」並用：87 有持有，搜日文仍在；沒持有的 13 在只看持有下不出現
-        expect(weekRows(state, { ...defaultOptions(TUESDAY), day: 'all', query: '高温高圧缶' }).map(row => row.gearMst)).toEqual([87]);
-        expect(weekRows(state, { ...defaultOptions(TUESDAY), day: 'all', query: 'torpedo' }).map(row => row.gearMst)).not.toContain(13);
+        expect(weekRows(state, { ...defaultOptions(TUESDAY), scope: 'held', day: 'all', query: '高温高圧缶' }).map(row => row.gearMst)).toEqual([87]);
+        expect(weekRows(state, { ...defaultOptions(TUESDAY), scope: 'held', day: 'all', query: 'torpedo' }).map(row => row.gearMst)).not.toContain(13);
         // 搜尋框的說明寫明三種語言可用
         for (const { code } of LANGS) {
             setLang(code);
@@ -147,6 +154,41 @@ describe('情報總括「改修日程」', () => {
             expect(html).toContain(`aria-label="${t('ov.ipSearchLabel')}"`);
             expect(t('ov.ipSearchLabel')).toMatch(code === 'zh-TW' ? /繁體中文.*日文.*英文/ : code === 'ja' ? /繁体字.*日本語.*英語/ : /Traditional Chinese.*Japanese.*English/);
         }
+    });
+
+    it('總括 7.4 建議版：三段範圍、裝備圖示篩選架多選與清除、表格依大類分段、釘選圖釘', () => {
+        // 範圍 ready vs held：缺二番艦時 ready 排除，held 保留
+        const lackHelper = makeState([13], false); // 13 九七式艦攻，無艦娘
+        expect(weekRows(lackHelper, { ...defaultOptions(TUESDAY), day: 1, scope: 'ready' })).toEqual([]);
+        expect(weekRows(lackHelper, { ...defaultOptions(TUESDAY), day: 1, scope: 'held' }).map(r => r.gearMst)).toEqual([13]);
+
+        // 一週總表依 9 大類分段；已釘選列帶 ip-pin on
+        const optsAll = { ...defaultOptions(TUESDAY), scope: 'all' as const, day: 'all' as const };
+        const htmlAll = weekBodyHtml(state, TUESDAY, weekRows(state, optsAll), optsAll, [87]);
+        expect(htmlAll.match(/<tbody/g)?.length).toBe(AKASHI_CATEGORIES.length);
+        expect(htmlAll).toContain('ip-pin on');
+
+        // 裝備圖示多選聯集，表格仍依大類分段
+        const gunIcon = state.gearIconId(2);
+        const engineIcon = state.gearIconId(87);
+        const torpedoPlaneIcon = state.gearIconId(13);
+        const multiOpts = { ...optsAll, icons: [gunIcon, engineIcon] };
+        const multiRows = weekRows(state, multiOpts);
+        expect(multiRows.map(r => r.gearMst)).toEqual(expect.arrayContaining([2, 87]));
+        expect(multiRows.map(r => r.gearMst)).not.toContain(13);
+        const multiBody = weekBodyHtml(state, TUESDAY, multiRows, multiOpts);
+        expect(multiBody.match(/<tbody/g)?.length).toBe(2);
+
+        // 圖示篩選架：📌 可與圖示並用，選中後出現清除鈕，已選圖示就算當前 0 件也不停用
+        const railSelected = iconRailHtml(state, { ...optsAll, icons: [torpedoPlaneIcon], pinnedOnly: true }, [87]);
+        expect(railSelected).toContain('data-ip-pinonly aria-pressed="true"');
+        expect(railSelected).toContain(`data-ip-icon="${torpedoPlaneIcon}" aria-pressed="true"`);
+        expect(railSelected).not.toMatch(new RegExp(`data-ip-icon="${torpedoPlaneIcon}"[^>]*disabled`));
+        expect(railSelected).toContain('data-ip-clear-icons');
+
+        const railPlain = iconRailHtml(state, optsAll, [87]);
+        expect(railPlain).not.toContain('data-ip-clear-icons');
+        expect(weekRows(state, { ...optsAll, pinnedOnly: true }, [87]).map(r => r.gearMst)).toEqual([87]);
     });
 
     it('沒有結果時是空狀態文字而不是空白', () => {
@@ -339,6 +381,55 @@ describe('面板「今日改修」', () => {
         expect(factoryTodayView(none, MONDAY, { need: true }).list).toContain('<details class="fac-need" open>');
     });
 
+    it('面板 A4：10 顆圖示分類鈕、初始檢視與 📌 退回規則、搜尋跨越全類與小段標題', () => {
+        // 初始檢視：有今天可改釘選 → pinned；否則上次大類（有件數時）；否則 all
+        const counts = new Map<typeof AKASHI_CATEGORIES[number]['id'], number>([['mainGun', 2], ['radar', 0]]);
+        expect(resolveInitialTodayFilter(1, 'mainGun', counts)).toBe('pinned');
+        expect(resolveInitialTodayFilter(0, 'mainGun', counts)).toBe('mainGun');
+        expect(resolveInitialTodayFilter(0, 'radar', counts)).toBe('all');
+
+        // 單選大類主砲：標頭寫「{day}・{cat} n/total」、插入原始類別小段標題、需要未持有也套用大類
+        const mix = withShips([], [2, 87, 13]); // 2=主砲(明石單獨), 87=其他(高壓缶), 13=艦載機(缺二番艦)
+        const gunView = factoryTodayView(mix, MONDAY, { need: true }, '', 'mainGun');
+        expect(gunView.effectiveFilter).toBe('mainGun');
+        expect(gunView.head).toContain(t('factory.todayHeadCat', {
+            day: t('factory.todayDay1'), cat: t('akashi.cat.mainGun'), n: 1, total: 1,
+        }));
+        expect(gunView.list).toContain('fac-subhead');
+        expect(gunView.list).toContain(mix.gearName(2));
+        expect(gunView.list).not.toContain(mix.gearName(87));
+        expect(gunView.list).not.toContain(mix.gearName(13)); // 13 不屬於主砲，需要未持有也不列
+        const mainBtn = gunView.buttons.find(b => b.id === 'mainGun')!;
+        expect(mainBtn.active).toBe(true);
+        expect(mainBtn.title).toContain(t('factory.todayCatTipActive', { cat: t('akashi.cat.mainGun'), n: 1 }));
+
+        // 📌 檢視：不插小段標題；需要未持有也只列釘選；每列皆有圖釘鈕；釘選當日 0 件時自動退回 savedCat
+        const pinMix = makeState([2, 87, 8]); // 週二：2(主砲)、87(其他)、8(主砲)
+        const pinView = factoryTodayView(pinMix, TUESDAY, {}, '', 'pinned', [87]);
+        expect(pinView.effectiveFilter).toBe('pinned');
+        expect(pinView.list).toContain(pinMix.gearName(87));
+        expect(pinView.list).toContain('class="fac-t-pin on" data-fpin="87" aria-pressed="true"');
+        expect(pinView.list).not.toContain(pinMix.gearName(2));
+        expect(pinView.list).not.toContain('fac-subhead');
+        const allViewPinCheck = factoryTodayView(pinMix, TUESDAY, {}, '', 'all', [87]);
+        expect(allViewPinCheck.list).toContain('class="fac-t-pin" data-fpin="2" aria-pressed="false"');
+        // 週三 8 不可改、沒持有 87 時退回 mainGun
+        const fallbackView = factoryTodayView(makeState([2, 8]), WEDNESDAY, {}, '', 'pinned', [8], 'mainGun');
+        expect(fallbackView.effectiveFilter).toBe('mainGun');
+        const pinBtnFallback = fallbackView.buttons.find(b => b.id === 'pinned')!;
+        expect(pinBtnFallback.disabled).toBe(true);
+        expect(pinBtnFallback.title).toBe(t('factory.todayPinNoneToday', { n: 1 }));
+        // 完全沒有釘選時提示可在每列圖釘釘選
+        expect(gunView.buttons.find(b => b.id === 'pinned')!.title).toBe(t('factory.todayPinEmpty'));
+
+        // 搜尋優先於大類：停在 other 時搜 2 仍命中，且按鈕計數改為命中數、0 命中停用
+        const searchView = factoryTodayView(pinMix, TUESDAY, {}, pinMix.gearName(2), 'other', [87]);
+        expect(searchView.list).toContain(pinMix.gearName(2));
+        expect(searchView.buttons.find(b => b.id === 'mainGun')!.count).toBe(1);
+        expect(searchView.buttons.find(b => b.id === 'other')!.disabled).toBe(true);
+        expect(searchView.buttons.every(b => !b.active)).toBe(true);
+    });
+
     it('底部只列「資料待確認」的持有裝備；沒有命中就不出現', () => {
         const view = factoryTodayView(makeState([305, 305, uncoveredMst]), TUESDAY);
         expect(view.foot).toContain(t('factory.todayUnconfirmed', { n: 2 }));
@@ -414,5 +505,42 @@ describe('面板「今日改修」', () => {
     it('曜日依日本時間：UTC 15:00 已是隔天', () => {
         expect(factoryTodayView(state, Date.UTC(2026, 10, 16, 14, 59, 0)).head).toContain(t('factory.todayDay1')); // 週一 23:59 JST
         expect(factoryTodayView(state, Date.UTC(2026, 10, 16, 15, 0, 0)).head).toContain(t('factory.todayDay2'));
+    });
+});
+
+describe('改修大類與釘選（utils/akashi-categories.ts、improve-pins.ts）', () => {
+    it('AKASHI_SCHEDULE 全部裝備 100% 歸類、沒有重複、未知 catId 落入「其他」', () => {
+        const typeSets = AKASHI_CATEGORIES.filter(c => c.catIds).map(c => new Set(c.catIds!));
+        const allListed = AKASHI_CATEGORIES.flatMap(c => c.catIds ?? []);
+        expect(new Set(allListed).size).toBe(allListed.length); // 互斥不重複
+        expect(typeSets.length).toBe(8);
+        for (const [mst] of AKASHI_SCHEDULE) {
+            const cat = akashiCategoryOf(state.gearCatId(mst));
+            expect(cat).toBeDefined();
+        }
+        expect(akashiCategoryOf(9999).id).toBe('other');
+        expect(akashiCategoryOf(undefined).id).toBe('other');
+    });
+
+    it('依圖鑑順（api_sortno）與大類＋原始類別排序：同原始類別嚴格連續，缺值退回 master id', () => {
+        expect(compareGearBookOrder(10, 0, 20, 0)).toBeLessThan(0);
+        expect(compareGearBookOrder(10, 50, 20, 10)).toBeGreaterThan(0);
+        const rows = [
+            { mst: 8, cat: 3, sortNo: 8 },   // 大口徑主砲
+            { mst: 2, cat: 1, sortNo: 2 },   // 小口徑主砲
+            { mst: 87, cat: 17, sortNo: 87 }, // 其他
+            { mst: 1, cat: 1, sortNo: 1 },   // 小口徑主砲
+        ];
+        const sorted = sortByAkashiCategoryAndBook(rows, r => r.mst, r => r.cat, r => r.sortNo);
+        expect(sorted.map(r => r.mst)).toEqual([1, 2, 8, 87]);
+        expect(groupByAkashiCategory(sorted, r => r.cat).map(g => g.category.id)).toEqual(['mainGun', 'other']);
+        expect(groupByEquipType(sorted, r => r.cat).map(g => g.catId)).toEqual([1, 3, 17]);
+    });
+
+    it('釘選清單正規化與切換', () => {
+        expect(parseImprovePins([10, 'x', -1, 0, 10, 20, 1.5])).toEqual([10, 20]);
+        expect(parseImprovePins('invalid')).toEqual([]);
+        expect(toggleImprovePin([10, 20], 30)).toEqual([10, 20, 30]);
+        expect(toggleImprovePin([10, 20], 10)).toEqual([20]);
     });
 });
