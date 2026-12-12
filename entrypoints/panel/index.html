@@ -6055,9 +6055,21 @@
         .fac-t-pin.on { opacity: 1; color: var(--sparkle); }
         .fac-t-pin-ico { width: 12px; height: 12px; fill: currentColor; }
         .fac-t-gear .g-icon { width: 16px; height: 16px; flex: none; }
-        .fac-t-name { min-width: 0; overflow-wrap: anywhere; }
+        .fac-t-name { flex: 1 1 0; min-width: 0; overflow-wrap: anywhere; }
         .fac-t-cap { flex: none; color: var(--dim); font-size: 10px; white-space: nowrap; }
+        .fac-t-maxed {
+            flex: none;
+            padding: 0 3px;
+            border: 1px solid var(--line);
+            border-radius: 4px;
+            color: var(--dim);
+            font-size: 9.5px;
+            line-height: 13px;
+            white-space: nowrap;
+        }
         .fac-t-held { flex: none; color: var(--dim); font-size: 10px; font-variant-numeric: tabular-nums; }
+        .fac-t-row.is-maxed .fac-t-name,
+        .fac-t-row.is-maxed .fac-t-side { opacity: .62; }
         .fac-t-side {
             display: flex;
             align-items: center;
@@ -6071,8 +6083,9 @@
         }
         .fac-t-ships { display: flex; flex-wrap: wrap; justify-content: flex-end; min-width: 0; text-align: right; }
         .fac-h { white-space: nowrap; }
+        .fac-h.cur { color: var(--sparkle); text-decoration: underline; text-underline-offset: 2px; font-weight: 600; }
         .fac-h.off { color: var(--dim); }
-        .fac-h:not(:last-child)::after { content: "・"; color: var(--dim); }
+        .fac-h:not(:last-child)::after { content: "・"; display: inline-block; color: var(--dim); text-decoration: none; }
         .fac-more { flex: none; margin-left: 4px; color: var(--dim); font-size: 10px; font-variant-numeric: tabular-nums; }
         /* 狀態層：線框小徽章（§7.3），不填色。 */
         .fac-solo {
@@ -6548,6 +6561,10 @@
             }
             .fac-t-pin { opacity: 1; }
             .fac-t-pin.on { outline: 1px solid var(--sparkle); }
+            .fac-h.cur { text-decoration-thickness: 2px; }
+            .fac-t-row.is-maxed .fac-t-name,
+            .fac-t-row.is-maxed .fac-t-side { opacity: 1; color: var(--dim); }
+            .fac-t-maxed { border-color: var(--dim); color: var(--text); }
         }
 
         /* 一般分頁沿用主分頁的底線導覽，數值欄位以等寬數字對齊。 */

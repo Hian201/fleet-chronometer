@@ -7,7 +7,10 @@ import { LANGS, setLang, t, tFor, uiStringKeys } from '../utils/ui-i18n';
 import type { Lang } from '../utils/gamedata-i18n';
 import { AKASHI_SCHEDULE } from '../utils/akashi-schedule-data';
 import type { HelperCandidate } from '../entrypoints/overview/sections/improve-plan';
-import { akashiCapHtml, akashiDataDate, groupHelpers } from '../utils/akashi-owned';
+import {
+    akashiCapHtml, akashiDataDate, akashiMaxedHtml, allHeldMaxedGears, currentHelperMasterId, groupHelpers,
+    helperHoverName,
+} from '../utils/akashi-owned';
 import { akashiMaxLevel } from '../utils/akashi-schedule';
 import { AKASHI_MAX_LEVEL } from '../utils/akashi-schedule-data';
 import {
@@ -270,15 +273,26 @@ describe('情報總括「改修日程」', () => {
 describe('groupHelpers', () => {
     it('同一艘艦的改造形態歸成一組：持有者顯示持有的形態，否則顯示組內最早的形態', () => {
         // 11 號艦的改造鏈：11（起點）→ 204 等形態
-        expect(groupHelpers([{ masterId: 11, owned: false }, { masterId: 204, owned: false }])).toEqual([{ base: 11, shown: 11, owned: false }]);
-        expect(groupHelpers([{ masterId: 11, owned: false }, { masterId: 204, owned: true }])).toEqual([{ base: 11, shown: 204, owned: true }]);
+        expect(groupHelpers([{ masterId: 11, owned: false }, { masterId: 204, owned: false }])).toEqual([{ base: 11, shown: 11, owned: false, current: false }]);
+        expect(groupHelpers([{ masterId: 11, owned: false }, { masterId: 204, owned: true }])).toEqual([{ base: 11, shown: 204, owned: true, current: false }]);
     });
 
     it('只限改造後形態時不顯示不在清單內的起點；先後看改造步數，不看 master id', () => {
         // 金剛（78）→ 金剛改（209）→ 金剛改二（149）：id 小的反而是後面的形態
-        expect(groupHelpers([{ masterId: 149, owned: false }, { masterId: 209, owned: false }])).toEqual([{ base: 78, shown: 209, owned: false }]);
+        expect(groupHelpers([{ masterId: 149, owned: false }, { masterId: 209, owned: false }])).toEqual([{ base: 78, shown: 209, owned: false, current: false }]);
         // 大鯨（184）→ 龍鳳 → 龍鳳改 → 龍鳳改二戊（883）→ 龍鳳改二（888）
-        expect(groupHelpers([{ masterId: 888, owned: false }, { masterId: 883, owned: false }])).toEqual([{ base: 184, shown: 883, owned: false }]);
+        expect(groupHelpers([{ masterId: 888, owned: false }, { masterId: 883, owned: false }])).toEqual([{ base: 184, shown: 883, owned: false, current: false }]);
+    });
+
+    it('目前二番艦只比對完全相同的改造形態並排最前', () => {
+        // 131（大和）→ 136（大和改）→ 911（大和改二）→ 916（大和改二重）
+        expect(groupHelpers([
+            { masterId: 131, owned: true },
+            { masterId: 911, owned: true },
+            { masterId: 916, owned: true },
+        ], 916)).toEqual([{ base: 131, shown: 916, owned: true, current: true }]);
+        // 指定不在列表中的形態不誤亮
+        expect(groupHelpers([{ masterId: 131, owned: true }], 916)).toEqual([{ base: 131, shown: 131, owned: true, current: false }]);
     });
 
     it('持有的組排前面；表外的艦以自己為起點', () => {
@@ -309,15 +323,23 @@ describe('面板「今日改修」', () => {
         expect(factoryTodayView(state, WEDNESDAY).list).not.toContain(state.gearName(8)); // 週三沒有任何可用組合
     });
 
-    it('第二艦欄只列持有的艦；超過 3 艘只顯示前 3 艘，完整名單收進 title', () => {
+    it('第二艦欄只列持有的艦；超過 3 艘只顯示前 3 艘，完整名單（譯名（日文原名））收進 title', () => {
         const owned = withShips([11, 12, 13, 14], [13]);
         const row = rowOf(factoryTodayView(owned, MONDAY).list, owned.gearName(13));
         expect((row.match(/class="fac-h"/g) ?? []).length).toBe(TODAY_HELPER_LIMIT);
         expect(row).not.toContain('fac-h off');
         expect(row).toContain('fac-more">+1<');
         const title = row.match(/class="fac-t-side" title="([^"]*)"/)![1];
-        for (const id of [11, 12, 13, 14]) expect(title).toContain(owned.shipName(id));
-        expect(title).not.toContain(owned.shipName(33)); // 沒持有的不列
+        for (const id of [11, 12, 13, 14]) expect(title).toContain(helperHoverName(owned, id));
+        expect(title).not.toContain(owned.shipNameJa(33)); // 沒持有的不列
+
+        // 切換英文介面：畫面顯示譯名、hover 為「譯名（日文原名）」
+        setLang('en');
+        const enRow = rowOf(factoryTodayView(owned, MONDAY).list, owned.gearName(13));
+        const enTitle = enRow.match(/class="fac-t-side" title="([^"]*)"/)![1];
+        expect(enRow).toContain(`>${owned.shipName(11)}<`);
+        expect(enTitle).toContain(helperHoverName(owned, 11));
+        expect(enTitle).toContain(`${owned.shipName(11)} (${owned.shipNameJa(11)})`);
     });
 
     it('改修上限預設用資料表；改修選單見過的上限優先，高於資料表時提示已提高', () => {
@@ -542,5 +564,136 @@ describe('改修大類與釘選（utils/akashi-categories.ts、improve-pins.ts�
         expect(parseImprovePins('invalid')).toEqual([]);
         expect(toggleImprovePin([10, 20], 30)).toEqual([10, 20, 30]);
         expect(toggleImprovePin([10, 20], 10)).toEqual([20]);
+    });
+});
+
+describe('第二階段：C1 目前二番艦與 C2 全滿星排尾淡化', () => {
+    function makeLevelState(items: readonly { mst: number; level?: number }[], withShips = true, remodelCaps: [number, number][] = []): GameState {
+        const custom = makeState([], withShips);
+        if (items.length) {
+            custom.applyEvent('api_get_member/slot_item', {
+                api_slot_item: items.map((item, idx) => ({
+                    api_id: 850000 + idx, api_slotitem_id: item.mst, api_level: item.level ?? 0, api_alv: 0,
+                })),
+            });
+        }
+        if (remodelCaps.length) {
+            custom.applyEvent('api_req_kousyou/remodel_slotlist', remodelCaps.map(([mst, max], i) => ({
+                api_id: 9500 + i, api_slot_id: mst, api_max_level: max,
+            })));
+        }
+        return custom;
+    }
+
+    it('currentHelperMasterId 與 allHeldMaxedGears 純函式行為', () => {
+        expect(currentHelperMasterId(state)).toBe(916); // sample 第一艦隊二番艦為大和改二重
+        expect(currentHelperMasterId(makeState([], false))).toBeNull();
+
+        // 2 全部 ★10（滿）、8 有 ★10 與 ★4（未全滿）、466 上限 ★4 全在 ★4（滿）、未持有不計入
+        const s1 = makeLevelState([{ mst: 2, level: 10 }, { mst: 8, level: 10 }, { mst: 8, level: 4 }, { mst: 466, level: 4 }]);
+        const maxed1 = allHeldMaxedGears(s1);
+        expect(maxed1.has(2)).toBe(true);
+        expect(maxed1.has(8)).toBe(false);
+        expect(maxed1.has(466)).toBe(true);
+        expect(maxed1.has(87)).toBe(false);
+
+        // 466 遊戲選單已將上限提到 ★10 時，★4 不再視為全滿
+        const s2 = makeLevelState([{ mst: 466, level: 4 }], false, [[466, 10]]);
+        expect(allHeldMaxedGears(s2).has(466)).toBe(false);
+        // helperHoverName：譯名與日文名不同時顯示「譯名（日文原名）」（括號依語系本地化），不分大小寫相同時省略括號
+        setLang('en');
+        expect(helperHoverName(s1, 360)).toBe('Iowa Kai (Iowa改)');
+        expect(helperHoverName({ shipName: () => 'Z3 Zwei', shipNameJa: () => 'Z3 zwei' }, 1)).toBe('Z3 Zwei');
+        setLang('zh-TW');
+        expect(helperHoverName(s1, 360)).toBe('愛荷華改（Iowa改）');
+        expect(helperHoverName(s1, 916)).toBe('大和改二重');
+        setLang('ja');
+        expect(helperHoverName(s1, 360)).toBe('Iowa改');
+    });
+
+    it('C1 面板「今日改修」：目前二番艦標 .fac-h.cur＋底線（無 ✓）、排在最前且 hover 顯示「譯名（日文原名）」', () => {
+        const s = makeLevelState([{ mst: 9, level: 0 }]); // 9: 46cm三連装砲（週二有大和改二重 916）
+        const list = factoryTodayView(s, TUESDAY).list;
+        expect(list).toContain(`<span class="fac-h cur" title="${t('factory.todayCurHelperTag', { name: helperHoverName(s, 916) })}">${s.shipName(916)}</span>`);
+        expect(list).not.toContain(`✓${s.shipName(916)}`);
+        const shipsBlock = list.match(/<span class="fac-t-ships">(.*?)<\/span><\/span>/)?.[1] ?? '';
+        expect(shipsBlock.startsWith('<span class="fac-h cur"')).toBe(true);
+
+        setLang('en');
+        const enList = factoryTodayView(s, TUESDAY).list;
+        expect(enList).toContain(`<span class="fac-h cur" title="${t('factory.todayCurHelperTag', { name: `${s.shipName(916)} (${s.shipNameJa(916)})` })}">${s.shipName(916)}</span>`);
+    });
+
+    it('C1 情報總括：右欄預設選中目前二番艦，週表今日欄標記 .ip-need.cur（非今日不標）與雙名 hover', () => {
+        const s = makeLevelState([{ mst: 9, level: 0 }]); // 9: 週二限定 916
+        const candidates = helperCandidates(s, TUESDAY);
+        const pick = helperPickHtml(s, candidates, null);
+        const curCandidate = candidates.find(c => c.id === 916)!;
+        expect(pick).toContain(`<option value="916" selected>${t('ov.ipHelperOptionCurrent', { name: curCandidate.name, n: curCandidate.n })}</option>`);
+        expect(helperResultHtml(s, TUESDAY, candidates, null)).toContain(s.gearName(9));
+        // 手動指定其他二番艦時不被預設覆蓋
+        const other = candidates.find(c => c.id !== 916);
+        if (other) expect(helperPickHtml(s, candidates, other.id)).toContain(`<option value="${other.id}" selected>`);
+
+        const opts = { ...defaultOptions(TUESDAY), scope: 'all' as const, day: 'all' as const, query: '46cm' };
+        const body = weekBodyHtml(s, TUESDAY, weekRows(s, opts), opts);
+        // 週二（ip-today）標 cur，週三不標 cur
+        expect(body).toMatch(/class="ip-c-day ip-today"><span class="ip-need own cur"/);
+        expect(body).not.toMatch(/class="ip-c-day"><span class="ip-need[^"]*cur/);
+
+        setLang('en');
+        const enBody = weekBodyHtml(s, TUESDAY, weekRows(s, opts), opts);
+        expect(enBody).toContain(t('factory.todayCurHelperTag', { name: `${s.shipName(916)} (${s.shipNameJa(916)})` }));
+    });
+
+    it('C2 全滿星裝備於同分段內排到最後並淡化，混合星數裝備維持原位', () => {
+        // 1=12cm単装砲(小口徑主砲, sortNo=1) 全★10、2=12.7cm連装砲(小口徑主砲, sortNo=2) ★3、8=41cm連装砲(大口徑主砲) ★10與★0混持
+        const s = makeLevelState([
+            { mst: 1, level: 10 },
+            { mst: 2, level: 3 },
+            { mst: 8, level: 10 },
+            { mst: 8, level: 0 },
+        ]);
+        // 面板（mainGun 分小段，小口徑主砲段內應 2 在前、1 排尾帶 is-maxed）
+        const panelHtml = factoryTodayView(s, TUESDAY, {}, '', 'mainGun').list;
+        const pos2 = panelHtml.indexOf(s.gearName(2));
+        const pos1 = panelHtml.indexOf(s.gearName(1));
+        expect(pos2).toBeGreaterThan(-1);
+        expect(pos1).toBeGreaterThan(pos2);
+        expect(panelHtml).toContain('class="fac-t-row is-maxed"');
+        expect(panelHtml).toContain(`class="fac-t-maxed" title="${t('factory.todayAllMaxedTitle')}">${t('factory.todayAllMaxed')}<`);
+
+        // 總括週表：1 在 mainGun 持有層排到 2、8 之後，且帶 ip-maxed；未持有（128 等）仍在最尾帶 ip-off
+        const optsAll = { ...defaultOptions(TUESDAY), scope: 'all' as const, day: 'all' as const };
+        const body = weekBodyHtml(s, TUESDAY, weekRows(s, optsAll), optsAll);
+        const w2 = body.indexOf(s.gearName(2));
+        const w8 = body.indexOf(s.gearName(8));
+        const w1 = body.indexOf(s.gearName(1));
+        const wOff = body.indexOf('class="ip-off"');
+        expect(w2).toBeLessThan(w8);
+        expect(w8).toBeLessThan(w1);
+        expect(w1).toBeLessThan(wOff);
+        expect(body).toContain('class="ip-maxed"');
+        expect(body).toContain(`class="ip-maxed-tag" title="${t('factory.todayAllMaxedTitle')}">${t('factory.todayAllMaxed')}<`);
+
+        // 全滿＋低於 ★10 上限：面板與總括都不再並排顯示 ≤★N，上限移入全滿標記的 hover；且面板標記與 ×n 收進 .fac-t-gear
+        const capped = makeLevelState([
+            { mst: 1, level: 6 },
+            { mst: 2, level: 2 },
+        ], true, [[1, 6], [2, 6]]);
+        const cappedPanel = factoryTodayView(capped, TUESDAY, {}, '', 'mainGun').list;
+        const row1 = cappedPanel.split('<div class="fac-t-row').find(chunk => chunk.includes(`title="${capped.gearName(1)}"`))!;
+        const row2 = cappedPanel.split('<div class="fac-t-row').find(chunk => chunk.includes(`title="${capped.gearName(2)}"`))!;
+        expect(row1).not.toContain('fac-t-cap');
+        expect(row1).toContain(`class="fac-t-maxed" title="${t('factory.todayAllMaxedCapTitle', { n: 6 })}">${t('factory.todayAllMaxed')}<`);
+        expect(row1).toMatch(/<span class="fac-t-gear"[^>]*>.*class="fac-t-maxed".*class="fac-t-held"[^>]*>×1<\/span><\/span>/);
+        expect(row2).toContain(`class="fac-t-cap" title="${t('factory.todayCapTitle', { n: 6 })}">${t('factory.todayCap', { n: 6 })}<`);
+
+        const cappedBody = weekBodyHtml(capped, TUESDAY, weekRows(capped, { ...defaultOptions(TUESDAY), day: 'all' }), defaultOptions(TUESDAY));
+        const weekRow1 = cappedBody.split('<tr').find(chunk => chunk.includes(capped.gearName(1)))!;
+        expect(weekRow1).not.toContain('ip-cap');
+        expect(weekRow1).toContain(`class="ip-maxed-tag" title="${t('factory.todayAllMaxedCapTitle', { n: 6 })}">${t('factory.todayAllMaxed')}<`);
+        expect(weekRow1).toMatch(/class="ip-maxed-tag"[^>]*>.*class="ip-held">×1</);
+        expect(akashiMaxedHtml(capped, 1, 'x')).toContain(t('factory.todayAllMaxedCapTitle', { n: 6 }));
     });
 });

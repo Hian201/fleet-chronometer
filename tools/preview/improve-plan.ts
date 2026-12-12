@@ -26,30 +26,35 @@ const readJson = (rel: string) => JSON.parse(readFileSync(resolve(root, rel), 'u
 // 2026-11-17（週二）12:00 JST：固定時間，預覽輸出可重現。
 const NOW = Date.UTC(2026, 10, 17, 3, 0, 0);
 
-function makeState(held: ReadonlyMap<number, number>): GameState {
+function makeState(held: ReadonlyMap<number, number>, maxed: ReadonlySet<number> = new Set()): GameState {
     const state = new GameState();
     state.applyEvent('api_start2/getData', readJson('samples/start2-master.json'));
     state.applyEvent('api_port/port', readJson('samples/slot_to_port.json').api_data);
     const items: { api_id: number; api_slotitem_id: number; api_level: number; api_alv: number }[] = [];
     let id = 900000;
-    for (const [mst, count] of held) for (let i = 0; i < count; i++) items.push({ api_id: id++, api_slotitem_id: mst, api_level: 0, api_alv: 0 });
+    for (const [mst, count] of held) {
+        const level = maxed.has(mst) ? 10 : 0;
+        for (let i = 0; i < count; i++) items.push({ api_id: id++, api_slotitem_id: mst, api_level: level, api_alv: 0 });
+    }
     if (items.length) state.applyEvent('api_get_member/slot_item', { api_slot_item: items });
     return state;
 }
 
-// 假資料：表內前 120 種裝備各持有 1～3 件，另加 4 種表內查不到的裝備。
+// 假資料：表內前 120 種裝備各持有 1～3 件（含 ★10 全滿範例），另加 4 種表內查不到的裝備。
 const unlisted = [...makeState(new Map()).masterGears.keys()].filter(mst => !AKASHI_SCHEDULE.some(([id]) => id === mst));
 const FAKE_HELD = new Map<number, number>([
     ...AKASHI_SCHEDULE.slice(0, 120).map(([mst], index) => [mst, index % 3 + 1] as [number, number]),
     ...unlisted.slice(0, 4).map(mst => [mst, 1] as [number, number]),
 ]);
-const FAKE_PINS = [...FAKE_HELD.keys()].slice(0, 5);
+const FAKE_KEYS = [...FAKE_HELD.keys()];
+const FAKE_PINS = FAKE_KEYS.slice(0, 5);
+const FAKE_MAXED = new Set([FAKE_KEYS[1], FAKE_KEYS[4], FAKE_KEYS[7]]);
 // 假資料：改修紀錄彙總（正式畫面讀 db.factory 的 kind==='improve' 列）。
-const FAKE_STATS: ImproveStat[] = [...FAKE_HELD.keys()].slice(0, 8).map((gearMst, index) => ({
+const FAKE_STATS: ImproveStat[] = FAKE_KEYS.slice(0, 8).map((gearMst, index) => ({
     gearMst, attempts: 12 - index, successes: 9 - index, certain: index % 3, lastTs: NOW - index * 86_400_000,
 }));
 
-const full = makeState(FAKE_HELD);
+const full = makeState(FAKE_HELD, FAKE_MAXED);
 const noGear = makeState(new Map());
 const SCENES = [
     { title: '1920 寬（側欄釘選）', width: 1920 - 200, pad: '16px 20px' },
@@ -72,7 +77,7 @@ const MEASURE = `(() => {
     const main = ip.querySelector('.ip-main'), side = ip.querySelector('.ip-side');
     const wrap = sel => { const el = ip.querySelector(sel); return el ? el.clientWidth + '/' + el.scrollWidth : '-'; };
     return { scene: frame.previousElementSibling.textContent, ip: ip.clientWidth, main: main.clientWidth, side: side.clientWidth,
-      layout: main.offsetTop === side.offsetTop ? '雙欄' : '單欄', catBar: wrap('.ip-catbar'), weekWrap: wrap('.ip-table-wrap'), statsWrap: wrap('.ip-stats-wrap'),
+      layout: main.offsetTop === side.offsetTop ? '雙欄' : '單欄', railWrap: wrap('.ip-rail-wrap'), weekWrap: wrap('.ip-table-wrap'), statsWrap: wrap('.ip-stats-wrap'),
       helperList: wrap('.ip-helper-list'),
       helperGroups: [...ip.querySelectorAll('.ip-helper optgroup')].map(group => group.label + ':' + group.children.length).join(' '),
       helperSelect: (() => { const sel = ip.querySelector('.ip-helper'), bar = ip.querySelector('.ip-helper-pick'); return sel ? sel.offsetWidth + '/' + bar.clientWidth + (sel.scrollWidth > sel.clientWidth + 1 ? ' 截斷' : '') : '-'; })(), overflowX: getComputedStyle(ip.querySelector('.vl-table-wrap') || ip).overflowX };

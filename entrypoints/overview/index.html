@@ -9344,10 +9344,23 @@
         .ip-pin.on { color: var(--sparkle); }
         .ip-held { flex: none; color: var(--dim); font-size: 11px; font-variant-numeric: tabular-nums; white-space: nowrap; }
         .ip-cap { flex: none; color: var(--dim); font-size: 11px; white-space: nowrap; }
-        .ip-off .ip-gear-name { color: var(--dim); }
+        .ip-maxed-tag {
+            flex: none;
+            padding: 0 4px;
+            border: 1px solid var(--line);
+            border-radius: 4px;
+            color: var(--dim);
+            font-size: 10px;
+            line-height: 14px;
+            white-space: nowrap;
+        }
+        .ip-off .ip-gear-name,
+        .ip-maxed .ip-gear-name { color: var(--dim); }
+        .ip-maxed td:not(:first-child) { opacity: .6; }
         .ip-solo { color: var(--text); }
         .ip-need { color: var(--dim); cursor: help; }
         .ip-need.own { color: var(--text); }
+        .ip-need.cur { color: var(--sparkle); text-decoration: underline; text-underline-offset: 2px; font-weight: 700; }
         .ip-none { color: var(--dim); opacity: .6; }
         .ip-legend { margin: 8px 0 0; font-size: 12px; }
         .ip-helper-head { margin: 0 0 6px; font-size: 12px; }
@@ -9691,6 +9704,9 @@
 
             .ip-rail-wrap .eq-rail { border-color: var(--dim); }
             .ip-pin.on { outline: 1px solid var(--sparkle); }
+            .ip-need.cur { text-decoration-thickness: 2px; }
+            .ip-maxed td:not(:first-child) { opacity: 1; }
+            .ip-maxed-tag { border-color: var(--dim); color: var(--text); }
         }
     </style>
 </head>

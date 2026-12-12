@@ -15,7 +15,10 @@ import { AKASHI_SCHEDULE } from '@/utils/akashi-schedule-data';
 import {
     akashiByHelper, akashiWeek, improveStats, jstWeekday, type ImproveStat,
 } from '@/utils/akashi-schedule';
-import { akashiCapHtml, akashiDataDate, groupHelpers, heldGearCounts, ownedShipMasterIds } from '@/utils/akashi-owned';
+import {
+    akashiCapHtml, akashiDataDate, akashiMaxedHtml, allHeldMaxedGears, currentHelperMasterId, groupHelpers,
+    heldGearCounts, helperHoverName, ownedShipMasterIds,
+} from '@/utils/akashi-owned';
 import { compareGearBookOrder, groupByAkashiCategory } from '@/utils/akashi-categories';
 import { IMPROVE_PINS_KEY, loadImprovePins, saveImprovePins, toggleImprovePin } from '@/utils/improve-pins';
 import { formatDateTime } from '@/utils/date-format';
@@ -141,24 +144,33 @@ export function iconRailHtml(state: GameState, opts: PlanOptions, pins: readonly
     return `<div class="ip-rail-wrap"><div class="eq-rail" role="group" aria-label="${esc(t('ov.ipIconBarLabel'))}">${pinBtn}${iconBtns}</div>${foot}</div>`;
 }
 
-const gearCell = (state: GameState, gearMst: number, held: number, pinned: boolean | null = null) => {
+const gearCell = (state: GameState, gearMst: number, held: number, pinned: boolean | null = null, allMaxed = false) => {
     const name = state.gearName(gearMst);
     const pinBtn = pinned === null
         ? ''
         : `<button type="button" class="ip-pin${pinned ? ' on' : ''}" data-pin="${gearMst}" aria-pressed="${pinned}" title="${esc(t(pinned ? 'ov.ipUnpin' : 'ov.ipPin'))}" aria-label="${esc(t(pinned ? 'ov.ipUnpin' : 'ov.ipPin'))}：${esc(name)}">${pinIconHtml('ip-pin-ico')}</button>`;
-    return `<span class="ip-gear" title="${esc(name)}">${pinBtn}${gearIconHtml(state.gearIconId(gearMst), '')}<span class="ip-gear-name">${esc(name)}</span>${akashiCapHtml(state, gearMst, 'ip-cap')}${held > 0 ? `<span class="ip-held">×${held}</span>` : ''}</span>`;
+    const badge = allMaxed
+        ? akashiMaxedHtml(state, gearMst, 'ip-maxed-tag')
+        : akashiCapHtml(state, gearMst, 'ip-cap');
+    return `<span class="ip-gear" title="${esc(name)}">${pinBtn}${gearIconHtml(state.gearIconId(gearMst), '')}<span class="ip-gear-name">${esc(name)}</span>${badge}${held > 0 ? `<span class="ip-held">×${held}</span>` : ''}</span>`;
 };
 
-function dayCell(state: GameState, day: WeekRow['week'][number]): string {
+function dayCell(state: GameState, day: WeekRow['week'][number], currentHelper: number | null = null): string {
     if (day.solo) return `<span class="ip-solo" role="img" title="${esc(t('ov.ipSoloTitle'))}" aria-label="${esc(t('ov.ipSoloTitle'))}">●</span>`;
     if (!day.helpers.length) return `<span class="ip-none" aria-hidden="true">–</span>`;
-    // 同一艘艦的各改造形態併成一個名字；持有的排前面並標 ✓，整格以持有與否決定亮暗。
-    const names = groupHelpers(day.helpers).map(group => `${group.owned ? '✓' : ''}${state.shipName(group.shown)}`).join(t('ui.listSep'));
+    // 同一艘艦的各改造形態併成一個名字；目前二番艦排最前，其餘持有者標 ✓，整格以持有與目前二番艦決定亮暗與底線。
+    const groups = groupHelpers(day.helpers, currentHelper);
+    const names = groups.map(group => {
+        const name = helperHoverName(state, group.shown);
+        return `${group.owned ? '✓' : ''}${group.current ? t('factory.todayCurHelperTag', { name }) : name}`;
+    }).join(t('ui.listSep'));
     const title = t('ov.ipHelperCell', { names });
-    return `<span class="ip-need${day.helpers.some(helper => helper.owned) ? ' own' : ''}" role="img" title="${esc(title)}" aria-label="${esc(title)}">○</span>`;
+    const hasOwn = groups.some(group => group.owned);
+    const hasCur = groups.some(group => group.current);
+    return `<span class="ip-need${hasOwn ? ' own' : ''}${hasCur ? ' cur' : ''}" role="img" title="${esc(title)}" aria-label="${esc(title)}">○</span>`;
 }
 
-/** 一週總表本體（表格或一句空狀態）：依 9 大類分段，段內持有在前→圖鑑順。 */
+/** 一週總表本體（表格或一句空狀態）：依 9 大類分段，段內未滿持有在前→全滿持有→未持有，同層依圖鑑順。 */
 export function weekBodyHtml(
     state: GameState,
     now: number,
@@ -172,18 +184,25 @@ export function weekBodyHtml(
     }
     const today = jstWeekday(now);
     const pinSet = new Set(pins);
+    const currentHelper = currentHelperMasterId(state);
+    const maxedSet = allHeldMaxedGears(state);
     const head = `<th class="ip-c-gear">${esc(t('ov.ipColGear'))}</th>${DAYS.map(day =>
         `<th class="ip-c-day${day === today ? ' ip-today' : ''}">${esc(t(`ov.ipDay${day}`))}</th>`).join('')}`;
 
+    const tier = (row: WeekRow) => row.held <= 0 ? 2 : maxedSet.has(row.gearMst) ? 1 : 0;
     const sortSegment = (items: readonly WeekRow[]) => [...items].sort((a, b) =>
-        Number(b.held > 0) - Number(a.held > 0)
+        tier(a) - tier(b)
         || compareGearBookOrder(a.gearMst, state.gearSortNo(a.gearMst), b.gearMst, state.gearSortNo(b.gearMst)));
 
     const bodies = groupByAkashiCategory(rows, row => state.gearCatId(row.gearMst)).map(({ category, items }) => {
         const sorted = sortSegment(items);
         const icon = category.icon ? gearIconHtml(category.icon) : '<span class="ip-grp-glyph" aria-hidden="true">⋯</span>';
-        const bodyRows = sorted.map(row => `<tr${row.held > 0 ? '' : ' class="ip-off"'}><td class="ip-c-gear">${gearCell(state, row.gearMst, row.held, pinSet.has(row.gearMst))}</td>${DAYS.map(day =>
-            `<td class="ip-c-day${day === today ? ' ip-today' : ''}">${dayCell(state, row.week[day])}</td>`).join('')}</tr>`).join('');
+        const bodyRows = sorted.map(row => {
+            const allMaxed = row.held > 0 && maxedSet.has(row.gearMst);
+            const rowCls = row.held <= 0 ? ' class="ip-off"' : allMaxed ? ' class="ip-maxed"' : '';
+            return `<tr${rowCls}><td class="ip-c-gear">${gearCell(state, row.gearMst, row.held, pinSet.has(row.gearMst), allMaxed)}</td>${DAYS.map(day =>
+                `<td class="ip-c-day${day === today ? ' ip-today' : ''}">${dayCell(state, row.week[day], day === today ? currentHelper : null)}</td>`).join('')}</tr>`;
+        }).join('');
         return `<tbody><tr class="ip-grp-row"><th scope="rowgroup" colspan="8"><span class="ip-grp-head">${icon}<span>${esc(t(category.labelKey))}</span><b>${esc(t('ov.ipGroupCount', { n: sorted.length }))}</b></span></th></tr>${bodyRows}</tbody>`;
     }).join('');
 
@@ -215,9 +234,12 @@ export function helperCandidates(state: GameState, now: number): HelperCandidate
         .sort((a, b) => b.n - a.n || a.id - b.id);
 }
 
-/** 選中的候選：指定者不在名單內（語言或裝備變動後）就退回第一艘。 */
-const pickedHelper = (candidates: readonly HelperCandidate[], helper: number | null) =>
-    candidates.find(candidate => candidate.id === helper) ?? candidates[0] ?? null;
+/** 選中的候選：未明確指定時優先選目前第一艦隊二番艦，其次退回第一艘；指定者不在名單內（語言或裝備變動後）也同邏輯退回。 */
+const pickedHelper = (candidates: readonly HelperCandidate[], helper: number | null, currentHelper: number | null = null) =>
+    (helper !== null ? candidates.find(candidate => candidate.id === helper) : undefined)
+    ?? (currentHelper !== null ? candidates.find(candidate => candidate.id === currentHelper) : undefined)
+    ?? candidates[0]
+    ?? null;
 
 /** 候選依艦種分組（組序＝stype id，組內維持候選原有順序）；標籤以候選名單當 roster 消歧（同名艦種不重複）。 */
 export function helperGroups(candidates: readonly HelperCandidate[]): { stypeId: number; label: string; items: HelperCandidate[] }[] {
@@ -231,22 +253,31 @@ export function helperGroups(candidates: readonly HelperCandidate[]): { stypeId:
 /** 改修秘書艦選單（以 optgroup 依艦種分組；候選名單改變才重建）。沒有候選時是一句說明。 */
 export function helperPickHtml(state: GameState, candidates: readonly HelperCandidate[], helper: number | null): string {
     if (!candidates.length) return `<div class="ov-empty">${esc(t(heldGearCounts(state).size === 0 ? 'ov.ipNoHeld' : 'ov.ipHelperNone'))}</div>`;
-    const picked = pickedHelper(candidates, helper);
-    const option = (candidate: HelperCandidate) =>
-        `<option value="${candidate.id}"${candidate.id === picked?.id ? ' selected' : ''}>${esc(t('ov.ipHelperOption', { name: candidate.name, n: candidate.n }))}</option>`;
+    const currentHelper = currentHelperMasterId(state);
+    const picked = pickedHelper(candidates, helper, currentHelper);
+    const option = (candidate: HelperCandidate) => {
+        const key = candidate.id === currentHelper ? 'ov.ipHelperOptionCurrent' : 'ov.ipHelperOption';
+        return `<option value="${candidate.id}"${candidate.id === picked?.id ? ' selected' : ''}>${esc(t(key, { name: candidate.name, n: candidate.n }))}</option>`;
+    };
     return `<label class="rs-inline"><span>${esc(t('ov.ipHelperPick'))}</span><select class="rs-search ip-helper" aria-label="${esc(t('ov.ipHelperPick'))}">${helperGroups(candidates).map(group =>
         `<optgroup label="${esc(group.label)}">${group.items.map(option).join('')}</optgroup>`).join('')}</select></label>`;
 }
 
-/** 選中改修秘書艦今天多出的裝備清單。 */
+/** 選中改修秘書艦今天多出的裝備清單（全滿星排尾並淡化）。 */
 export function helperResultHtml(state: GameState, now: number, candidates: readonly HelperCandidate[], helper: number | null): string {
-    const picked = pickedHelper(candidates, helper);
+    const currentHelper = currentHelperMasterId(state);
+    const picked = pickedHelper(candidates, helper, currentHelper);
     if (!picked) return '';
+    const maxedSet = allHeldMaxedGears(state);
     const rows = akashiByHelper(jstWeekday(now), heldGearCounts(state), picked.id)
-        .sort((a, b) => compareGearBookOrder(a.gearMst, state.gearSortNo(a.gearMst), b.gearMst, state.gearSortNo(b.gearMst)));
+        .sort((a, b) =>
+            Number(maxedSet.has(a.gearMst)) - Number(maxedSet.has(b.gearMst))
+            || compareGearBookOrder(a.gearMst, state.gearSortNo(a.gearMst), b.gearMst, state.gearSortNo(b.gearMst)));
     if (!rows.length) return `<div class="ov-empty">${esc(t('ov.ipHelperNoEquip'))}</div>`;
-    return `<div class="ip-helper-head dim">${esc(t('ov.ipHelperResult', { n: rows.length }))}</div><ul class="ip-helper-list">${rows.map(row =>
-        `<li>${gearCell(state, row.gearMst, row.held)}</li>`).join('')}</ul>`;
+    return `<div class="ip-helper-head dim">${esc(t('ov.ipHelperResult', { n: rows.length }))}</div><ul class="ip-helper-list">${rows.map(row => {
+        const allMaxed = maxedSet.has(row.gearMst);
+        return `<li${allMaxed ? ' class="ip-maxed"' : ''}>${gearCell(state, row.gearMst, row.held, null, allMaxed)}</li>`;
+    }).join('')}</ul>`;
 }
 
 /** 自己的改修紀錄彙總；stats 為 null＝讀取中。 */

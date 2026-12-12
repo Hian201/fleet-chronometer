@@ -11,7 +11,10 @@ import {
     type AkashiCategoryId,
 } from '@/utils/akashi-categories';
 import { akashiToday, akashiUnconfirmed, jstWeekday, type AkashiTodayRow } from '@/utils/akashi-schedule';
-import { akashiCapHtml, groupHelpers, heldGearCounts, ownedShipMasterIds } from '@/utils/akashi-owned';
+import {
+    akashiCapHtml, akashiMaxedHtml, allHeldMaxedGears, currentHelperMasterId, groupHelpers, heldGearCounts,
+    helperHoverName, ownedShipMasterIds,
+} from '@/utils/akashi-owned';
 import { esc, gearIconHtml, pinIconHtml } from '@/utils/html-escape';
 import {
     IMPROVE_PINS_KEY, loadImprovePins, loadPanelImproveCat, saveImprovePins, savePanelImproveCat, toggleImprovePin,
@@ -53,22 +56,40 @@ export function resolveInitialTodayFilter(
     return 'all';
 }
 
-/** 一列：左側圖釘＋圖示＋名稱＋持有數，右側明石單獨徽章或改修秘書艦。only 為 owned 時只列持有的艦。 */
-function rowHtml(state: GameState, row: AkashiTodayRow, only: 'owned' | 'all', pinned = false): string {
+/** 一列：左側圖釘＋圖示＋名稱＋全滿記號＋持有數，右側明石單獨徽章或改修秘書艦（目前二番艦以底線高亮）。only 為 owned 時只列持有的艦。 */
+function rowHtml(
+    state: GameState,
+    row: AkashiTodayRow,
+    only: 'owned' | 'all',
+    pinned = false,
+    currentHelper: number | null = null,
+    allMaxed = false,
+): string {
     const name = state.gearName(row.gearMst);
     const pinLabel = t(pinned ? 'ov.ipUnpin' : 'ov.ipPin');
     const pinBtn = `<button type="button" class="fac-t-pin${pinned ? ' on' : ''}" data-fpin="${row.gearMst}" aria-pressed="${pinned}" title="${esc(pinLabel)}" aria-label="${esc(pinLabel)}：${esc(name)}">${pinIconHtml('fac-t-pin-ico')}</button>`;
-    // 改修上限低於 ★10，或遊戲已提高資料表記的上限時才標；★10 是所有裝備共通的上限，不另外提示。
-    const capHtml = akashiCapHtml(state, row.gearMst, 'fac-t-cap');
-    const left = `<span class="fac-t-gear" title="${esc(name)}">${pinBtn}${gearIconHtml(state.gearIconId(row.gearMst), '')}<span class="fac-t-name">${esc(name)}</span></span>${capHtml}<span class="fac-t-held">×${row.held}</span>`;
-    if (row.solo) return `<div class="fac-t-row">${left}<span class="fac-t-side"><span class="fac-solo" title="${esc(t('factory.todaySoloTitle'))}">${esc(t('factory.todaySolo'))}</span></span></div>`;
-    const names = groupHelpers(row.helpers).filter(group => only === 'all' || group.owned)
-        .map(group => ({ text: state.shipName(group.shown), owned: group.owned }));
+    // 全滿時已涵蓋上限資訊，不再並排顯示 ≤★N 避免窄面板壓縮裝備名；上限星數改寫在全滿標記 hover 內。
+    const badgeHtml = allMaxed
+        ? akashiMaxedHtml(state, row.gearMst, 'fac-t-maxed')
+        : akashiCapHtml(state, row.gearMst, 'fac-t-cap');
+    // 標記與持有數收進 .fac-t-gear，使 .fac-t-row 的 12px 欄距只隔離左側裝備欄與右側秘書艦欄（§4.1.2）。
+    const left = `<span class="fac-t-gear" title="${esc(name)}">${pinBtn}${gearIconHtml(state.gearIconId(row.gearMst), '')}<span class="fac-t-name">${esc(name)}</span>${badgeHtml}<span class="fac-t-held">×${row.held}</span></span>`;
+    const rowCls = allMaxed ? 'fac-t-row is-maxed' : 'fac-t-row';
+    if (row.solo) return `<div class="${rowCls}">${left}<span class="fac-t-side"><span class="fac-solo" title="${esc(t('factory.todaySoloTitle'))}">${esc(t('factory.todaySolo'))}</span></span></div>`;
+    const names = groupHelpers(row.helpers, only === 'owned' ? currentHelper : null)
+        .filter(group => only === 'all' || group.owned)
+        .map(group => ({
+            text: state.shipName(group.shown),
+            hover: helperHoverName(state, group.shown),
+            owned: group.owned,
+            current: group.current,
+        }));
     const shown = names.slice(0, TODAY_HELPER_LIMIT);
     const more = names.length - shown.length;
-    const title = t('factory.todayHelperTitle', { names: names.map(item => item.text).join(t('ui.listSep')) });
-    return `<div class="fac-t-row">${left}<span class="fac-t-side" title="${esc(title)}"><span class="fac-t-ships">${shown.map(item =>
-        `<span class="fac-h${item.owned ? '' : ' off'}">${esc(item.text)}</span>`).join('')}</span>${more > 0 ? `<span class="fac-more">+${more}</span>` : ''}</span></div>`;
+    const titleNames = names.map(item => item.current ? t('factory.todayCurHelperTag', { name: item.hover }) : item.hover).join(t('ui.listSep'));
+    const title = t('factory.todayHelperTitle', { names: titleNames });
+    return `<div class="${rowCls}">${left}<span class="fac-t-side" title="${esc(title)}"><span class="fac-t-ships">${shown.map(item =>
+        `<span class="fac-h${item.current ? ' cur' : item.owned ? '' : ' off'}"${item.current ? ` title="${esc(t('factory.todayCurHelperTag', { name: item.hover }))}"` : ''}>${esc(item.text)}</span>`).join('')}</span>${more > 0 ? `<span class="fac-more">+${more}</span>` : ''}</span></div>`;
 }
 
 function listWithSubheadsHtml(
@@ -77,12 +98,18 @@ function listWithSubheadsHtml(
     only: 'owned' | 'all',
     splitByType: boolean,
     pinSet: ReadonlySet<number>,
+    currentHelper: number | null,
+    maxedSet: ReadonlySet<number>,
 ): string {
-    if (!splitByType) return rows.map(row => rowHtml(state, row, only, pinSet.has(row.gearMst))).join('');
+    const sortMaxedLast = (items: readonly AkashiTodayRow[]) =>
+        [...items].sort((a, b) => Number(maxedSet.has(a.gearMst)) - Number(maxedSet.has(b.gearMst)));
+    if (!splitByType) {
+        return sortMaxedLast(rows).map(row => rowHtml(state, row, only, pinSet.has(row.gearMst), currentHelper, maxedSet.has(row.gearMst))).join('');
+    }
     return groupByEquipType(rows, row => state.gearCatId(row.gearMst)).map(({ catId, items }) => {
         const label = state.gearCatName(catId);
         const head = label ? `<div class="fac-subhead">${esc(label)}</div>` : '';
-        return head + items.map(row => rowHtml(state, row, only, pinSet.has(row.gearMst))).join('');
+        return head + sortMaxedLast(items).map(row => rowHtml(state, row, only, pinSet.has(row.gearMst), currentHelper, maxedSet.has(row.gearMst))).join('');
     }).join('');
 }
 
@@ -186,10 +213,12 @@ export function factoryTodayView(
             });
 
     const splitByType = effectiveFilter !== 'pinned';
+    const currentHelper = currentHelperMasterId(state);
+    const maxedSet = allHeldMaxedGears(state);
     return {
         head: esc(headText),
-        list: (ready.length ? listWithSubheadsHtml(state, ready, 'owned', splitByType, pinSet) : `<div class="empty">${esc(emptyText)}</div>`)
-            + (blocked.length ? `<details class="fac-need"${open.need ? ' open' : ''}><summary>${esc(t('factory.todayNeedHelper', { n: blocked.length }))}</summary>${listWithSubheadsHtml(state, blocked, 'all', splitByType, pinSet)}</details>` : ''),
+        list: (ready.length ? listWithSubheadsHtml(state, ready, 'owned', splitByType, pinSet, currentHelper, maxedSet) : `<div class="empty">${esc(emptyText)}</div>`)
+            + (blocked.length ? `<details class="fac-need"${open.need ? ' open' : ''}><summary>${esc(t('factory.todayNeedHelper', { n: blocked.length }))}</summary>${listWithSubheadsHtml(state, blocked, 'all', splitByType, pinSet, currentHelper, maxedSet)}</details>` : ''),
         foot: unconfirmedCount ? `<details class="fac-unconfirmed"${open.unconfirmed ? ' open' : ''}><summary title="${esc(t('factory.todayUnconfirmedTitle'))}">${esc(t('factory.todayUnconfirmed', { n: unconfirmedCount }))}</summary><div class="fac-unconfirmed-list">${unconfirmed.map(mst =>
             `<span>${esc(state.gearName(mst))} ×${held.get(mst)}</span>`).join('')}</div></details>` : '',
         effectiveFilter,

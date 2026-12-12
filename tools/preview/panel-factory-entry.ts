@@ -21,13 +21,17 @@ const TUESDAY = Date.UTC(2026, 10, 17, 3, 0, 0);
 const WEDNESDAY = Date.UTC(2026, 10, 18, 3, 0, 0);
 const scheduleDay = (weekday: number) => AKASHI_SCHEDULE.filter(([, pairs]) => pairs.some(([, bits]) => bits >> weekday & 1)).map(([mst]) => mst);
 
-function makeState(held: Map<number, number>, caps: number[] = []): GameState {
+function makeState(held: Map<number, number>, caps: number[] = [], maxed: ReadonlySet<number> = new Set()): GameState {
     const state = new GameState();
     state.applyEvent('api_start2/getData', start2);
     state.applyEvent('api_port/port', (port as { api_data: unknown }).api_data);
+    const capSet = new Set(caps);
     const items: { api_id: number; api_slotitem_id: number; api_level: number; api_alv: number }[] = [];
     let id = 900000;
-    for (const [mst, count] of held) for (let i = 0; i < count; i++) items.push({ api_id: id++, api_slotitem_id: mst, api_level: 0, api_alv: 0 });
+    for (const [mst, count] of held) {
+        const level = maxed.has(mst) ? (capSet.has(mst) ? 6 : 10) : 0;
+        for (let i = 0; i < count; i++) items.push({ api_id: id++, api_slotitem_id: mst, api_level: level, api_alv: 0 });
+    }
     if (items.length) state.applyEvent('api_get_member/slot_item', { api_slot_item: items });
     // 改修上限：預覽用假的改修選單，讓指定裝備標出改修上限 ★6
     if (caps.length) state.applyEvent('api_req_kousyou/remodel_slotlist', caps.map((mst, index) => ({ api_id: 9000 + index, api_slot_id: mst, api_max_level: 6 })));
@@ -47,14 +51,16 @@ for (const mst of [305, 466, 579, 580]) manyTuesday.set(mst, 1);
 const few = new Map<number, number>([[8, 1], ...scheduleDay(3).slice(0, 3).map(mst => [mst, 1] as [number, number])]);
 few.set(notInSchedule[0], 1);
 
-interface Scene { key: string; title: string; now: number; held: Map<number, number>; caps?: number[]; openNeed?: boolean; openFoot?: boolean; search?: string; clickCat?: string; pins?: number[] }
+interface Scene { key: string; title: string; now: number; held: Map<number, number>; caps?: number[]; maxed?: ReadonlySet<number>; openNeed?: boolean; openFoot?: boolean; search?: string; clickCat?: string; pins?: number[] }
 // 搜尋情境的關鍵字依語言各挑一個會命中多件的字（繁中／日文用「砲」，英文用 gun）
 const GUN = lang === 'en' ? 'gun' : '砲';
-const pinSample = [...manyTuesday.keys()].slice(0, 4);
+const manyKeys = [...manyTuesday.keys()];
+const pinSample = manyKeys.slice(0, 4);
+const maxedSample = new Set([manyKeys[0], manyKeys[4], manyKeys[8]]);
 const scenes: Scene[] = [
-    { key: 'many', title: '週二・持有 120 種（含不能改修 6 種、待確認 4 種；A4 圖示列）', now: TUESDAY, held: manyTuesday, caps: [...manyTuesday.keys()].slice(0, 8) },
-    { key: 'cat-main', title: '週二・點選主砲大類（小段標題＋三位數壓測）', now: TUESDAY, held: manyTuesday, clickCat: 'mainGun' },
-    { key: 'pinned', title: '週二・有釘選裝備（預設開啟 📌）', now: TUESDAY, held: manyTuesday, pins: pinSample },
+    { key: 'many', title: '週二・持有 120 種（含不能改修 6 種、待確認 4 種；A4 圖示列）', now: TUESDAY, held: manyTuesday, caps: manyKeys.slice(0, 8), maxed: maxedSample },
+    { key: 'cat-main', title: '週二・點選主砲大類（小段標題＋三位數壓測＋全滿排尾）', now: TUESDAY, held: manyTuesday, caps: manyKeys.slice(0, 8), maxed: maxedSample, clickCat: 'mainGun' },
+    { key: 'pinned', title: '週二・有釘選裝備（預設開啟 📌）', now: TUESDAY, held: manyTuesday, maxed: maxedSample, pins: pinSample },
     { key: 'need', title: '週二・展開「需要未持有的改修秘書艦」', now: TUESDAY, held: manyTuesday, openNeed: true },
     { key: 'foot', title: '週二・展開「資料待確認」', now: TUESDAY, held: manyTuesday, openFoot: true },
     { key: 'search', title: '週二・搜尋裝備（跨越全類＋更新各類命中數）', now: TUESDAY, held: manyTuesday, clickCat: 'radar', openNeed: true, search: GUN },
@@ -80,7 +86,7 @@ for (const scene of scenes) {
     if (scene.pins?.length) localStorage.setItem(IMPROVE_PINS_KEY, JSON.stringify(scene.pins));
     else localStorage.removeItem(IMPROVE_PINS_KEY);
     localStorage.removeItem(PANEL_IMPROVE_CAT_KEY);
-    const render = mountFactoryTabs(root, makeState(scene.held, scene.caps), () => scene.now);
+    const render = mountFactoryTabs(root, makeState(scene.held, scene.caps, scene.maxed), () => scene.now);
     render();
     root.querySelector<HTMLButtonElement>('[data-fsub="today"]')!.click();
     if (scene.clickCat) root.querySelector<HTMLButtonElement>(`.fac-cat-btn[data-cat="${scene.clickCat}"]`)?.click();
