@@ -4,8 +4,8 @@
 import { describe, expect, it } from 'vitest';
 import { AKASHI_COST_BLOCKS, type AkashiCostBlock } from '../utils/akashi-cost-data';
 import {
-    computeCost, pickDefaultBody, rankRoutes, resolveSegments, routesTo,
-    type AkashiStrategy, type CapOf, type CostBody, type CostInventory, type CostResult, type CostRoute, type GearInstance,
+    applySelfMade, computeCost, makeOptions, makeRecipes, pickDefaultBody, rankRoutes, resolveSegments, routesTo,
+    type AkashiStrategy, type CapOf, type CostBody, type CostInventory, type CostResult, type CostOk, type CostRoute, type GearInstance,
 } from '../utils/akashi-cost';
 
 const B = AKASHI_COST_BLOCKS;
@@ -335,5 +335,113 @@ describe('routesTo 邊界', () => {
         expect(routes).toEqual([{ start: 1, hops: [{ to: 2, star: null }] }]);
         const [r] = rankRoutes(routes, () => ({ kind: 'assumed', level: 0, reason: 'notHeld' }), cap10);
         expect(r).toMatchObject({ starUnknown: true, ops: 11 });
+    });
+});
+
+describe('一層自製：流星改(熟練)(466) ← 流星改(52)', () => {
+    // 570 ★6 直接升到 ★10，每步消耗 466×1，共 4 件；庫存只有 3 件未鎖定的 466 → 主線缺 1
+    const route: CostRoute = { start: 570, hops: [] };
+    const owned466 = [inst(11, 466, 0), inst(12, 466, 0), inst(13, 466, 0)];
+    const setup = (slotItems: readonly GearInstance[] = owned466) => {
+        const body = inst(1, 570, 6);
+        const inv = inventory([body, ...slotItems]);
+        const { resolved, cost } = run({ route, bodyLevel: 6, endStar: 10, body: { kind: 'held', instance: body }, inv });
+        const input = { route, blocks: B, resolved, body: { kind: 'held', instance: body } as CostBody, strategy: 'sure6' as AkashiStrategy, inventory: inv };
+        return { input, cost: ok(cost), opts: { capOf: cap10, ownedShips: null } };
+    };
+    const rowOf = (rows: { key: string }[], key: string) => rows.find(r => r.key === key);
+
+    it('驗收案例：主線 466 缺 1，選 466←52 後追加開發／改修資材 88／49 並標待製作', () => {
+        const { input, cost, opts } = setup();
+        expect(cost.rows.find(r => r.key === 's:466')).toMatchObject({ need: 4, avail: 3, gap: 1, status: 'short' });
+        const recipes = makeOptions(input, cost, opts).get(466)!;
+        expect(recipes.map(r => r.start)).toEqual([52]);
+        expect(recipes[0].route).toEqual({ start: 52, hops: [{ to: 466, star: 0 }] });
+        expect(recipes[0].unit).toMatchObject({ dev: 88, screw: 49 });
+        const made = applySelfMade(input, cost, new Map([[466, 52]]), opts);
+        expect(made.plans).toHaveLength(1);
+        expect(made.plans[0]).toMatchObject({ gear: 466, count: 1 });
+        const r = (key: string) => rowOf(made.rows, key) as (typeof made.rows)[number];
+        expect(r('m:7')).toMatchObject({ made: 88, main: need(cost, 'm:7') ?? 0 });
+        expect(r('m:8')).toMatchObject({ made: 49 });
+        expect(r('s:466')).toMatchObject({ need: 4, main: 4, made: 0, make: 1, avail: 3, gap: 0, status: 'make' });
+        expect(r('s:52').made).toBe(6);
+        expect(r('s:18').made).toBe(6);
+        expect(r('u:77').made).toBe(1);
+        expect(r('u:70').made).toBe(2);
+        // 子材料（庫存沒有）只列缺口，不再展開
+        expect(r('s:52')).toMatchObject({ avail: 0, gap: 6, status: 'short' });
+        expect(made.plans[0].total.items).toContainEqual(['s', 52, 6]);
+        expect(made.shortCount).toBe(made.rows.filter(x => x.status === 'short').length);
+        // 資源＝主線＋單件配方
+        expect(made.resources).toEqual(cost.resources.map((v, i) => v + recipes[0].unit.res[i]));
+    });
+
+    it('撤回：picks 清空後 rows 與主線一致', () => {
+        const { input, cost, opts } = setup();
+        const none = applySelfMade(input, cost, new Map(), opts);
+        expect(none.plans).toEqual([]);
+        expect(none.rows.map(r => ({ key: r.key, need: r.need, avail: r.avail, gap: r.gap, status: r.status })))
+            .toEqual(cost.rows.map(r => ({ key: r.key, need: r.need, avail: r.avail, gap: r.gap, status: r.status })));
+        expect(none.rows.every(r => r.main === r.need && r.made === 0 && r.make === 0)).toBe(true);
+        expect(none.resources).toEqual(cost.resources);
+        expect(none.shortCount).toBe(cost.shortCount);
+        expect(none.incomplete).toBe(cost.incomplete);
+    });
+
+    it('庫存補足：466 足夠時選擇被忽略、沒有配方清單', () => {
+        const { input, cost, opts } = setup([...owned466, inst(14, 466, 0)]);
+        expect(cost.rows.find(r => r.key === 's:466')?.status).toBe('enough');
+        expect(makeOptions(input, cost, opts).size).toBe(0);
+        const made = applySelfMade(input, cost, new Map([[466, 52]]), opts);
+        expect(made.plans).toEqual([]);
+        expect(made.rows.map(r => r.status)).toEqual(cost.rows.map(r => r.status));
+    });
+
+    it('共用材料不重扣：主線也吃 52 時，s:52 需求為主線＋自製，可用量只算一次', () => {
+        // 570 ★0 → ★10：★0～★5 吃 52（sure6 的一般步），★6～★10 吃 466
+        const bodyItem = inst(1, 570, 0);
+        const slot = [bodyItem, inst(11, 466, 0), inst(12, 466, 0), inst(13, 466, 0), inst(21, 52, 0), inst(22, 52, 0)];
+        const inv = inventory(slot);
+        const { resolved, cost } = run({ route, bodyLevel: 0, endStar: 10, body: { kind: 'held', instance: bodyItem }, inv });
+        const c = ok(cost);
+        const mainNeed52 = c.rows.find(r => r.key === 's:52')?.need ?? 0;
+        expect(mainNeed52).toBeGreaterThan(0);
+        const input = { route, blocks: B, resolved, body: { kind: 'held', instance: bodyItem } as CostBody, strategy: 'sure6' as AkashiStrategy, inventory: inv };
+        const made = applySelfMade(input, c, new Map([[466, 52]]), { capOf: cap10, ownedShips: null });
+        const r52 = made.rows.find(r => r.key === 's:52')!;
+        expect(r52).toMatchObject({ main: mainNeed52, made: 6, need: mainNeed52 + 6, avail: 2 });
+        expect(r52.gap).toBe(mainNeed52 + 6 - 2);
+    });
+
+    it('多配方：81 從 79、80 起；帶星或星級未載明的更新不列入', () => {
+        expect(makeRecipes(81, B, 'sure6', cap10, null).map(r => r.start)).toEqual([79, 80]);
+        const cst = { dev: [1, 1], screw: [1, 1], items: [] } as const;
+        const blk = (gear: number, star: number | null): AkashiCostBlock =>
+            ({ gear, res: [0, 0, 0, 0], stages: [[0, 2, cst]], helpers: [], upgrades: [{ to: 9, star, cost: cst, helpers: [] }] });
+        const blocks = [blk(1, 0), blk(2, 3), blk(3, null)];
+        expect(makeRecipes(9, blocks, 'normal', () => 2, null).map(r => r.start)).toEqual([1]);
+    });
+
+    it('子材料不足只列缺口，不再展開；選了自製的子材料追加量只算缺口', () => {
+        // 假想：1 需要 2（2 件），2 本身可由 3 自製（3 要 5 一件）；1←2 缺口只在 2 列，5 不出現
+        const cst = (items: [string, number, number][]) => ({ dev: [1, 1], screw: [1, 1], items } as AkashiCostBlock['stages'][number][2]);
+        const blocks: AkashiCostBlock[] = [
+            { gear: 1, res: [0, 0, 0, 0], stages: [[0, 2, cst([['s', 2, 1]])]], helpers: [], upgrades: [] },
+            { gear: 3, res: [0, 0, 0, 0], stages: [[0, 1, cst([['s', 5, 1]])]], helpers: [], upgrades: [{ to: 2, star: 0, cost: cst([]), helpers: [] }] },
+        ];
+        const r: CostRoute = { start: 1, hops: [] };
+        const resolved = resolveSegments({ route: r, blocks, bodyLevel: 0, endStar: 2, strategy: 'normal', capOf: () => 2, ownedShips: null, picks: new Map() });
+        const body = assumed();
+        const inv = inventory([inst(31, 1, 0)]);
+        const input = { route: r, blocks, resolved, body, strategy: 'normal' as AkashiStrategy, inventory: inv };
+        const c = ok(computeCost(input));
+        expect(c.rows.find(x => x.key === 's:2')).toMatchObject({ need: 2, gap: 2 });
+        const made = applySelfMade(input, c, new Map([[2, 3]]), { capOf: () => 2, ownedShips: null });
+        expect(made.rows.find(x => x.key === 's:2')).toMatchObject({ need: 2, make: 2, gap: 0, status: 'make' });
+        expect(made.rows.find(x => x.key === 's:3')).toMatchObject({ made: 2, avail: 0, gap: 2, status: 'short' });
+        // 3 的配方需要 5，但只列缺口，不替 5 再找配方
+        expect(made.rows.find(x => x.key === 's:5')).toMatchObject({ made: 2, gap: 2, status: 'short' });
+        expect(made.plans.map(p => p.gear)).toEqual([2]);
     });
 });

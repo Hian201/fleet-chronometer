@@ -34,7 +34,7 @@ body { display: block; height: auto; padding: 17.6px; overflow: auto; background
     console.log(resolve(root, '.preview', name));
 }
 
-// 情境：空狀態、日程捷徑後開目標選擇器、選定後的結果、假設本體（起始本體列）、二番艦提問、760 窄版、淺色；
+// 情境：空狀態、日程捷徑後開目標選擇器、選定後的結果、假設本體（起始本體列）、二番艦提問、一層自製（收合、展開明細、淺色、760 窄版）、760 窄版、淺色；
 // 1366×768（扣瀏覽器邊框後可視高 657，§4.7.1；headless 的 --window-size 會再扣約 87px，故給 1366,744）結果頁與選擇器、選擇器容器 <660px、快速篩選、起點兩組、目標星級確認，
 // 以及高對比、強制色彩、減少動態效果（media 欄位：經 DevTools Protocol 的 Emulation.setEmulatedMedia 模擬）。
 type Scene = { key: string; query: string; size: string; media?: { name: string; value: string } };
@@ -44,6 +44,10 @@ const scenes: Scene[] = [
     { key: 'result', query: '?scene=result', size: '1400,1000' },
     { key: 'assumed', query: '?scene=assumed', size: '1400,1000' },
     { key: 'helper-question', query: '?scene=helper', size: '1400,1000' },
+    { key: 'make', query: '?scene=make', size: '1400,1100' },
+    { key: 'make-detail', query: '?scene=make&detail=1', size: '1400,1300' },
+    { key: 'make-light', query: '?scene=make&detail=1&theme=light', size: '1400,1300' },
+    { key: 'make-760', query: '?scene=make&detail=1&w=760', size: '820,1900' },
     { key: 'result-760', query: '?scene=result&w=760', size: '820,1300' },
     { key: 'result-light', query: '?scene=result&theme=light', size: '1400,1000' },
     { key: 'picker-760', query: '?scene=shortcut&w=760', size: '820,900' },

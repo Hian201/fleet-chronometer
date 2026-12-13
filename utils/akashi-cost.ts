@@ -478,37 +478,43 @@ function expandSteps(blocks: readonly AkashiCostBlock[], resolved: ResolveResult
 }
 
 const ROW_KIND_ORDER: Record<'m' | 'u' | 's', number> = { m: 0, u: 1, s: 2 };
+// 開發資材 m:7、改修資材 m:8 固定排在其他資材之前，方便對帳。
+const rowRank = (key: string): number => (key === DEV_KEY ? 0 : key === SCREW_KEY ? 1 : 2);
+const compareRows = (
+    [ka, a]: readonly [string, { kind: 's' | 'u' | 'm'; id: number }],
+    [kb, b]: readonly [string, { kind: 's' | 'u' | 'm'; id: number }],
+): number => rowRank(ka) - rowRank(kb) || ROW_KIND_ORDER[a.kind] - ROW_KIND_ORDER[b.kind] || a.id - b.id;
 
-export function computeCost(input: ComputeCostInput): CostResult {
-    const { route, blocks, resolved, body, strategy, inventory } = input;
-    if (resolved.pending.length > 0) return { status: 'pending', pending: resolved.pending };
-
-    const steps = expandSteps(blocks, resolved, strategy);
-    const resources: [number, number, number, number] = [0, 0, 0, 0];
-    const need = new Map<string, { kind: 's' | 'u' | 'm'; id: number; need: number }>();
-    const add = (kind: 's' | 'u' | 'm', id: number, n: number): void => {
-        if (n <= 0) return;
-        const key = `${kind}:${id}`;
-        const row = need.get(key);
-        if (row) row.need += n;
-        else need.set(key, { kind, id, need: n });
-    };
-    let incomplete = false;
+/** 逐步加總：dev／screw 只加已知的費率（unknown 旗標另記），資材為各步 res×count，items 未合併。 */
+function tallySteps(steps: readonly CostStep[]) {
     let dev = 0;
     let screw = 0;
-    const itemTotals: AkashiCostRef[] = [];
+    let devUnknown = false;
+    let screwUnknown = false;
+    let incomplete = false;
+    const resources: [number, number, number, number] = [0, 0, 0, 0];
+    const items: AkashiCostRef[] = [];
     for (const s of steps) {
         if (s.status === 'unknownRecipe') incomplete = true;
         if (!s.unit) continue;
         if (s.unit.dev !== null) dev += s.unit.dev * s.count;
+        else devUnknown = true;
         if (s.unit.screw !== null) screw += s.unit.screw * s.count;
+        else screwUnknown = true;
         s.unit.res.forEach((v, i) => { resources[i] += v * s.count; });
-        for (const r of s.unit.items) itemTotals.push([r[0], r[1], r[2] * s.count]);
+        for (const r of s.unit.items) items.push([r[0], r[1], r[2] * s.count]);
     }
-    add('m', 7, dev);
-    add('m', 8, screw);
-    for (const r of itemTotals.sort(compareRef)) add(r[0], r[1], r[2]);
+    return { dev, screw, devUnknown, screwUnknown, incomplete, resources, items };
+}
 
+/**
+ * 起始本體與裝備可用量的判定，主線與自製共用，兩邊的可用量規則必須一致：
+ * 排除本體實例、起始本體同型預留、鎖定不明時為不可考。
+ */
+function poolRules(route: CostRoute, body: CostBody, inventory: CostInventory): {
+    startBody?: StartBodyRow;
+    availOf: (kind: 's' | 'u' | 'm', id: number) => number | null;
+} {
     // 起始本體：假設本體不占用庫存，列出玩家手上有沒有可充當的實例。
     let startBody: StartBodyRow | undefined;
     let reserveFromPool = false;
@@ -522,7 +528,6 @@ export function computeCost(input: ComputeCostInput): CostResult {
         reserveFromPool = status === 'enough' && !same.some(i => i.level >= body.level && !inPool(i));
     }
     const bodyId = body.kind === 'held' ? body.instance.id : null;
-
     const availOf = (kind: 's' | 'u' | 'm', id: number): number | null => {
         if (!inventory.known) return null;
         if (kind === 'm') return inventory.materials.get(id) ?? 0;
@@ -532,10 +537,31 @@ export function computeCost(input: ComputeCostInput): CostResult {
         const count = pool.filter(i => i.locked === false).length - (reserveFromPool && id === route.start ? 1 : 0);
         return Math.max(0, count);
     };
-    // 開發資材 m:7、改修資材 m:8 固定排在其他資材之前，方便對帳。
-    const rank = (key: string): number => (key === DEV_KEY ? 0 : key === SCREW_KEY ? 1 : 2);
+    return { startBody, availOf };
+}
+
+export function computeCost(input: ComputeCostInput): CostResult {
+    const { route, blocks, resolved, body, strategy, inventory } = input;
+    if (resolved.pending.length > 0) return { status: 'pending', pending: resolved.pending };
+
+    const steps = expandSteps(blocks, resolved, strategy);
+    const need = new Map<string, { kind: 's' | 'u' | 'm'; id: number; need: number }>();
+    const add = (kind: 's' | 'u' | 'm', id: number, n: number): void => {
+        if (n <= 0) return;
+        const key = `${kind}:${id}`;
+        const row = need.get(key);
+        if (row) row.need += n;
+        else need.set(key, { kind, id, need: n });
+    };
+    const tally = tallySteps(steps);
+    const { incomplete, resources } = tally;
+    add('m', 7, tally.dev);
+    add('m', 8, tally.screw);
+    for (const r of tally.items.sort(compareRef)) add(r[0], r[1], r[2]);
+
+    const { startBody, availOf } = poolRules(route, body, inventory);
     const rows: CostRow[] = [...need.entries()]
-        .sort(([ka, a], [kb, b]) => rank(ka) - rank(kb) || ROW_KIND_ORDER[a.kind] - ROW_KIND_ORDER[b.kind] || a.id - b.id)
+        .sort(compareRows)
         .map(([key, r]) => {
             const avail = availOf(r.kind, r.id);
             const gap = avail === null ? null : Math.max(0, r.need - avail);
@@ -553,4 +579,165 @@ export function computeCost(input: ComputeCostInput): CostResult {
         reached: steps.length === 0 && body.kind === 'held',
         shortCount,
     };
+}
+
+// ---------------------------------------------------------------------------
+// 一層自製
+// ---------------------------------------------------------------------------
+
+/**
+ * 製作一件 ★0 目標裝備的配方：本體 start 的 ★0 → 普通改修到上限 → 一次更新。
+ * 帶星或星級未載明的更新不能當消耗材料，不產生配方。
+ */
+export interface MakeRecipe {
+    /** 本體型號（★0）。 */
+    start: number;
+    route: CostRoute;
+    resolved: ResolveResult;
+    /** 單件步驟。 */
+    steps: CostStep[];
+    /** 單件合計：items 已含本體 ['s', start, 1]；dev／screw 有未載明費率時為 null。 */
+    unit: SegmentCost;
+    /** 有無配方或未記載費率的步驟。 */
+    incomplete: boolean;
+}
+
+const mergeRefs = (refs: readonly AkashiCostRef[]): AkashiCostRef[] => {
+    const merged = new Map<string, AkashiCostRef>();
+    for (const r of refs) merged.set(refKey(r), [r[0], r[1], (merged.get(refKey(r))?.[2] ?? 0) + r[2]]);
+    return [...merged.values()].sort(compareRef);
+};
+
+/** 依本體型號遞增列出目標 gear 的一跳配方。二番艦組合仍待選時該配方不列入（不替玩家猜）。 */
+export function makeRecipes(
+    gear: number,
+    blocks: readonly AkashiCostBlock[],
+    strategy: AkashiStrategy,
+    capOf: CapOf,
+    ownedShips: ReadonlySet<number> | null,
+): MakeRecipe[] {
+    const out: MakeRecipe[] = [];
+    for (const route of routesTo(gear, blocks).routes) {
+        if (route.hops.length !== 1 || route.hops[0].star !== 0) continue;
+        const resolved = resolveSegments({ route, blocks, bodyLevel: 0, endStar: 0, strategy, capOf, ownedShips, picks: new Map() });
+        if (resolved.pending.length > 0) continue;
+        const steps = expandSteps(blocks, resolved, strategy);
+        const t = tallySteps(steps);
+        const unit: SegmentCost = {
+            dev: t.devUnknown ? null : t.dev,
+            screw: t.screwUnknown ? null : t.screw,
+            items: mergeRefs([...t.items, ['s', route.start, 1]]),
+            res: t.resources,
+        };
+        out.push({ start: route.start, route, resolved, steps, unit, incomplete: t.incomplete });
+    }
+    return out.sort((a, b) => a.start - b.start);
+}
+
+export type MadeRowStatus = RowStatus | 'make';
+export interface MadeRow {
+    key: string;
+    kind: 's' | 'u' | 'm';
+    id: number;
+    /** 主線＋自製。 */
+    need: number;
+    main: number;
+    made: number;
+    /** 待製作件數（只有被選為自製的裝備列）。 */
+    make: number;
+    avail: number | null;
+    /** 扣掉可用量與待製作件數後的缺口；不可考為 null。 */
+    gap: number | null;
+    status: MadeRowStatus;
+}
+export interface MakePlan {
+    gear: number;
+    count: number;
+    recipe: MakeRecipe;
+    /** 單件合計 × count。 */
+    total: SegmentCost;
+}
+export interface SelfMadeResult {
+    rows: MadeRow[];
+    /** 主線＋自製。 */
+    resources: Res4;
+    plans: MakePlan[];
+    incomplete: boolean;
+    shortCount: number;
+}
+export interface SelfMadeOptions { capOf: CapOf; ownedShips: ReadonlySet<number> | null }
+
+/** 主線直接缺少且數量確定的裝備列：只有這些能自製。 */
+const directShort = (cost: CostOk): (CostRow & { gap: number })[] =>
+    cost.rows.filter((r): r is CostRow & { gap: number } => r.kind === 's' && r.status === 'short' && r.gap !== null && r.gap > 0);
+
+/** 介面用：可自製的裝備 → 配方清單（沒有配方的不列）。 */
+export function makeOptions(input: ComputeCostInput, cost: CostOk, opts: SelfMadeOptions): Map<number, MakeRecipe[]> {
+    const out = new Map<number, MakeRecipe[]>();
+    for (const row of directShort(cost)) {
+        const recipes = makeRecipes(row.id, input.blocks, input.strategy, opts.capOf, opts.ownedShips);
+        if (recipes.length > 0) out.set(row.id, recipes);
+    }
+    return out;
+}
+
+/**
+ * 假設性重算：主線需求不動，被選為自製的缺件（件數＝主線缺口）以單件配方展開，追加量併入需求後與主線共用同一份可用量。
+ * 各列的下層需求先加總再扣可用量，同一件不重扣；子材料不足只列缺口，不再展開。
+ * picks：裝備型號 → 選用配方的本體型號；該列不再短缺或配方已不存在時忽略。
+ */
+export function applySelfMade(input: ComputeCostInput, cost: CostOk, picks: ReadonlyMap<number, number>, opts: SelfMadeOptions): SelfMadeResult {
+    const plans: MakePlan[] = [];
+    for (const row of directShort(cost)) {
+        const start = picks.get(row.id);
+        if (start === undefined) continue;
+        const recipe = makeRecipes(row.id, input.blocks, input.strategy, opts.capOf, opts.ownedShips).find(r => r.start === start);
+        if (!recipe) continue;
+        const { unit } = recipe;
+        const n = row.gap;
+        plans.push({
+            gear: row.id,
+            count: n,
+            recipe,
+            total: {
+                dev: unit.dev === null ? null : unit.dev * n,
+                screw: unit.screw === null ? null : unit.screw * n,
+                items: unit.items.map((r): AkashiCostRef => [r[0], r[1], r[2] * n]),
+                res: unit.res.map(v => v * n) as unknown as Res4,
+            },
+        });
+    }
+
+    const rows = new Map<string, { kind: 's' | 'u' | 'm'; id: number; main: number; made: number; make: number }>();
+    const slot = (kind: 's' | 'u' | 'm', id: number) => {
+        const key = `${kind}:${id}`;
+        if (!rows.has(key)) rows.set(key, { kind, id, main: 0, made: 0, make: 0 });
+        return rows.get(key)!;
+    };
+    for (const r of cost.rows) slot(r.kind, r.id).main = r.need;
+    const resources: [number, number, number, number] = [...cost.resources];
+    let incomplete = cost.incomplete;
+    for (const plan of plans) {
+        slot('s', plan.gear).make += plan.count;
+        // dev／screw 的未知費率不併入（已知部分照加），與主線一致；未知時 incomplete 已為 true
+        const t = tallySteps(plan.recipe.steps);
+        if (t.dev > 0) slot('m', 7).made += t.dev * plan.count;
+        if (t.screw > 0) slot('m', 8).made += t.screw * plan.count;
+        for (const r of plan.recipe.unit.items) slot(r[0], r[1]).made += r[2] * plan.count;
+        plan.recipe.unit.res.forEach((v, i) => { resources[i] += v * plan.count; });
+        if (plan.recipe.incomplete) incomplete = true;
+    }
+
+    const { availOf } = poolRules(input.route, input.body, input.inventory);
+    const merged: MadeRow[] = [...rows.entries()]
+        .sort(compareRows)
+        .map(([key, r]) => {
+            const need = r.main + r.made;
+            const avail = availOf(r.kind, r.id);
+            const gap = avail === null ? null : Math.max(0, need - avail - r.make);
+            const status: MadeRowStatus = gap === null ? 'unknown' : gap > 0 ? 'short' : r.make > 0 ? 'make' : 'enough';
+            return { key, kind: r.kind, id: r.id, need, main: r.main, made: r.made, make: r.make, avail, gap, status };
+        });
+    const shortCount = merged.filter(r => r.status === 'short').length + (cost.startBody?.status === 'short' ? 1 : 0);
+    return { rows: merged, resources, plans, incomplete, shortCount };
 }

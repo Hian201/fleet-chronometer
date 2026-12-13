@@ -11,9 +11,9 @@ import type { GameState } from '@/utils/state';
 import { getLang, t } from '@/utils/ui-i18n';
 import { AKASHI_COST_BLOCKS, type AkashiCostRef, type AkashiCostHelper } from '@/utils/akashi-cost-data';
 import {
-    computeCost, pickDefaultBody, resolveSegments,
-    type AkashiStrategy, type BodyPick, type CostBody, type CostResult, type CostRoute, type CostRow, type CostStep,
-    type GearInstance, type ResolveResult, type ResolvedSegment, type SegmentCost, type SegmentGroup,
+    applySelfMade, computeCost, makeOptions, pickDefaultBody, resolveSegments,
+    type AkashiStrategy, type BodyPick, type CostBody, type CostResult, type CostRoute, type CostStep,
+    type GearInstance, type MadeRow, type MakeRecipe, type ResolveResult, type ResolvedSegment, type SegmentCost, type SegmentGroup, type SelfMadeResult,
 } from '@/utils/akashi-cost';
 import { groupHelpers, ownedShipMasterIds } from '@/utils/akashi-owned';
 import { itemCatalog, useItemDisplayName } from '@/utils/item-catalog';
@@ -88,9 +88,11 @@ export interface CalcSel {
     awaiting: boolean;
     /** 段 key → 玩家選的子區塊索引（見 resolveSegments 的 picks）。 */
     picks: Map<string, number>;
+    /** 缺件的裝備型號 → 選用自製配方的本體型號；沒有紀錄＝直接補齊（見 applySelfMade）。 */
+    make: Map<number, number>;
 }
 export const emptyCalcSel = (): CalcSel => ({
-    route: null, endStar: 0, body: { kind: 'assumed', level: 0 }, bodySource: 'auto', bodyReason: null, awaiting: false, picks: new Map(),
+    route: null, endStar: 0, body: { kind: 'assumed', level: 0 }, bodySource: 'auto', bodyReason: null, awaiting: false, picks: new Map(), make: new Map(),
 });
 
 const purposeOf = (route: CostRoute): 'improve' | 'upgrade' => (route.hops.length ? 'upgrade' : 'improve');
@@ -118,6 +120,7 @@ export function applyShortcut(state: GameState, sel: CalcSel, gear: number, inst
     sel.route = { start: gear, hops: [] };
     sel.endStar = calcCapOf(state)(gear);
     sel.picks.clear();
+    sel.make.clear();
     autoPickBody(state, sel, instances);
     return true;
 }
@@ -127,6 +130,7 @@ export function applyRoute(state: GameState, sel: CalcSel, route: CostRoute, ins
     if (sel.route && routeKey(sel.route) === routeKey(route)) return false;
     const sameStart = sel.route?.start === route.start;
     sel.route = route;
+    sel.make.clear();
     sel.endStar = defaultEndStar(state, route);
     if (!(sameStart && sel.bodySource === 'manual')) autoPickBody(state, sel, instances);
     return true;
@@ -206,9 +210,13 @@ export type CalcView =
         end: number;
         resolved: ResolveResult;
         cost: CostResult;
-        /** 資材與道具各自依自己的載入狀態判定後的列。 */
-        rows: CostRow[];
+        /** 主線＋自製合併後的列；資材與道具各自依自己的載入狀態判定。 */
+        rows: MadeRow[];
         shortCount: number;
+        /** 套用自製選擇後的結果；主線待選二番艦（pending）時為 null。 */
+        made: SelfMadeResult | null;
+        /** 主線直接缺少且有配方的裝備 → 配方清單（本體型號遞增）。 */
+        makeOptions: Map<number, MakeRecipe[]>;
         ownedShips: ReadonlySet<number> | null;
     };
 
@@ -245,15 +253,21 @@ export function evaluateCalc(state: GameState, sel: CalcSel, strategy: AkashiStr
         const n = state.materialCount(apiId);
         if (n !== null) materials.set(apiId, n);
     }
-    const cost = computeCost({
+    const input = {
         route, blocks: BLOCKS, resolved, body, strategy,
         inventory: { known: state.slotItemInventoryKnown, materials, useitems: state.useItemCounts ?? new Map(), slotItems: instances },
-    });
-    let rows: CostRow[] = [];
+    };
+    const cost = computeCost(input);
+    let rows: MadeRow[] = [];
     let shortCount = 0;
+    let made: SelfMadeResult | null = null;
+    let options = new Map<number, MakeRecipe[]>();
     if (cost.status === 'ok') {
-        // 資材與道具不跟著裝備庫的載入狀態：各自有值就判定，沒值才不可考
-        rows = cost.rows.map(row => {
+        const opts = { capOf: calcCapOf(state), ownedShips };
+        options = makeOptions(input, cost, opts);
+        made = applySelfMade(input, cost, sel.make, opts);
+        // 資材與道具不跟著裝備庫的載入狀態：各自有值就判定（need 為主線＋自製），沒值才不可考
+        rows = made.rows.map((row): MadeRow => {
             if (row.kind === 's') return row;
             const avail = row.kind === 'm' ? state.materialCount(row.id) : state.useItemCount(row.id);
             const gap = avail === null ? null : Math.max(0, row.need - avail);
@@ -261,7 +275,7 @@ export function evaluateCalc(state: GameState, sel: CalcSel, strategy: AkashiStr
         });
         shortCount = rows.filter(row => row.status === 'short').length + (cost.startBody?.status === 'short' ? 1 : 0);
     }
-    return { kind: 'ok', route, body, bodyLevel, end, resolved, cost, rows, shortCount, ownedShips };
+    return { kind: 'ok', route, body, bodyLevel, end, resolved, cost, rows, shortCount, made, makeOptions: options, ownedShips };
 }
 
 // ---------------------------------------------------------------------------
@@ -325,30 +339,19 @@ const costLine = (state: GameState, cost: Pick<SegmentCost, 'dev' | 'screw' | 'i
     ...cost.items.map(ref => refHtml(state, ref, times)),
 ].join('');
 
-/** 左欄步驟：每段只標狀態，不放選項（關閉「顯示步驟」也能在右欄完成）。 */
-export function calcStepsHtml(state: GameState, view: CalcView): string {
-    if (view.kind !== 'ok') return '';
-    const { route, resolved, cost } = view;
-    const hopGear = (hopIndex: number) => (hopIndex === 0 ? route.start : route.hops[hopIndex - 1].to);
-    const hopHead = (hopIndex: number) =>
-        `<li class="ac-hop">${gearIconHtml(state.gearIconId(hopGear(hopIndex)))}<span>${esc(state.gearName(hopGear(hopIndex)))}</span></li>`;
+const hopHead = (state: GameState, route: CostRoute, hopIndex: number): string => {
+    const gear = hopIndex === 0 ? route.start : route.hops[hopIndex - 1].to;
+    return `<li class="ac-hop">${gearIconHtml(state.gearIconId(gear))}<span>${esc(state.gearName(gear))}</span></li>`;
+};
+
+/** 一條路線的步驟列（含各跳標題）；主線與自製單件明細共用同一套版面。 */
+function stepItemsHtml(state: GameState, route: CostRoute, resolved: ResolveResult, steps: readonly CostStep[], ownedShips: ReadonlySet<number> | null): string[] {
     const segOf = (step: Pick<CostStep, 'kind' | 'hopIndex' | 'from' | 'to'>) => resolved.segments.find(seg =>
         seg.hopIndex === step.hopIndex && seg.kind === step.kind && (seg.kind === 'upgrade' || (seg.from <= step.from && step.to <= seg.to)));
     const items: string[] = [];
     let lastHop = -1;
-    if (cost.status === 'pending') {
-        for (const seg of resolved.segments) {
-            if (seg.hopIndex !== lastHop) { items.push(hopHead(seg.hopIndex)); lastHop = seg.hopIndex; }
-            const tag = seg.status === 'pending' ? `<span class="ac-tag ac-tag-ask">${esc(t('ov.acSegPending'))}</span>`
-                : seg.status === 'unknownRecipe' ? `<span class="ac-tag gl-unknown">${esc(t('ov.acUnknownRecipe'))}</span>`
-                    : `<span class="ac-tag">${esc(t('ov.acSegDecided'))}</span>`;
-            items.push(`<li class="ac-step"><div class="ac-step-head"><span>${esc(segLabel(state, seg, route, seg.hopIndex))}</span>${tag}</div></li>`);
-        }
-        return `<ol class="ac-step-list">${items.join('')}</ol>`;
-    }
-    if (!cost.steps.length) return `<div class="ov-empty">${esc(t('ov.acNoSteps'))}</div>`;
-    for (const step of cost.steps) {
-        if (step.hopIndex !== lastHop) { items.push(hopHead(step.hopIndex)); lastHop = step.hopIndex; }
+    for (const step of steps) {
+        if (step.hopIndex !== lastHop) { items.push(hopHead(state, route, step.hopIndex)); lastHop = step.hopIndex; }
         const seg = segOf(step);
         const head = step.kind === 'upgrade'
             ? `${t('ov.acStepUpgrade')} → ${state.gearName(route.hops[step.hopIndex].to)}${step.status === 'unknownRecipe' && seg?.status === 'unknownRecipe' ? '' : ` ★+${step.to}`}`
@@ -361,16 +364,59 @@ export function calcStepsHtml(state: GameState, view: CalcView): string {
         const body = step.unit ? `<div class="ac-step-cost">${costLine(state, step.unit, step.count)}</div>` : '';
         const chosen = seg?.chosen !== undefined ? seg.groups[seg.chosen] : undefined;
         const basis = seg ? basisText(seg) : '';
-        const meta = chosen ? `<div class="ac-step-meta">${esc(groupHelpersText(state, chosen, view.ownedShips))}${basis ? `<span class="ac-basis">（${esc(basis)}）</span>` : ''}</div>` : '';
+        const meta = chosen ? `<div class="ac-step-meta">${esc(groupHelpersText(state, chosen, ownedShips))}${basis ? `<span class="ac-basis">（${esc(basis)}）</span>` : ''}</div>` : '';
         items.push(`<li class="ac-step"><div class="ac-step-head"><span>${esc(head)}</span>${tags}</div>${body}${meta}</li>`);
     }
-    return `<ol class="ac-step-list">${items.join('')}</ol>`;
+    return items;
 }
 
-const gapCell = (status: CostRow['status'], gap: number | null) =>
-    status === 'short' ? `<span class="gl-short">${fmtNum(gap ?? 0)}</span>`
+/** 自製追加摘要：成品、件數與本體、合計資材；單件明細收在原生 details，收合不影響計算。 */
+function makePlansHtml(state: GameState, made: SelfMadeResult, ownedShips: ReadonlySet<number> | null, makeOpen: ReadonlySet<number>): string {
+    if (!made.plans.length) return '';
+    return `<div class="ac-make-plans">${made.plans.map(plan => {
+        const head = t('ov.acMakeHead', { name: state.gearName(plan.gear), n: fmtNum(plan.count), from: state.gearName(plan.recipe.start) });
+        return `<div class="ac-make-plan"><div class="ac-make-head">${gearIconHtml(state.gearIconId(plan.gear))}<span>${esc(head)}</span></div>
+            <div class="ac-step-cost">${costLine(state, plan.total)}</div>
+            <details class="ac-make-detail" data-gear="${plan.gear}"${makeOpen.has(plan.gear) ? ' open' : ''}><summary><span class="ac-res-caret" aria-hidden="true"></span>${esc(t('ov.acMakeDetail'))}</summary><ol class="ac-step-list">${stepItemsHtml(state, plan.recipe.route, plan.recipe.resolved, plan.recipe.steps, ownedShips).join('')}</ol></details></div>`;
+    }).join('')}</div>`;
+}
+
+/** 左欄步驟：每段只標狀態，不放選項（關閉「顯示步驟」也能在右欄完成）。主線步驟之後接自製摘要。 */
+export function calcStepsHtml(state: GameState, view: CalcView, makeOpen: ReadonlySet<number> = new Set()): string {
+    if (view.kind !== 'ok') return '';
+    const { route, resolved, cost } = view;
+    if (cost.status === 'pending') {
+        const items: string[] = [];
+        let lastHop = -1;
+        for (const seg of resolved.segments) {
+            if (seg.hopIndex !== lastHop) { items.push(hopHead(state, route, seg.hopIndex)); lastHop = seg.hopIndex; }
+            const tag = seg.status === 'pending' ? `<span class="ac-tag ac-tag-ask">${esc(t('ov.acSegPending'))}</span>`
+                : seg.status === 'unknownRecipe' ? `<span class="ac-tag gl-unknown">${esc(t('ov.acUnknownRecipe'))}</span>`
+                    : `<span class="ac-tag">${esc(t('ov.acSegDecided'))}</span>`;
+            items.push(`<li class="ac-step"><div class="ac-step-head"><span>${esc(segLabel(state, seg, route, seg.hopIndex))}</span>${tag}</div></li>`);
+        }
+        return `<ol class="ac-step-list">${items.join('')}</ol>`;
+    }
+    if (!cost.steps.length) return `<div class="ov-empty">${esc(t('ov.acNoSteps'))}</div>`;
+    return `<ol class="ac-step-list">${stepItemsHtml(state, route, resolved, cost.steps, view.ownedShips).join('')}</ol>${view.made ? makePlansHtml(state, view.made, view.ownedShips, makeOpen) : ''}`;
+}
+
+/** 待製作的列不顯示 ✓：成品還沒入庫。 */
+const gapCell = (status: MadeRow['status'], gap: number | null, make = 0) =>
+    (status === 'short' ? `<span class="gl-short">${fmtNum(gap ?? 0)}</span>`
         : status === 'unknown' ? `<span class="gl-unknown">${esc(t('ov.glUnknown'))}</span>`
-            : `<span class="gl-enough" aria-label="${esc(t('ov.glEnough'))}">✓</span>`;
+            : status === 'make' ? ''
+                : `<span class="gl-enough" aria-label="${esc(t('ov.glEnough'))}">✓</span>`)
+    + (make > 0 ? `<span class="ac-tag ac-make-tag">${esc(t('ov.acMakeTag', { n: fmtNum(make) }))}</span>` : '');
+
+/** 缺件列名稱下方的取得方式：直接補齊（預設）與各條配方。 */
+function makeButtonsHtml(state: GameState, gear: number, recipes: readonly MakeRecipe[], view: Extract<CalcView, { kind: 'ok' }>): string {
+    const picked = view.made?.plans.find(plan => plan.gear === gear)?.recipe.start ?? null;
+    const btn = (start: number, label: string) =>
+        `<button type="button" class="rs-mini ac-make-opt" data-gear="${gear}" data-start="${start}" aria-pressed="${picked === (start || null)}">${esc(label)}</button>`;
+    return `<div class="ac-make" role="group" aria-label="${esc(t('ov.acMakeGroup', { name: state.gearName(gear) }))}">${btn(0, t('ov.acMakeDirect'))}${recipes.map(recipe =>
+        btn(recipe.start, recipes.length > 1 ? t('ov.acMakeFrom', { name: state.gearName(recipe.start) }) : t('ov.acMakeOne'))).join('')}</div>`;
+}
 
 /** 右欄要提問的段：玩家按「變更」重開的段優先，其次第一個無法自動決定的段。 */
 export function questionSegment(view: CalcView, reopen: ReadonlySet<string>): ResolvedSegment | null {
@@ -427,14 +473,17 @@ export function calcSideHtml(state: GameState, view: CalcView, opts: SideOptions
     for (const row of view.rows) {
         if (opts.shortOnly && row.status === 'enough') continue;
         const { icon, name } = refLabel(state, row.kind, row.id);
-        lines.push(`<tr><td><span class="ac-ref">${icon}<span>${esc(name)}</span></span></td><td class="gl-num">${fmtNum(row.need)}</td><td class="gl-num">${row.avail === null ? '—' : fmtNum(row.avail)}</td><td class="gl-num">${gapCell(row.status, row.gap)}</td></tr>`);
+        const recipes = row.kind === 's' ? view.makeOptions.get(row.id) : undefined;
+        const split = row.made > 0 ? `<div class="ac-row-note dim">${esc(t('ov.acMakeSplit', { a: fmtNum(row.main), b: fmtNum(row.made) }))}</div>` : '';
+        lines.push(`<tr><td><span class="ac-ref">${icon}<span>${esc(name)}</span></span>${split}${recipes ? makeButtonsHtml(state, row.id, recipes, view) : ''}</td><td class="gl-num">${fmtNum(row.need)}</td><td class="gl-num">${row.avail === null ? '—' : fmtNum(row.avail)}</td><td class="gl-num">${gapCell(row.status, row.gap, row.make)}</td></tr>`);
     }
     const notes: string[] = [];
     if (cost.reached) notes.push(t('ov.acReached'));
     else if (!cost.steps.length && sb?.status === 'short') notes.push(t('ov.acNoUpgradeButBody'));
     if (cost.steps.some(step => step.kind === 'improve')) notes.push(t('ov.acNoteOnce'));
     if (view.resolved.segments.some(seg => seg.groups.length > 1)) notes.push(t('ov.acNoteOneSet'));
-    if (cost.incomplete) notes.push(t('ov.acNoteIncomplete'));
+    if (view.made?.plans.length) notes.push(t('ov.acNoteMake'));
+    if (view.made?.incomplete ?? cost.incomplete) notes.push(t('ov.acNoteIncomplete'));
     if (!state.slotItemInventoryKnown) notes.push(t('ov.acNoteInvUnknown'));
     notes.push(t('ov.acNoteAvail'));
     const head = `<tr><th>${esc(t('ov.glColItem'))}</th><th class="gl-num">${esc(t('ov.glColNeed'))}</th><th class="gl-num">${esc(t('ov.glColAvail'))}</th><th class="gl-num">${esc(t('ov.glColShort'))}</th></tr>`;
@@ -442,7 +491,7 @@ export function calcSideHtml(state: GameState, view: CalcView, opts: SideOptions
         ? `<div class="vl-table-wrap gl-table-wrap ac-table-wrap"><table class="vl-table gl-table ac-table"><thead>${head}</thead><tbody>${lines.join('')}</tbody></table></div>`
         : (cost.rows.length || sb) ? `<div class="ov-empty">${esc(t('ov.acAllEnough'))}</div>` : '';
     // 基本資源另計，不算進缺口項數；收合時在摘要提示缺口或不可考
-    const res = cost.resources;
+    const res = view.made?.resources ?? cost.resources;
     const resAvail = res.map((_, i) => state.materialCount(i + 1));
     const resShort = res.filter((need, i) => resAvail[i] !== null && need > resAvail[i]!).length;
     const resUnknown = res.some((need, i) => need > 0 && resAvail[i] === null);
@@ -464,9 +513,10 @@ export function calcCountText(view: CalcView): string {
     if (view.kind !== 'ok' || view.cost.status !== 'ok') return '';
     const sb = view.cost.startBody;
     const all = [...view.rows.map(row => row.status), ...(sb ? [sb.status] : [])];
+    const make = all.filter(s => s === 'make').length;
     return t('ov.acCounts', {
         s: all.filter(s => s === 'short').length, u: all.filter(s => s === 'unknown').length, e: all.filter(s => s === 'enough').length,
-    });
+    }) + (make ? t('ui.dotSep') + t('ov.acCountMake', { n: make }) : '');
 }
 
 /** 本體清單：持有實例（含鎖定、使用中與裝備位置）＋假設新取得（可選星級）。 */
@@ -517,6 +567,8 @@ export const akashiCalcSection: OverviewSection = {
         let inst = calcInstances(state);
         let shortOnly = false;
         let resOpen = false;
+        /** 自製單件明細的展開狀態（以成品型號記），重繪後保留。 */
+        const makeOpen = new Set<number>();
         const reopen = new Set<string>();
         let bodyPanel: number | null = null;
         let message = '';
@@ -602,7 +654,7 @@ export const akashiCalcSection: OverviewSection = {
             q<HTMLButtonElement>('.ac-bar .ac-body-btn').disabled = !route;
             syncEnd(view);
             q('.ac-route').innerHTML = routeNoteHtml(view);
-            q('.ac-steps').innerHTML = calcStepsHtml(state, view);
+            q('.ac-steps').innerHTML = calcStepsHtml(state, view, makeOpen);
             q('.ac-count').textContent = calcCountText(view);
             q('.ac-side-body').innerHTML = bodyPanel !== null
                 ? bodyPanelHtml(state, bodyPanel, inst, sel.route?.start === bodyPanel ? sel.body : null, capOf(bodyPanel))
@@ -687,6 +739,16 @@ export const akashiCalcSection: OverviewSection = {
                 refresh();
                 return;
             }
+            if (button.classList.contains('ac-make-opt')) {
+                const gear = Number(button.dataset.gear);
+                const start = Number(button.dataset.start);
+                if (start) sel.make.set(gear, start);
+                else sel.make.delete(gear);
+                refresh();
+                // 右欄已重畫，焦點回到同一顆按鈕
+                q<HTMLElement>(`.ac-make-opt[data-gear="${gear}"][data-start="${start}"]`)?.focus({ preventScroll: true });
+                return;
+            }
             if (button.classList.contains('ac-reopen')) {
                 reopen.add(button.dataset.seg!);
                 refresh();
@@ -720,7 +782,12 @@ export const akashiCalcSection: OverviewSection = {
             }
         });
         el.addEventListener('toggle', event => {
-            if ((event.target as HTMLElement).classList?.contains('ac-res')) resOpen = (event.target as HTMLDetailsElement).open;
+            const details = event.target as HTMLDetailsElement;
+            if (details.classList?.contains('ac-res')) resOpen = details.open;
+            else if (details.classList?.contains('ac-make-detail')) {
+                if (details.open) makeOpen.add(Number(details.dataset.gear));
+                else makeOpen.delete(Number(details.dataset.gear));
+            }
         }, true);
         // 工廠從日程捷徑交來的裝備（子頁已掛載後的第二次、第三次也走這裡）
         el.addEventListener(AKASHI_CALC_GEAR_EVENT, event => {

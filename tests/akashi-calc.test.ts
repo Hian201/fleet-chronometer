@@ -8,7 +8,7 @@ import { setLang, t } from '../utils/ui-i18n';
 import { AKASHI_COST_BLOCKS } from '../utils/akashi-cost-data';
 import {
     CALC_PREFS_KEY, DEFAULT_CALC_PREFS, akashiCalcSection, applyRoute, applyShortcut, applyStartSwitch, autoPickBody, calcInstances,
-    emptyCalcSel, evaluateCalc, loadCalcPrefs, onInventoryLoaded, parseCalcPrefs, planStartSwitch, takeGearParam,
+    calcCountText, emptyCalcSel, evaluateCalc, loadCalcPrefs, onInventoryLoaded, parseCalcPrefs, planStartSwitch, takeGearParam,
 } from '../entrypoints/overview/sections/akashi-calc';
 import { rankedRoutesFor, startPickerList, targetPickerList } from '../entrypoints/overview/sections/akashi-calc-picker';
 import { FACTORY_SUBS, factorySection, resolveFactorySub } from '../entrypoints/overview/sections/factory';
@@ -20,7 +20,7 @@ const readJson = (rel: string) => JSON.parse(readFileSync(new URL(`../${rel}`, i
 const start2 = readJson('samples/start2-master.json');
 const port = readJson('samples/slot_to_port.json').api_data;
 
-const RYUSEI = 18, RYUSEI_KAI = 52, SKILLED = 466, TYPE94 = 121, TEN_CM = 3;
+const RYUSEI = 18, RYUSEI_KAI = 52, SKILLED = 466, TYPE94 = 121, TEN_CM = 3, KAI_TOMONAGA = 570;
 
 type Item = [mst: number, level: number, locked?: number];
 function makeState(items: Item[] | null): GameState {
@@ -508,5 +508,118 @@ describe('起點選擇器的兩組與切換', () => {
         dlg.querySelector<HTMLElement>(`[role="option"][id$="-s-${RYUSEI}"]`)!.click();
         expect(host.querySelector('.ac-dlg')).toBeNull();
         expect(host.querySelector('.ac-start')!.textContent).toContain(state.gearName(RYUSEI));
+    });
+});
+
+// ---------------------------------------------------------------------------
+// 一層自製（第二期）
+// ---------------------------------------------------------------------------
+
+/** 流星改(友永隊) ★6 直接升到 ★MAX 每步吃 1 件流星改(熟練)：只有 3 件未鎖定 ★0，主線缺 1。 */
+const makeCaseItems = (): Item[] => [[KAI_TOMONAGA, 6], [SKILLED, 0], [SKILLED, 0], [SKILLED, 0]];
+
+describe('自製選擇 sel.make', () => {
+    it('換路線清空、同路線保留；日程捷徑清空', () => {
+        const state = makeState(makeCaseItems());
+        const inst = calcInstances(state).list;
+        const sel = emptyCalcSel();
+        applyShortcut(state, sel, KAI_TOMONAGA, inst);
+        sel.make.set(SKILLED, RYUSEI_KAI);
+        expect(applyRoute(state, sel, { start: KAI_TOMONAGA, hops: [] }, inst)).toBe(false);
+        expect([...sel.make]).toEqual([[SKILLED, RYUSEI_KAI]]);
+        expect(applyRoute(state, sel, { start: RYUSEI_KAI, hops: [{ to: SKILLED, star: 0 }] }, inst)).toBe(true);
+        expect(sel.make.size).toBe(0);
+        sel.make.set(SKILLED, RYUSEI_KAI);
+        expect(applyShortcut(state, sel, TEN_CM, inst)).toBe(true);
+        expect(sel.make.size).toBe(0);
+    });
+
+    it('evaluateCalc 以合併列與計數：選自製後 466 待製作、不再算缺口，追加資材併入需求', () => {
+        const state = makeState(makeCaseItems());
+        const inst = calcInstances(state).list;
+        const sel = emptyCalcSel();
+        applyShortcut(state, sel, KAI_TOMONAGA, inst);
+        const before = evaluateCalc(state, sel, 'sure6', inst);
+        if (before.kind !== 'ok') throw new Error('應可試算');
+        expect(before.rows.find(row => row.key === `s:${SKILLED}`)).toMatchObject({ status: 'short', gap: 1 });
+        expect([...before.makeOptions.get(SKILLED)!.map(r => r.start)]).toEqual([RYUSEI_KAI]);
+        expect(calcCountText(before)).not.toContain(t('ov.acCountMake', { n: 1 }));
+
+        sel.make.set(SKILLED, RYUSEI_KAI);
+        const after = evaluateCalc(state, sel, 'sure6', inst);
+        if (after.kind !== 'ok') throw new Error('應可試算');
+        expect(after.rows.find(row => row.key === `s:${SKILLED}`)).toMatchObject({ status: 'make', make: 1, gap: 0 });
+        expect(after.rows.find(row => row.key === 'm:7')).toMatchObject({ made: 88 });
+        expect(after.rows.find(row => row.key === 'm:8')).toMatchObject({ made: 49 });
+        expect(after.shortCount).toBe(after.rows.filter(row => row.status === 'short').length);
+        expect(calcCountText(after)).toContain(t('ov.acCountMake', { n: 1 }));
+        // 撤回後與選擇前完全一致
+        sel.make.clear();
+        const back = evaluateCalc(state, sel, 'sure6', inst);
+        expect(back.kind === 'ok' && back.rows).toEqual(before.rows);
+    });
+});
+
+describe('自製的 DOM', () => {
+    const picked = (host: HTMLElement) => host.querySelector<HTMLButtonElement>(`.ac-make-opt[data-gear="${SKILLED}"][data-start="${RYUSEI_KAI}"]`)!;
+    const direct = (host: HTMLElement) => host.querySelector<HTMLButtonElement>(`.ac-make-opt[data-gear="${SKILLED}"][data-start="0"]`)!;
+
+    it('按鈕 aria-pressed、待製作標籤與撤回；局部重繪不重建控制項', async () => {
+        const { host } = mountDom(`#/factory?sub=calc&gear=${KAI_TOMONAGA}`);
+        const state = makeState(makeCaseItems());
+        await akashiCalcSection.render(host, makeCtx(state).ctx);
+        const strategy = host.querySelector('.ac-strategy');
+        expect(direct(host).getAttribute('aria-pressed')).toBe('true');
+        expect(picked(host).getAttribute('aria-pressed')).toBe('false');
+        expect(host.querySelector('.ac-make-tag')).toBeNull();
+        expect(host.querySelector('.ac-make-plan')).toBeNull();
+
+        picked(host).click();
+        expect(picked(host).getAttribute('aria-pressed')).toBe('true');
+        expect(direct(host).getAttribute('aria-pressed')).toBe('false');
+        expect(host.querySelector('.ac-make-tag')!.textContent).toBe(t('ov.acMakeTag', { n: 1 }));
+        // 待製作的列不顯示 ✓
+        const row = picked(host).closest('tr')!;
+        expect(row.querySelector('.gl-enough')).toBeNull();
+        expect(host.querySelector('.ac-side-body')!.textContent).toContain(t('ov.acMakeSplit', { a: 72, b: 88 }));
+        expect(host.querySelector('.ac-make-head')!.textContent).toContain(state.gearName(SKILLED));
+        expect(host.querySelector('.ac-strategy')).toBe(strategy);
+
+        // 「只看缺口」時待製作的列仍顯示
+        const only = host.querySelector<HTMLInputElement>('.ac-short')!;
+        only.checked = true;
+        change(only);
+        expect(picked(host)).not.toBeNull();
+
+        direct(host).click();
+        expect(host.querySelector('.ac-make-tag')).toBeNull();
+        expect(host.querySelector('.ac-make-plan')).toBeNull();
+        expect(direct(host).getAttribute('aria-pressed')).toBe('true');
+    });
+
+    it('單件明細的展開狀態以成品型號記住，重繪後保留；收合不改計算', async () => {
+        const { host, window } = mountDom(`#/factory?sub=calc&gear=${KAI_TOMONAGA}`);
+        const state = makeState(makeCaseItems());
+        const { ctx, fire } = makeCtx(state);
+        await akashiCalcSection.render(host, ctx);
+        picked(host).click();
+        const details = () => host.querySelector<HTMLDetailsElement>('.ac-make-detail')!;
+        const need = () => host.querySelector('.ac-side-body tbody tr td.gl-num')!.textContent;
+        const before = need();
+        expect(details().hasAttribute('open')).toBe(false);
+        // linkedom 的 details 沒有 open 屬性、toggle 也只走冒泡（瀏覽器靠捕獲階段）：測試補上 open 並以 bubbles 代替
+        const toggle = (open: boolean) => {
+            const node = details();
+            if (open) node.setAttribute('open', ''); else node.removeAttribute('open');
+            Object.defineProperty(node, 'open', { configurable: true, get: () => node.hasAttribute('open') });
+            node.dispatchEvent(new window.Event('toggle', { bubbles: true }));
+        };
+        toggle(true);
+        fire();
+        expect(details().hasAttribute('open')).toBe(true);
+        expect(need()).toBe(before);
+        toggle(false);
+        fire();
+        expect(details().hasAttribute('open')).toBe(false);
     });
 });

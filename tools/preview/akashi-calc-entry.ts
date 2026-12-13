@@ -25,13 +25,15 @@ console.error = (...args: unknown[]) => { errors.push(args.map(String).join(' ')
 const state = new GameState();
 state.applyEvent('api_start2/getData', start2);
 state.applyEvent('api_port/port', (port as { api_data: unknown }).api_data);
-// 假持有裝備：流星改 ★6、流星 ★0、94式高射装置 ★6，以及可消耗的 ★0 材料
+// 假持有裝備：流星改 ★6、流星 ★0、94式高射装置 ★6，以及可消耗的 ★0 材料；
+// make 情境另加流星改(友永隊) ★6 與 3 件 ★0 的流星改(熟練)：主線 ★6→★10 要 4 件，缺 1 件可選自製
 let nextId = 900001;
 const item = (mst: number, level = 0, locked = 0) => ({ api_id: nextId++, api_slotitem_id: mst, api_level: level, api_alv: 0, api_locked: locked });
 state.applyEvent('api_get_member/slot_item', {
     api_slot_item: [
         item(52, 6), item(18, 0, 1), item(121, 6, 1),
         item(17), item(17), item(17), item(24), item(52), item(3), item(3), item(10), item(10),
+        ...(params.get('scene') === 'make' ? [item(570, 6), item(466), item(466), item(466)] : []),
     ],
 });
 state.applyEvent('api_get_member/useitem', [{ api_id: 77, api_count: 1 }, { api_id: 70, api_count: 3 }]);
@@ -46,7 +48,7 @@ for (const [i, mst] of [330, 428].entries()) {
 localStorage.setItem('kc-improve-pins', JSON.stringify([52, 121]));
 
 const subOf: Record<string, string> = { empty: 'calc', shortcut: 'improve', result: 'improve', assumed: 'calc', helper: 'calc' };
-const gearOf: Record<string, number> = { assumed: 466, helper: 121, pick: 52, confirm: 18 };
+const gearOf: Record<string, number> = { assumed: 466, helper: 121, pick: 52, confirm: 18, make: 570 };
 history.replaceState(null, '', `${location.pathname}${location.search}#/factory?sub=${subOf[scene] ?? 'calc'}${gearOf[scene] ? `&gear=${gearOf[scene]}` : ''}`);
 const ctx: SectionContext = { rerender() { }, state, reloadState: async () => { }, onStateChange() { } };
 const host = document.createElement('div');
@@ -133,6 +135,22 @@ if (scene === 'pick' || scene === 'confirm') {
     const confirm = dlg.querySelector<HTMLElement>('.ac-dlg-confirm')!;
     if (!confirm.hidden) measure.confirm = confirm.textContent?.trim();
     measure.media = ['(prefers-contrast: more)', '(forced-colors: active)', '(prefers-reduced-motion: reduce)'].filter(q => matchMedia(q).matches);
+}
+if (scene === 'make') {
+    // 缺的 466 選「從流星改自製」；detail=1 時展開單件明細
+    const page = calcPage();
+    page.querySelector<HTMLButtonElement>('.ac-make-opt[data-gear="466"][data-start="52"]')?.click();
+    await wait(50);
+    if (params.get('detail')) page.querySelector<HTMLDetailsElement>('.ac-make-detail')!.open = true;
+    await wait(50);
+    measure.make = {
+        buttons: [...page.querySelectorAll<HTMLButtonElement>('.ac-make-opt')].map(b => `${b.textContent?.trim()}:${b.getAttribute('aria-pressed')}`),
+        tags: [...page.querySelectorAll('.ac-make-tag')].map(tag => tag.textContent?.trim()),
+        splits: [...page.querySelectorAll('.ac-side-body .ac-row-note')].map(note => note.textContent?.trim()),
+        plans: [...page.querySelectorAll('.ac-make-head')].map(head => head.textContent?.trim()),
+        detailOpen: page.querySelector<HTMLDetailsElement>('.ac-make-detail')?.open,
+        notes: [...page.querySelectorAll('.ac-notes li')].map(li => li.textContent?.trim()),
+    };
 }
 if (scene !== 'shortcut' && scene !== 'pick' && scene !== 'confirm') {
     const page = calcPage();
