@@ -20,6 +20,7 @@ import {
     type QuestFlowBackupPrefs,
 } from './quest-flow-prefs';
 import { loadExcludeCatch, loadExcludedMaps, normalizeExcludedMap, saveExcludeCatch, saveExcludedMaps } from './sortie-exclude';
+import { loadImprovePins, saveImprovePins } from './improve-pins';
 
 // v4 在 restore envelope 新增 eventPlans（活動作戰板）。
 // v5 再新增 resources／resourceMarks（資源紀錄的時間序列與活動特殊時間點）——這兩張表
@@ -70,7 +71,11 @@ import { loadExcludeCatch, loadExcludedMaps, normalizeExcludedMap, saveExcludeCa
 // m／sel／bonus（領獎實收與選擇報酬原值）。兩者皆由 background 寫入且 raw events 會被裁剪，
 // 不帶即遺失該期間的離散資材與道具對帳證據。v15 及更舊檔案照常匯入並維持 itemUse 空表，
 // 但不得夾帶 itemUse 或 questObserved 新欄位。
-export const BACKUP_SCHEMA_VERSION = 16 as const;
+//
+// v17 在 full envelope 新增選填的 improvePins（工廠改修裝備釘選的 master id 清單，面板與
+// 情報總括共用）。表組合與 v16 相同；升版是為了讓舊版擴充明確拒絕，而不是在還原時默默
+// 丟掉釘選。v16 及更舊檔案照常匯入、不動本機既有釘選，亦不得夾帶 improvePins。
+export const BACKUP_SCHEMA_VERSION = 17 as const;
 
 export type BackupKind = 'restore' | 'replays' | 'full' | 'legacy-full';
 type ExportedKind = Exclude<BackupKind, 'legacy-full'>;
@@ -110,6 +115,8 @@ export interface BackupEnvelope {
     sortieExcludeCatch?: boolean;
     // 戰果目標設定（v15 起）。undefined＝舊檔不動本機；null＝明確不設目標；物件＝群別或自訂分數。
     senkaTarget?: SenkaTarget | null;
+    // 工廠改修裝備釘選的 master id 清單（v17 起，面板與情報總括共用）。舊檔缺席＝還原時不碰本機釘選。
+    improvePins?: number[];
 }
 
 export interface ValidatedBackupEnvelope extends Omit<BackupEnvelope, 'kind'> {
@@ -298,6 +305,23 @@ function validateSenkaTarget(value: unknown, schemaVersion: number): SenkaTarget
         return { type: 'custom', score: score === 0 ? 0 : score };
     }
     invalid('senkaTarget.type 必須是 rank 或 custom。');
+}
+
+// 工廠改修裝備釘選的 master id 清單（v17 起）：保留玩家釘選先後，正安全整數且不得重複。
+const MAX_IMPROVE_PINS = 2000;
+
+function validateImprovePins(value: unknown, schemaVersion: number): number[] | undefined {
+    if (value === undefined) return undefined;
+    if (schemaVersion < 17) invalid('improvePins 只支援 schemaVersion 17 以上。');
+    const list = arrayAt(value, 'improvePins');
+    if (list.length > MAX_IMPROVE_PINS) invalid('improvePins 超過上限。');
+    const seen = new Set<number>();
+    return list.map((entry, index) => {
+        const id = integer(entry, `improvePins[${index}]`, 1);
+        if (seen.has(id)) invalid('improvePins 不得重複。');
+        seen.add(id);
+        return id;
+    });
 }
 
 function optionalPositiveInteger(row: UnknownRecord, key: string, where: string): number | undefined {
@@ -1244,6 +1268,7 @@ export function validateBackupEnvelope(value: unknown): ValidatedBackupEnvelope 
         sortieExcludeCatch: envelope.sortieExcludeCatch === undefined
             ? undefined : booleanValue(envelope.sortieExcludeCatch, 'sortieExcludeCatch'),
         senkaTarget: validateSenkaTarget(envelope.senkaTarget, schemaVersion),
+        improvePins: validateImprovePins(envelope.improvePins, schemaVersion),
     };
     validatedEnvelopes.add(validated);
     return validated;
@@ -1289,6 +1314,7 @@ export async function buildFullEnvelope(
         sortieExclude: loadExcludedMaps(),
         sortieExcludeCatch: loadExcludeCatch(),
         senkaTarget: loadSenkaTarget(),
+        improvePins: loadImprovePins(),
     };
 }
 
@@ -1345,6 +1371,7 @@ export function combineBackupEnvelopes(inputs: readonly unknown[]): ValidatedBac
         sortieExclude: restore.sortieExclude,
         sortieExcludeCatch: restore.sortieExcludeCatch,
         senkaTarget: restore.senkaTarget,
+        improvePins: restore.improvePins,
     };
 }
 
@@ -1607,4 +1634,5 @@ export async function restoreBackup(database: KcDb, input: unknown): Promise<voi
     if (carriesPrefs && envelope.sortieExclude !== undefined) saveExcludedMaps(envelope.sortieExclude);
     if (carriesPrefs && envelope.sortieExcludeCatch !== undefined) saveExcludeCatch(envelope.sortieExcludeCatch);
     if (carriesPrefs && envelope.senkaTarget !== undefined) saveSenkaTarget(envelope.senkaTarget);
+    if (carriesPrefs && envelope.improvePins !== undefined) saveImprovePins(envelope.improvePins);
 }

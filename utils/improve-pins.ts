@@ -1,7 +1,8 @@
 // 改修日程的裝備釘選與面板檢視偏好（純函式＋localStorage 讀寫契約）。
 //
 // 比照 utils/item-pins.ts：存 localStorage（kc-improve-pins／kc-panel-improve-cat），
-// 不寫入 Dexie、不進備份，並透過 storage 事件在情報總括與面板之間同步。
+// 不寫入 Dexie；kc-improve-pins 隨完整備份檔（improvePins，v17 起）往返，並透過 storage 事件
+// 在情報總括與面板之間同步。面板大類偏好 kc-panel-improve-cat 不進備份。
 import { isAkashiCategoryId, type AkashiCategoryId } from './akashi-categories';
 
 export const IMPROVE_PINS_KEY = 'kc-improve-pins';

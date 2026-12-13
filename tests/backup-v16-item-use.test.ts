@@ -82,7 +82,7 @@ afterEach(async () => {
 });
 
 describe('v16 版本協商', () => {
-    it('目前備份版本為 16', () => expect(BACKUP_SCHEMA_VERSION).toBe(16));
+    it('備份版本至少為 16', () => expect(BACKUP_SCHEMA_VERSION).toBeGreaterThanOrEqual(16));
 
     it('v16 full 必須包含 itemUse', () => {
         rejects({ schemaVersion: 16, kind: 'full', exportedAt: TS, tables: v15Tables() });

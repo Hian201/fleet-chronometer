@@ -450,9 +450,9 @@ node 純函式＋`fake-indexeddb` 驗證，同 `sortie-import.test.ts` 的手法
   未知類別歸「其他」）；面板與總括兩邊一律依圖鑑順（`api_sortno`，缺值退回 master id）排序，
   總括一週總表以持有在前為第一鍵。
 - **釘選同步**：`utils/improve-pins.ts` 以 `localStorage` 鍵 `kc-improve-pins` 記錄釘選裝備的
-  master id 陣列（格式比照 `utils/item-pins.ts`，不進 IndexedDB 與備份），面板與總括每列皆可切換並以
-  `storage` 事件雙向同步；面板上次選中的大類另存 `kc-panel-improve-cat`。日後要讓釘選進備份時，在備份
-  envelope 加頂層選填欄位並升 `schemaVersion`，避免舊版擴充還原時默默丟掉欄位。
+  master id 陣列，面板與總括每列皆可切換並以 `storage` 事件雙向同步，並隨完整備份檔頂層選填欄位
+  `improvePins` 往返（`BACKUP_SCHEMA_VERSION = 17`，見 [backup.md](backup.md)）；面板上次選中的大類另存
+  `kc-panel-improve-cat`（不進備份）。
 - **面板與總括篩選結構**：面板「今日改修」在標頭下方放固定 10 顆圖示分類鈕（📌＋9 大類，單選、0 件停用、
   搜尋時忽略大類並改計命中數），清單依原始裝備類別插小段標題（📌 檢視不插）；總括「工廠 › 改修日程」一週總表
   提供三段範圍（可立即改修／只看持有／全部）與裝備圖示篩選架（📌＋實際出現的裝備圖示多選聯集），

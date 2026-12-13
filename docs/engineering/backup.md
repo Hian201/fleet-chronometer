@@ -22,7 +22,7 @@ raw events 存在時，僅採用 `eventId` 嚴格小於第一筆 retained raw ev
 baseline，再以同一套 `GameState.applyEvent()` reducer 重播 raw events，避免較新的 snapshot
 污染較舊事件的 state context。
 
-**現行備份契約（`BACKUP_SCHEMA_VERSION = 16`，`kind: full`）**：一份完整檔帶 `snapshot`、`sorties`、
+**現行備份契約（`BACKUP_SCHEMA_VERSION = 17`，`kind: full`）**：一份完整檔帶 `snapshot`、`sorties`、
 `expeditions`、`factory`、`wanted`、`shipObtained`、`eventPlans`、`resources`、`resourceMarks`、
 `questObserved`、`itemUse`、`questSeen`、`goals`、`materialUse`、`sortieBills`、`senkaRankings`、`senkaMonths` 與 `replays`。不含 raw `events`、`notified`、`mapLabels`（遊戲地圖資源的配對結果，再開一次該地圖即重新取得）、
 projection metadata，也不含語言／主題／各分區篩選等顯示偏好。
@@ -61,6 +61,10 @@ projection metadata，也不含語言／主題／各分區篩選等顯示偏好�
   三態：`undefined`＝舊檔缺席、還原時不動本機設定；`null`＝明確不設目標、還原時清除本機目標；
   物件＝`{ type: 'rank', rank: 5 | 20 | 100 | 500 }` 或 `{ type: 'custom', score }`（非負安全整數）。
   v14 以前的檔案夾帶即拒絕；還原在 IndexedDB 提交後套用；只有這項設定、資料表全空時仍視為空備份。
+- 選填欄位 `improvePins`（v17 起，工廠改修裝備釘選的 master id 清單，存本機 `localStorage` 鍵 `kc-improve-pins`，
+  面板與總括共用並以 `storage` 事件同步，見 `utils/improve-pins.ts`）：保留玩家釘選先後、元素必須為正安全整數
+  且不得重複。舊檔缺席時還原不動本機釘選，`[]` 則覆寫清空，v16 以前的檔案夾帶即拒絕；還原在 IndexedDB 提交後套用；
+  只有這項設定、資料表全空時仍視為空備份。面板上次選中的大類偏好 `kc-panel-improve-cat` 不進備份。
 - 出擊紀錄的 optional 欄位（`SortieLogRow.getExp`／`mvp`／`mvpEscort`／`enemyName`、
   `ReplayRow.fleet3`／`fleet4`／`lbas`）缺席即維持缺席，舊備份不會被拒，也不補預設值。
   `SortieLogRow.useItemDrops` 的三態都要原樣往返：缺席維持缺席，`[]` 不得被丟掉或當成缺席，
@@ -88,6 +92,7 @@ projection metadata，也不含語言／主題／各分區篩選等顯示偏好�
 | v14 | full | 表組合同 v11；`sorties` 新增戰鬥當下量表與斬殺原始事實欄位（`flagshipSunk`、`flagshipDamage`、`gaugeAtStart`、`exmapRate`、`firstClear`、`landing`、`clearedBy`）。升版讓舊版擴充明確拒絕，避免重建列時默默遺失欄位 |
 | v15 | full | 新增 `senkaRankings`、`senkaMonths` 與選填 `senkaTarget`（三態：`undefined`／`null`／目標物件） |
 | v16 | full | 新增 `itemUse`；`questObserved` 新增選填 `m`、`sel`、`bonus`。兩者都由 background 寫入、raw events 會被裁剪，不進備份就遺失該期間的對帳證據 |
+| v17 | full | 表組合同 v16；新增選填 `improvePins`（工廠改修裝備釘選 master id 清單，面板與總括共用）。升版讓舊版擴充明確拒絕，避免還原時默默遺失釘選 |
 
 v1 與 v6 以後可單檔匯入；v2–v5 的拆檔可同次選取，或分兩次選取後由介面在記憶體暫存湊成一對，
 再正規化成現行完整版本以一個 transaction 還原。
