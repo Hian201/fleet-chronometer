@@ -1058,7 +1058,7 @@ function mapFacetHtml(values: readonly string[], selected: Set<string>): string 
     const worlds = [...new Set(values.map(value => parts(value)[0]))].sort((a, b) => a - b);
     const columns = Math.max(1, ...values.map(value => parts(value)[1]));
     // 海域名稱欄依語言給寬：英文最長「South Western Waters」，中日文最長「南西諸島海域」
-    const labelWidth = lang === 'en' ? 140 : 96;
+    const labelWidth = lang === 'en' ? 154 : 105.6;
     return `<div class="qf-map-worlds" style="--qf-map-cols:${columns};--qf-map-label:${labelWidth}px">${worlds.map(world => {
         const name = areaName(world, lang) ?? '';
         const chips = values.filter(value => parts(value)[0] === world).map(value => facetChipHtml('map', value, value, selected.has(value), {
@@ -1451,9 +1451,10 @@ export const questFlowSection: OverviewSection = {
             const width = parseFloat(graph.style.width);
             const height = parseFloat(graph.style.height);
             const tools = dialogBody.querySelector<HTMLElement>('.qf-graph-tools');
-            const availWidth = dialogBody.clientWidth - 32;
+            // 扣掉 .qf-graph-dialog-body 的左右內距（17.6px×2）與上下內距加餘裕（13.2＋22＋8.8）。
+            const availWidth = dialogBody.clientWidth - 35.2;
             const scale = graphZoom === 'fit'
-                ? questGraphFitScale(width, height, availWidth, dialogBody.clientHeight - (tools?.offsetHeight ?? 0) - 40)
+                ? questGraphFitScale(width, height, availWidth, dialogBody.clientHeight - (tools?.offsetHeight ?? 0) - 44)
                 : graphZoom === 'width'
                     ? questGraphFitScale(width, 1, availWidth, Infinity)
                     : graphZoom;

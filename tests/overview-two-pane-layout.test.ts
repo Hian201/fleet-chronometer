@@ -16,23 +16,23 @@ describe('情報總括雙欄不得過早改單欄', () => {
         expect(agents).toContain('§4.7');
     });
 
-    it('配裝參考以 .er 容器寬度決定單欄，不用 viewport 820／760 堆疊', () => {
+    it('配裝參考以 .er 容器寬度決定單欄，不用 viewport 902／836 堆疊', () => {
         expect(css).toMatch(/\.er\s*\{[^}]*container-type:\s*inline-size/);
         expect(css).toMatch(/container-name:\s*er/);
-        expect(css).toMatch(/@container er \(max-width:\s*520px\)/);
-        expect(css).not.toMatch(/@media \(max-width:\s*820px\)\s*\{[^}]*\.er-layout/);
-        expect(css).not.toMatch(/@media \(max-width:\s*760px\)\s*\{[^}]*\.er-layout/);
+        expect(css).toMatch(/@container er \(max-width:\s*572px\)/);
+        expect(css).not.toMatch(/@media \(max-width:\s*902px\)\s*\{[^}]*\.er-layout/);
+        expect(css).not.toMatch(/@media \(max-width:\s*836px\)\s*\{[^}]*\.er-layout/);
     });
 
-    it('任務導覽在 ≤760px 仍維持左右兩欄', () => {
+    it('任務導覽在 ≤836px 仍維持左右兩欄', () => {
         const narrow = css.slice(css.indexOf('/* ── 窄視窗'));
-        expect(narrow).toMatch(/\.qf-board\s*\{[^}]*grid-template-columns:\s*minmax\(160px, 30%\) minmax\(0, 1fr\)/);
+        expect(narrow).toMatch(/\.qf-board\s*\{[^}]*grid-template-columns:\s*minmax\(176px, 30%\) minmax\(0, 1fr\)/);
         expect(narrow).not.toMatch(/\.er-layout\s*\{[^}]*grid-template-columns:\s*minmax\(0, 1fr\)/);
         expect(narrow).not.toMatch(/\.qf-board\s*\{[^}]*grid-template-columns:\s*minmax\(0, 1fr\)/);
     });
 
-    it('離線預覽不得用較晚的 extraCss 把 820px 單欄疊回去', () => {
-        expect(preview).toMatch(/@container er \(max-width:\s*520px\)/);
-        expect(preview).not.toMatch(/@media \(max-width:\s*820px\)[\s\S]{0,160}\.er-layout/);
+    it('離線預覽不得用較晚的 extraCss 把 902px 單欄疊回去', () => {
+        expect(preview).toMatch(/@container er \(max-width:\s*572px\)/);
+        expect(preview).not.toMatch(/@media \(max-width:\s*902px\)[\s\S]{0,160}\.er-layout/);
     });
 });

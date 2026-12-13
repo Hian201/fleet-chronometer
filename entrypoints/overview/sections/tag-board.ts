@@ -1323,8 +1323,8 @@ export const tagBoardSection: OverviewSection = {
                         style="background:var(--tag-${i})"></button>`).join('')}</div>`;
             const r = anchor.getBoundingClientRect();
             const host = el.getBoundingClientRect();
-            paletteEl.style.left = `${Math.min(r.left - host.left, host.width - 220)}px`;
-            paletteEl.style.top = `${r.bottom - host.top + 6}px`;
+            paletteEl.style.left = `${Math.min(r.left - host.left, host.width - 242)}px`;
+            paletteEl.style.top = `${r.bottom - host.top + 6.6}px`;
             paletteEl.querySelectorAll<HTMLElement>('[data-pick]').forEach(b => {
                 b.addEventListener('click', () => {
                     let tag = plan.tags.find(x => x.sallyArea === tagId);

@@ -27,8 +27,8 @@ writeFileSync(resolve(root, '.preview/factory.bundle.js'), bundle.outputFiles[0]
 const langs = [['zh-TW', 'factory.html'], ['en', 'factory-en.html'], ['ja', 'factory-ja.html']] as const;
 for (const [lang, name] of langs) {
     const page = `<!doctype html><html lang="${lang}" data-theme="dark"><head><meta charset="utf-8"><title>factory ${lang}</title><style>${css}
-body { display: block; height: auto; padding: 16px; overflow: auto; background: var(--bg); color: var(--text); }
-#frame { border: 1px dashed var(--line); padding: 16px 20px; }
+body { display: block; height: auto; padding: 17.6px; overflow: auto; background: var(--bg); color: var(--text); }
+#frame { border: 1px dashed var(--line); padding: 17.6px 22px; }
 </style></head><body><div id="frame"></div><pre id="measure" hidden></pre><script>window.__lang = ${JSON.stringify(lang)};window.addEventListener("error",e=>{document.getElementById("measure").textContent=JSON.stringify({error:String(e.message)+" @"+e.lineno})});window.addEventListener("unhandledrejection",e=>{document.getElementById("measure").textContent=JSON.stringify({error:String(e.reason&&e.reason.stack||e.reason).slice(0,600)})});</script><script type="module" src="factory.bundle.js"></script></body></html>`;
     writeFileSync(resolve(root, '.preview', name), page);
     console.log(resolve(root, '.preview', name));

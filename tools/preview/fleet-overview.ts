@@ -174,8 +174,8 @@ const shell = `
 
 // overview 的 <style> 原封取用——預覽要驗的就是那份 CSS 在真實資料下的樣子。
 // body 是 grid（header/nav/content 三區，見 index.html 的 `body { grid-template-areas }`），
-// 側欄 200px 一起佔掉可用寬度——**這是使用者指定「820px 寬度排幾欄」的實際扣打**，
-// 少了 #nav 這個佔位元素，預覽算出來的可用寬度會比真實頁面寬 200px，欄數會多算。
+// 側欄 220px 一起佔掉可用寬度——**這是使用者指定「820px 寬度排幾欄」的實際扣打**，
+// 少了 #nav 這個佔位元素，預覽算出來的可用寬度會比真實頁面寬 220px，欄數會多算。
 const overviewHtml = readFileSync(resolve(root, 'entrypoints/overview/index.html'), 'utf8');
 const css = overviewHtml.slice(overviewHtml.indexOf('<style>') + 7, overviewHtml.indexOf('</style>'));
 // 圖示是 root-relative（擴充內為 /icons/…），本機 HTTP 預覽改指向專案根目錄下的 public/。

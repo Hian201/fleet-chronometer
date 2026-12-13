@@ -113,7 +113,7 @@ for (const lang of ['zh-TW', 'en', 'ja'] as const) {
     setLang(lang);
     for (const theme of ['dark', 'light']) {
         const page = `<!doctype html><html lang="${lang}" data-theme="${theme}"><meta charset="utf-8">
-<title>遠征紀錄預覽</title><style>${css}</style><body style="display:block"><div style="padding:20px;min-width:0">
+<title>遠征紀錄預覽</title><style>${css}</style><body style="display:block"><div style="padding:22px;min-width:0">
 ${phaseHtml()}${planHtml(true)}${planHtml(false)}
 ${summaryHtml(summarize(rows), null, null, rows)}${tableHtml(rows, COLUMNS.filter(c => c.on))}
 </div></body></html>`.replaceAll('src="/icons/', 'src="/public/icons/');

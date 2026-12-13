@@ -453,23 +453,23 @@ export function writeOverviewSenkaPreview(root: string, lang: Lang) {
     const html = `<!doctype html><html lang="${lang}" data-theme="dark"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
 <title>${esc(tFor(lang, 'ov.senka'))} — ${esc(tFor(lang, 'ov.brandShort'))}</title><style>${overviewCss}
 /* 預覽控制列多佔一列；其餘版面與正式頁相同。 */
-body{grid-template-rows:40px 48px 1fr;grid-template-areas:"pv pv" "header header" "nav content"}
-#pv{grid-area:pv;display:flex;align-items:center;gap:12px;padding:0 16px;overflow:hidden;white-space:nowrap;border-bottom:1px dashed var(--dim);background:var(--bg);font-size:12px}
-#pv label{display:inline-flex;align-items:center;gap:6px}#pv select{background:var(--panel);color:var(--text);border:1px dashed var(--dim);border-radius:4px;padding:2px 4px;font:inherit}
+body{grid-template-rows:44px 52.8px 1fr;grid-template-areas:"pv pv" "header header" "nav content"}
+#pv{grid-area:pv;display:flex;align-items:center;gap:13.2px;padding:0 17.6px;overflow:hidden;white-space:nowrap;border-bottom:1px dashed var(--dim);background:var(--bg);font-size:13.2px}
+#pv label{display:inline-flex;align-items:center;gap:6.6px}#pv select{background:var(--panel);color:var(--text);border:1px dashed var(--dim);border-radius:4.4px;padding:2px 4.4px;font:inherit}
 #pv a{color:var(--sparkle);flex:none}
 [hidden]{display:none!important}
-#header label{display:inline-flex;align-items:center;gap:6px;font-size:12px;color:var(--dim);white-space:nowrap}
-.sk select,.sk input[type=number],.sk button{background:var(--bg);color:var(--text);border:1px solid var(--line);border-radius:6px;padding:4px 8px;font:inherit;font-size:12px}
+#header label{display:inline-flex;align-items:center;gap:6.6px;font-size:13.2px;color:var(--dim);white-space:nowrap}
+.sk select,.sk input[type=number],.sk button{background:var(--bg);color:var(--text);border:1px solid var(--line);border-radius:6.6px;padding:4.4px 8.8px;font:inherit;font-size:13.2px}
 .sk button{cursor:pointer}.sk button:active{border-color:var(--sparkle);transform:scale(.97)}
-.sk input[type=number]{width:96px;font-variant-numeric:tabular-nums}
-.sk .ov-toolbar label{display:inline-flex;align-items:center;gap:6px;color:var(--dim);font-size:12px}
-.sk .ov-toolbar .grow{flex:1}.sk .ov-toolbar .dim{color:var(--dim);font-size:12px}
+.sk input[type=number]{width:105.6px;font-variant-numeric:tabular-nums}
+.sk .ov-toolbar label{display:inline-flex;align-items:center;gap:6.6px;color:var(--dim);font-size:13.2px}
+.sk .ov-toolbar .grow{flex:1}.sk .ov-toolbar .dim{color:var(--dim);font-size:13.2px}
 #sk-toolbar:not([data-custom="true"]) #sk-custom{display:none}
-.sk-side{display:flex;flex-direction:column;gap:16px;min-width:0}
-.sk-wide{margin-top:16px}
-.sk-table td,.sk-table th{padding:6px 12px}.sk-table th{text-align:left}.sk-table th.n,.sk-table td.n{text-align:right;font-variant-numeric:tabular-nums}
-.sk-table small{color:var(--dim);font-size:11px}
-.sk-form{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-top:10px}
+.sk-side{display:flex;flex-direction:column;gap:17.6px;min-width:0}
+.sk-wide{margin-top:17.6px}
+.sk-table td,.sk-table th{padding:6.6px 13.2px}.sk-table th{text-align:left}.sk-table th.n,.sk-table td.n{text-align:right;font-variant-numeric:tabular-nums}
+.sk-table small{color:var(--dim);font-size:12.1px}
+.sk-form{display:flex;flex-wrap:wrap;gap:8.8px;align-items:center;margin-top:11px}
 .sk-form.tried input:invalid,.sk-form.tried select:invalid{outline:2px solid var(--sparkle)}
 </style></head><body data-nav="pinned" data-nav-side="left">
 <div id="pv"><label>${esc(p.place)}<select id="place"><option value="section">${esc(p.placeSection)}</option><option value="header">${esc(p.placeHeader)}</option></select></label>

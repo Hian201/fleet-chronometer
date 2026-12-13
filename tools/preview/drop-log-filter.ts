@@ -79,7 +79,7 @@ const overviewHtml = readFileSync(resolve(root, 'entrypoints/overview/index.html
 const css = overviewHtml.slice(overviewHtml.indexOf('<style>') + 7, overviewHtml.indexOf('</style>'));
 const page = `<!doctype html><html lang="zh-TW"><head><meta charset="utf-8">
 <title>打撈紀錄篩選預覽</title><style>${css}</style></head>
-<body><main id="content" style="padding:16px">
+<body><main id="content" style="padding:17.6px">
 ${panel(latest, '切到活動分類：預設最新一次活動，關卡為該活動實際有的 En')}
 ${panel(allEvents, '全部活動：活動下拉依年份分組，列上 En 帶年份季節')}
 </main></body></html>`;

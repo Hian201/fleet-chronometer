@@ -1,5 +1,5 @@
 // 情報總括「任務導覽」整個分區的離線預覽：linkedom 跑正式 questFlowSection.render()，
-// 含篩選工具列、目錄與右欄。每個框模擬一種瀏覽器可視區（扣掉 48px 頂列，側欄釘選時再扣 200px），
+// 含篩選工具列、目錄與右欄。每個框模擬一種瀏覽器可視區（扣掉 52.8px 頂列，側欄釘選時再扣 220px），
 // 框本身照 #content 的規則捲動；標題列印出實測的面板高度與是否需要整頁捲動，避免只看截圖誤判。
 //
 //   npx vite-node --config vitest.config.ts tools/preview/quest-flow-section.ts
@@ -50,7 +50,7 @@ interface Scene {
     title: string;
     /** 瀏覽器可視區（不含瀏覽器自身的分頁列與網址列）。 */
     viewport: [number, number];
-    /** 視窗 ≤760px 時側欄改浮層，不佔寬。 */
+    /** 視窗 ≤836px 時側欄改浮層，不佔寬。 */
     navPinned: boolean;
     prefs: Record<string, unknown>;
     /** 展開「更多條件」浮層。 */
@@ -181,8 +181,8 @@ async function page(lang: Lang): Promise<string> {
     const blocks: string[] = [];
     for (const scene of SCENES) {
         const [w, h] = scene.viewport;
-        const width = w - (scene.navPinned ? 200 : 0);
-        const height = h - 48;
+        const width = w - (scene.navPinned ? 220 : 0);
+        const height = h - 52.8;
         blocks.push(`<h2 class="pv-title">${scene.title}<small>內容區 ${width}×${height}</small><span class="pv-measure"></span></h2>
         <div class="pv-frame" style="width:${width}px;height:${height}px"><div class="pv-host">${await renderScene(lang, scene)}</div></div>`);
     }
@@ -190,18 +190,18 @@ async function page(lang: Lang): Promise<string> {
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Quest navigator</title>
 <style>${css}
-body { display: block; height: auto; padding: 16px; overflow: auto; }
-.pv-title { display: flex; flex-wrap: wrap; gap: 4px 12px; align-items: baseline; font-size: 13px; color: var(--text); margin: 28px 0 6px; }
+body { display: block; height: auto; padding: 17.6px; overflow: auto; }
+.pv-title { display: flex; flex-wrap: wrap; gap: 4.4px 13.2px; align-items: baseline; font-size: 14.3px; color: var(--text); margin: 30.8px 0 6.6px; }
 .pv-title small { color: var(--dim); font-weight: 400; }
-.pv-measure { color: var(--sparkle); font-size: 12px; font-weight: 400; }
+.pv-measure { color: var(--sparkle); font-size: 13.2px; font-weight: 400; }
 /* 照 #content:has(.qf) 與 .ov-section-host 的規則 */
-.pv-frame { display: flex; flex-direction: column; overflow-x: hidden; overflow-y: auto; padding: 16px 20px 12px; border: 1px dashed var(--line); }
+.pv-frame { display: flex; flex-direction: column; overflow-x: hidden; overflow-y: auto; padding: 17.6px 22px 13.2px; border: 1px dashed var(--line); }
 .pv-host { flex: 1; min-height: 0; display: flex; flex-direction: column; }
 .pv-frame { position: relative; }
 /* 預覽沒有 top layer：放大檢視以框內置中模擬 showModal() 的 92vh／96vw */
 .pv-frame .qf-graph-dialog[open] { position: absolute; inset: 4% 2%; width: auto; height: auto; margin: 0; z-index: 50; box-shadow: 0 0 0 100vmax color-mix(in srgb, #000 55%, transparent); }
-.pv-photo { margin: 10px 0 0; }
-.pv-photo figcaption { color: var(--sparkle); font-size: 12px; margin-bottom: 6px; }
+.pv-photo { margin: 11px 0 0; }
+.pv-photo figcaption { color: var(--sparkle); font-size: 13.2px; margin-bottom: 6.6px; }
 .pv-photo img { display: block; max-width: none; border: 1px dashed var(--line); }
 </style>${MEASURE}${PHOTO}</head><body>${blocks.join('')}</body></html>`;
 }

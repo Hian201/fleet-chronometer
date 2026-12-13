@@ -5,8 +5,8 @@
 import { formatDateTime } from '@/utils/date-format';
 import { questGraphPhotoScale, wrapQuestGraphText } from '@/utils/quest-graph-photo';
 
-const PAD = 24;
-const HEAD = 44;
+const PAD = 26.4;
+const HEAD = 48.4;
 
 const num = (value: string): number => {
     const parsed = parseFloat(value);
@@ -35,15 +35,15 @@ function drawNode(ctx: CanvasRenderingContext2D, node: HTMLElement, background: 
     ctx.fill();
     ctx.lineWidth = num(style.borderTopWidth) || 1;
     ctx.strokeStyle = paint(style.borderTopColor, '#888');
-    ctx.setLineDash(style.borderTopStyle === 'dashed' ? [4, 3] : []);
+    ctx.setLineDash(style.borderTopStyle === 'dashed' ? [4.4, 3.3] : []);
     ctx.stroke();
     ctx.setLineDash([]);
-    // 「現在就能做」的節點在左緣有一條 3px 色帶（inset box-shadow）
+    // 「現在就能做」的節點在左緣有一條 3.3px 色帶（inset box-shadow）
     if (node.classList.contains('is-now')) {
         ctx.save();
         ctx.clip();
         ctx.fillStyle = paint(style.borderTopColor, '#888');
-        ctx.fillRect(x, y, 3, h);
+        ctx.fillRect(x, y, 3.3, h);
         ctx.restore();
     }
 
@@ -118,14 +118,14 @@ export async function renderQuestGraphPhoto(graph: HTMLElement, title: string, t
     // 標題列：任務代號與名稱，右側為拍攝時間（年/月/日 24 小時制）
     ctx.textBaseline = 'middle';
     const stamp = formatDateTime(ts, false);
-    ctx.font = `400 12px ${containerStyle.fontFamily}`;
+    ctx.font = `400 13.2px ${containerStyle.fontFamily}`;
     const stampWidth = ctx.measureText(stamp).width;
     ctx.fillStyle = paint(getComputedStyle(container.querySelector('.qf-graph-zoom-value') ?? container).color, '#999');
-    ctx.fillText(stamp, totalW - PAD - stampWidth, PAD + 12);
-    ctx.font = `600 15px ${headingStyle.fontFamily}`;
+    ctx.fillText(stamp, totalW - PAD - stampWidth, PAD + 13.2);
+    ctx.font = `600 16.5px ${headingStyle.fontFamily}`;
     ctx.fillStyle = paint(headingStyle.color, '#e8c26a');
     const [titleLine] = wrapQuestGraphText(title, totalW - PAD * 3 - stampWidth, 1, value => ctx.measureText(value).width);
-    ctx.fillText(titleLine ?? '', PAD, PAD + 12);
+    ctx.fillText(titleLine ?? '', PAD, PAD + 13.2);
 
     ctx.translate(PAD, PAD + HEAD);
     for (const path of graph.querySelectorAll<SVGPathElement>('path.qf-edge')) {

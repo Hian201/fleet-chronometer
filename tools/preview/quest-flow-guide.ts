@@ -104,8 +104,8 @@ function page(lang: Lang): string {
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>任務導覽右欄（預覽）</title>
 <style>${css}
-        body { display: block; height: auto; padding: 16px; overflow: auto; }
-        .pv-title { font-size: 12px; color: var(--dim); margin: 18px 0 6px; }
+        body { display: block; height: auto; padding: 17.6px; overflow: auto; }
+        .pv-title { font-size: 13.2px; color: var(--dim); margin: 19.8px 0 6.6px; }
         .pv-frame { height: 900px; border: 1px dashed var(--line); display: flex; overflow: hidden; }
         .pv-frame > .qf { flex: 1; min-height: 0; display: flex; flex-direction: column; }
 </style></head><body>${blocks}

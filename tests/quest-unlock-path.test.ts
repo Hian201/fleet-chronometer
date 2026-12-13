@@ -129,7 +129,7 @@ describe('任務關係圖排版', () => {
         const y = new Map(layout.nodes.map(node => [node.no, node.y]));
         for (const edge of layout.edges) expect(y.get(edge.from)!).toBeLessThan(y.get(edge.to)!);
         const widest = 2;
-        expect(layout.width).toBe(widest * (layout.nodeWidth + 12) + 12);
+        expect(layout.width).toBeCloseTo(widest * (layout.nodeWidth + 13.2) + 13.2, 6);
     });
 
     it('序列外的前置不畫，循環不會卡住', () => {

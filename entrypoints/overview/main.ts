@@ -23,11 +23,12 @@ const navEl = $('nav'), contentEl = $('content');
 //   open  ＝浮層被按鈕**固定**打開（窄視窗的抽屜行為，見下）
 // 釘選意願存 localStorage（純 UI 偏好，不進 Dexie、不進備份，同各分區的顯示偏好）。
 //
-// **視窗窄時一律不釘選**：200px 側欄會把內容區壓到不能看；這只影響當下狀態，不覆寫
+// **視窗窄時一律不釘選**：220px 側欄會把內容區壓到不能看；這只影響當下狀態，不覆寫
 // 使用者的釘選意願，視窗放大就自動恢復。窄視窗的按鈕因此控制浮層開合。
 const NAV_KEY = 'kc-overview-nav';
 const NAV_SIDE_KEY = 'kc-overview-nav-side';
-const NAV_NARROW = 760;
+// 與 index.html 窄視窗 @media (max-width: 836px) 同一門檻。
+const NAV_NARROW = 836;
 
 let navPinned = (() => {
     try { return localStorage.getItem(NAV_KEY) !== 'hidden'; } catch { return true; }

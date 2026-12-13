@@ -946,8 +946,8 @@ export const resourceLogSection: OverviewSection = {
                     + matChip(i, fmtNum(sample.m[i] ?? 0)) + '</span>').join('')}</div>`;
             tip.hidden = false;
             const host = body.getBoundingClientRect();
-            tip.style.left = `${Math.max(0, Math.min(host.width - tip.offsetWidth, clientX - host.left + 14))}px`;
-            tip.style.top = `${svg.getBoundingClientRect().top - host.top + 8}px`;
+            tip.style.left = `${Math.max(0, Math.min(host.width - tip.offsetWidth, clientX - host.left + 15.4))}px`;
+            tip.style.top = `${svg.getBoundingClientRect().top - host.top + 8.8}px`;
         }
 
         function clearCrosshair() {

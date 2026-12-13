@@ -31,7 +31,7 @@ export interface QuestGraphSize {
     gapY: number;
 }
 
-const DEFAULT_SIZE: QuestGraphSize = { nodeWidth: 132, nodeHeight: 52, gapX: 12, gapY: 28 };
+const DEFAULT_SIZE: QuestGraphSize = { nodeWidth: 145.2, nodeHeight: 57.2, gapX: 13.2, gapY: 30.8 };
 const SWEEPS = 4;
 
 /**

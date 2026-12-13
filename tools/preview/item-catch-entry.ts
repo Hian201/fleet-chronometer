@@ -18,7 +18,7 @@ setLang(lang);
 document.documentElement.lang = lang;
 const params = new URLSearchParams(location.search);
 const scene = params.get('scene') ?? 'default';
-const width = Number(params.get('w')) || 1166;
+const width = Number(params.get('w')) || 1146;
 
 const state = new GameState();
 state.applyEvent('api_start2/getData', start2);

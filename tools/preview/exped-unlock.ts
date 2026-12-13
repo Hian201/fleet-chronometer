@@ -35,8 +35,8 @@ for (const lang of ['zh-TW', 'en', 'ja'] as const) {
         for (const theme of ['dark', 'light']) {
             const page = `<!doctype html><html lang="${lang}" data-theme="${theme}"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>遠征開放預覽</title><style>${css}
-body { display: block; height: auto; padding: 16px; overflow: auto; background: var(--bg); color: var(--text); }
-#frame { border: 1px dashed var(--line); padding: 16px 20px; margin: 0 auto; max-width: 100%; box-sizing: border-box; }
+body { display: block; height: auto; padding: 17.6px; overflow: auto; background: var(--bg); color: var(--text); }
+#frame { border: 1px dashed var(--line); padding: 17.6px 22px; margin: 0 auto; max-width: 100%; box-sizing: border-box; }
 </style></head><body><div id="frame"><div class="eu">${unlockPageHtml(state, NOW)}</div></div>
 <script>const w = Number(new URLSearchParams(location.search).get('w')); if (w) document.getElementById('frame').style.width = w + 'px';</script></body></html>`
                 .replaceAll('src="/icons/', 'src="../public/icons/');

@@ -148,8 +148,8 @@ async function page(lang: Lang): Promise<string> {
     const blocks: string[] = [];
     for (const scene of SCENES) {
         const [w, h] = scene.viewport;
-        const width = w - (scene.navPinned ? 200 : 0);
-        const height = h - 48;
+        const width = w - (scene.navPinned ? 220 : 0);
+        const height = h - 52.8;
         blocks.push(`<h2 class="pv-title">${scene.title}<small>內容區 ${width}×${height}</small><span class="pv-measure"></span></h2>
         <div class="pv-frame" style="width:${width}px;${scene.tall ? 'min-' : ''}height:${height}px">${await renderScene(lang, scene)}</div>`);
     }
@@ -157,11 +157,11 @@ async function page(lang: Lang): Promise<string> {
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Normal map routes</title>
 <style>${css}
-body { display: block; height: auto; padding: 16px; overflow: auto; }
-.pv-title { display: flex; flex-wrap: wrap; gap: 4px 12px; align-items: baseline; font-size: 13px; color: var(--text); margin: 28px 0 6px; }
+body { display: block; height: auto; padding: 17.6px; overflow: auto; }
+.pv-title { display: flex; flex-wrap: wrap; gap: 4.4px 13.2px; align-items: baseline; font-size: 14.3px; color: var(--text); margin: 30.8px 0 6.6px; }
 .pv-title small { color: var(--dim); font-weight: 400; }
-.pv-measure { color: var(--sparkle); font-size: 12px; font-weight: 400; }
-.pv-frame { overflow-x: hidden; overflow-y: auto; padding: 16px 20px 12px; border: 1px dashed var(--line); }
+.pv-measure { color: var(--sparkle); font-size: 13.2px; font-weight: 400; }
+.pv-frame { overflow-x: hidden; overflow-y: auto; padding: 17.6px 22px 13.2px; border: 1px dashed var(--line); }
 </style>${MEASURE}</head><body>${blocks.join('')}</body></html>`;
 }
 

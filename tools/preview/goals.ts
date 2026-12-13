@@ -80,8 +80,8 @@ const ETA: GoalEta = {
 const STOCKPILE: StockpileGoal = { until: '2026-12-20' };
 
 const SCENES = [
-    { title: '1366 寬（側欄釘選）', width: 1366 - 200, pad: '16px 20px' },
-    { title: '760 寬（側欄浮層）', width: 760, pad: '12px 12px 20px' },
+    { title: '1366 寬（側欄釘選）', width: 1366 - 220, pad: '17.6px 22px' },
+    { title: '760 寬（側欄浮層）', width: 760, pad: '13.2px 13.2px 22px' },
 ];
 
 const overviewHtml = readFileSync(resolve(root, 'entrypoints/overview/index.html'), 'utf8');
@@ -101,8 +101,8 @@ function page(lang: Lang, theme: 'dark' | 'light'): string {
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>${t('ov.goals')}</title>
 <style>${css}
-body { display: block; height: auto; padding: 16px; overflow: auto; background: var(--bg); color: var(--text); }
-.pv-title { display: flex; gap: 12px; align-items: baseline; font-size: 13px; margin: 28px 0 6px; }
+body { display: block; height: auto; padding: 17.6px; overflow: auto; background: var(--bg); color: var(--text); }
+.pv-title { display: flex; gap: 13.2px; align-items: baseline; font-size: 14.3px; margin: 30.8px 0 6.6px; }
 .pv-title small { color: var(--dim); font-weight: 400; }
 .pv-frame { border: 1px dashed var(--line); }
 </style></head><body>${blocks.join('')}${noFlow}${stockOnly}${empty}${noMaster}</body></html>`;

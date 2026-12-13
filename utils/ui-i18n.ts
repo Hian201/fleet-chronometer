@@ -786,7 +786,7 @@ const STRINGS: Record<Lang, Dict> = {
         'fleet.combinedType.1': '空母機動部隊',
         'fleet.combinedType.2': '水上打擊部隊',
         'fleet.combinedType.3': '運輸護衛部隊',
-        // 艦隊列按鈕用的短稱：370px 列寬放不下時才縮短，全名留在提示。
+        // 艦隊列按鈕用的短稱：407px 列寬放不下時才縮短，全名留在提示。
         'fleet.combinedTypeShort.1': '空母機動部隊',
         'fleet.combinedTypeShort.2': '水上打擊部隊',
         'fleet.combinedTypeShort.3': '運輸護衛部隊',
@@ -5781,7 +5781,7 @@ const STRINGS: Record<Lang, Dict> = {
         'fleet.combinedType.1': 'Carrier Task Force',
         'fleet.combinedType.2': 'Surface Task Force',
         'fleet.combinedType.3': 'Transport Escort',
-        // 全名在 370px 艦隊列會換成兩行，按鈕改用英文玩家慣用縮寫，全名放提示。
+        // 全名在 407px 艦隊列會換成兩行，按鈕改用英文玩家慣用縮寫，全名放提示。
         'fleet.combinedTypeShort.1': 'CTF',
         'fleet.combinedTypeShort.2': 'STF',
         'fleet.combinedTypeShort.3': 'TCF',

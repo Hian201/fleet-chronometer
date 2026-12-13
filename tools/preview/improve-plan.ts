@@ -57,9 +57,9 @@ const FAKE_STATS: ImproveStat[] = FAKE_KEYS.slice(0, 8).map((gearMst, index) => 
 const full = makeState(FAKE_HELD, FAKE_MAXED);
 const noGear = makeState(new Map());
 const SCENES = [
-    { title: '1920 寬（側欄釘選）', width: 1920 - 200, pad: '16px 20px' },
-    { title: '1366 寬（側欄釘選）', width: 1366 - 200, pad: '16px 20px' },
-    { title: '760 寬（側欄浮層）', width: 760, pad: '12px 12px 20px' },
+    { title: '1920 寬（側欄釘選）', width: 1920 - 220, pad: '17.6px 22px' },
+    { title: '1366 寬（側欄釘選）', width: 1366 - 220, pad: '17.6px 22px' },
+    { title: '760 寬（側欄浮層）', width: 760, pad: '13.2px 13.2px 22px' },
 ];
 
 const overviewHtml = readFileSync(resolve(root, 'entrypoints/overview/index.html'), 'utf8');
@@ -100,8 +100,8 @@ function page(lang: Lang, theme: 'dark' | 'light'): string {
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>${t('ov.improvePlan')}</title>
 <style>${css}
-body { display: block; height: auto; padding: 16px; overflow: auto; background: var(--bg); color: var(--text); }
-.pv-title { display: flex; gap: 12px; align-items: baseline; font-size: 13px; margin: 28px 0 6px; }
+body { display: block; height: auto; padding: 17.6px; overflow: auto; background: var(--bg); color: var(--text); }
+.pv-title { display: flex; gap: 13.2px; align-items: baseline; font-size: 14.3px; margin: 30.8px 0 6.6px; }
 .pv-frame { border: 1px dashed var(--line); }
 </style></head><body><pre id="measure" hidden></pre>${blocks.join('')}${iconFiltered}${all}${noData}${loading}${noMaster}<script>${MEASURE}</script></body></html>`
         // 預覽頁在 .preview/ 下，絕對路徑的圖示改指到 public/

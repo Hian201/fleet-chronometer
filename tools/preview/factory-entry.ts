@@ -18,7 +18,7 @@ import '../../utils/state-display';
 const lang = (window as unknown as { __lang?: Parameters<typeof setLang>[0] }).__lang ?? 'zh-TW';
 setLang(lang);
 document.documentElement.lang = lang;
-const width = Number(new URLSearchParams(location.search).get('w')) || 1166;
+const width = Number(new URLSearchParams(location.search).get('w')) || 1146;
 
 const NOW = Date.UTC(2026, 10, 17, 3, 0, 0);
 const state = new GameState();

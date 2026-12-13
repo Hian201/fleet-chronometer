@@ -374,7 +374,7 @@ export const improvePlanSection: OverviewSection = {
             const scroller = el.closest<HTMLElement>('#content');
             const topAtZero = wrap.getBoundingClientRect().top + (scroller?.scrollTop ?? 0);
             if (topAtZero > 0) {
-                wrap.style.setProperty('--ip-top-h', `${Math.ceil(topAtZero + 44)}px`);
+                wrap.style.setProperty('--ip-top-h', `${Math.ceil(topAtZero + 48.4)}px`);
             }
         };
 

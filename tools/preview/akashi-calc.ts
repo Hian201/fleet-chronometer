@@ -27,15 +27,15 @@ writeFileSync(resolve(root, '.preview/akashi-calc.bundle.js'), bundle.outputFile
 const langs = [['zh-TW', 'akashi-calc.html'], ['en', 'akashi-calc-en.html'], ['ja', 'akashi-calc-ja.html']] as const;
 for (const [lang, name] of langs) {
     const page = `<!doctype html><html lang="${lang}" data-theme="dark"><head><meta charset="utf-8"><title>akashi-calc ${lang}</title><style>${css}
-body { display: block; height: auto; padding: 16px; overflow: auto; background: var(--bg); color: var(--text); }
-#frame { border: 1px dashed var(--line); padding: 16px 20px; }
+body { display: block; height: auto; padding: 17.6px; overflow: auto; background: var(--bg); color: var(--text); }
+#frame { border: 1px dashed var(--line); padding: 17.6px 22px; }
 </style></head><body><div id="frame"></div><pre id="measure" hidden></pre><script>window.__lang = ${JSON.stringify(lang)};window.addEventListener("error",e=>{document.getElementById("measure").textContent=JSON.stringify({error:String(e.message)+" @"+e.lineno})});window.addEventListener("unhandledrejection",e=>{document.getElementById("measure").textContent=JSON.stringify({error:String(e.reason&&e.reason.stack||e.reason).slice(0,600)})});</script><script type="module" src="akashi-calc.bundle.js"></script></body></html>`;
     writeFileSync(resolve(root, '.preview', name), page);
     console.log(resolve(root, '.preview', name));
 }
 
 // 情境：空狀態、日程捷徑後開目標選擇器、選定後的結果、假設本體（起始本體列）、二番艦提問、760 窄版、淺色；
-// 1366×768（扣瀏覽器邊框後可視高 657，§4.7.1；headless 的 --window-size 會再扣約 87px，故給 1366,744）結果頁與選擇器、選擇器容器 <600px、快速篩選、起點兩組、目標星級確認，
+// 1366×768（扣瀏覽器邊框後可視高 657，§4.7.1；headless 的 --window-size 會再扣約 87px，故給 1366,744）結果頁與選擇器、選擇器容器 <660px、快速篩選、起點兩組、目標星級確認，
 // 以及高對比、強制色彩、減少動態效果（media 欄位：經 DevTools Protocol 的 Emulation.setEmulatedMedia 模擬）。
 type Scene = { key: string; query: string; size: string; media?: { name: string; value: string } };
 const scenes: Scene[] = [

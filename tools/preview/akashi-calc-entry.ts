@@ -16,7 +16,7 @@ const lang = (window as unknown as { __lang?: Parameters<typeof setLang>[0] })._
 setLang(lang);
 document.documentElement.lang = lang;
 if (params.get('theme') === 'light') document.documentElement.dataset.theme = 'light';
-const width = Number(params.get('w')) || 1166;
+const width = Number(params.get('w')) || 1146;
 const scene = params.get('scene') ?? 'empty';
 const errors: string[] = [];
 const origError = console.error;

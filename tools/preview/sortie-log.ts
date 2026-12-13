@@ -249,7 +249,7 @@ function pageFor(lang: Lang): string {
     // 圖示在擴充內由 public/ 複製到 root；離線預覽直接從專案的 public/ 目錄提供。
     const page = `<!doctype html><html lang="zh-TW"><head><meta charset="utf-8">
     <title>出擊紀錄版面預覽</title><style>${css}</style></head>
-    <body><main id="content" style="padding:16px">${shell}</main></body></html>`
+    <body><main id="content" style="padding:17.6px">${shell}</main></body></html>`
         .replace(/src="\/icons\//g, 'src="/public/icons/');
     return page;
 }
