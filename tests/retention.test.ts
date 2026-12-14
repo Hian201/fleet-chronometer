@@ -3,7 +3,6 @@ import type { ReplayRow, ShipObtainedRow, SortieLogRow } from '../utils/db';
 import {
     computePrunableKeys,
     DEFAULT_RETENTION,
-    firstOwnedDropKeys,
     newShipSortieKeys,
     planRetention,
     prunableSortieKeys,
@@ -49,89 +48,49 @@ function replay(sortieKey: number, ts: number, overrides: Partial<ReplayRow> = {
     };
 }
 
+// 測試用的基礎形態：124／125 同一條艦線（鈴谷／鈴谷改），其餘原樣。
+const baseOf = (mst: number | undefined) => mst == null || mst <= 0 ? null : mst === 125 ? 124 : mst;
+
 describe('newShipSortieKeys', () => {
-    it('有 dropNew 的列直接照用，拆解後再撈到也保護；缺欄位的舊列才退回入手紀錄推算', () => {
+    it('有 dropNew 的列直接照用，拆解後再撈到也保護；缺欄位的舊列以艦線第一次入手推算', () => {
         const keys = newShipSortieKeys([
             sortie({ eventId: 30, sortieKey: 3, dropMst: 124, dropNew: true }),
             sortie({ eventId: 40, sortieKey: 4, dropMst: 124, dropNew: false }),
-            sortie({ eventId: 20, sortieKey: 2, dropMst: 125 }),
-        ], [obtained({ id: 101, mst: 125, source: 'auto', observedEventId: 21 })]);
+            sortie({ eventId: 20, sortieKey: 2, dropMst: 600 }),
+        ], [obtained({ id: 101, mst: 600, source: 'auto', obtainedTs: 21, observedEventId: 21 })], baseOf);
 
         expect([...keys].sort()).toEqual([2, 3]);
     });
 
-    it('有 dropNew 的列不參與舊推算：首次入手那場若記為 false 就不保護', () => {
+    it('舊列以艦線比對：當時已有改造形態，撈到本體不算新船', () => {
         const keys = newShipSortieKeys(
-            [sortie({ eventId: 20, sortieKey: 2, dropMst: 124, dropNew: false })],
-            [obtained({ id: 101, mst: 124, source: 'auto', observedEventId: 21 })],
-        );
-
-        expect([...keys]).toEqual([]);
-    });
-});
-
-describe('firstOwnedDropKeys', () => {
-    it('最早同 master ID 紀錄是 baseline 時，後續 auto 重複取得不算新船', () => {
-        const keys = firstOwnedDropKeys(
-            [sortie({ eventId: 20, sortieKey: 2, dropMst: 124, drop: '鈴谷' })],
-            [
-                obtained({ id: 102, mst: 124, source: 'auto', observedEventId: 21 }),
-                obtained({ id: 101, mst: 124, source: null, observedEventId: 10 }),
-            ],
-        );
-
-        expect([...keys]).toEqual([]);
-    });
-
-    it.each([
-        ['manual', 'manual' as const],
-        ['unknown', undefined],
-        ['baseline-like source', 'baseline' as any],
-    ])('最早來源為 %s 時不給 newShip', (_label, source) => {
-        const keys = firstOwnedDropKeys(
             [sortie({ eventId: 20, sortieKey: 2, dropMst: 124 })],
-            [obtained({ id: 101, mst: 124, source, observedEventId: 21 })],
+            [
+                obtained({ id: 101, mst: 125, source: null }),
+                obtained({ id: 102, mst: 124, source: 'auto', obtainedTs: 21, observedEventId: 21 }),
+            ],
+            baseOf,
         );
 
         expect([...keys]).toEqual([]);
     });
 
-    it('auto 首次觀測只關聯 observation 前最近的相同 master-ID battle-result', () => {
-        const keys = firstOwnedDropKeys([
-            sortie({ eventId: 10, sortieKey: 1, dropMst: 124, drop: 'Suzuya' }),
-            sortie({ eventId: 20, sortieKey: 2, dropMst: 124, drop: '鈴谷' }),
-            sortie({ eventId: 24, sortieKey: 3, dropMst: 125, drop: '鈴谷' }),
-            sortie({ eventId: 25, sortieKey: 4, dropMst: 124, drop: '任意顯示名' }),
-            sortie({ eventId: 26, sortieKey: 5, dropMst: 124, drop: '任意顯示名' }),
-        ], [
-            obtained({ id: 101, mst: 124, source: 'auto', observedEventId: 25 }),
-        ]);
+    it('同一場出擊任一筆掉落是新船，就保護整場', () => {
+        const keys = newShipSortieKeys([
+            sortie({ eventId: 20, sortieKey: 2, dropMst: 124, dropNew: false }),
+            sortie({ eventId: 21, sortieKey: 2, dropMst: 600, dropNew: true }),
+        ], [], baseOf);
 
         expect([...keys]).toEqual([2]);
     });
 
-    it('多個 master ID 的紀錄交錯時，各自關聯 observation 前最近的一筆', () => {
-        const keys = firstOwnedDropKeys([
-            sortie({ eventId: 10, sortieKey: 1, dropMst: 124 }),
-            sortie({ eventId: 11, sortieKey: 2, dropMst: 125 }),
-            sortie({ eventId: 12, sortieKey: 3, dropMst: 124 }),
-            sortie({ eventId: 13, sortieKey: 4, dropMst: 125 }),
-            sortie({ eventId: 14, sortieKey: 5, dropMst: 124 }),
-        ], [
-            obtained({ id: 101, mst: 124, source: 'auto', observedEventId: 14 }),
-            obtained({ id: 102, mst: 125, source: 'auto', observedEventId: 13 }),
-        ]);
+    it('基地空襲與只統計道具的列不參與', () => {
+        const keys = newShipSortieKeys([
+            sortie({ eventId: 20, sortieKey: 2, dropMst: 124, dropNew: true, kind: 'raid' }),
+            sortie({ eventId: 30, sortieKey: 3, dropMst: 124, dropNew: true, catchOnly: true }),
+        ], [], baseOf);
 
-        expect([...keys].sort()).toEqual([2, 3]);
-    });
-
-    it.each([
-        ['sortie 缺 dropMst', [sortie({ eventId: 20, sortieKey: 2, drop: '鈴谷' })], [obtained({ id: 101, mst: 124, source: 'auto', observedEventId: 21 })]],
-        ['observation 缺 event ID', [sortie({ eventId: 20, sortieKey: 2, dropMst: 124 })], [obtained({ id: 101, mst: 124, source: 'auto' })]],
-        ['沒有相符 master ID', [sortie({ eventId: 20, sortieKey: 2, dropMst: 125 })], [obtained({ id: 101, mst: 124, source: 'auto', observedEventId: 21 })]],
-        ['只有相等或更晚結果', [sortie({ eventId: 21, sortieKey: 2, dropMst: 124 }), sortie({ eventId: 22, sortieKey: 3, dropMst: 124 })], [obtained({ id: 101, mst: 124, source: 'auto', observedEventId: 21 })]],
-    ] as const)('%s 時不猜測新船關聯', (_label, sorties, observations) => {
-        expect([...firstOwnedDropKeys([...sorties], [...observations])]).toEqual([]);
+        expect([...keys]).toEqual([]);
     });
 });
 
@@ -154,11 +113,11 @@ describe('planRetention', () => {
             sortie({ eventId: 40, sortieKey: 4, boss: true }),
         ];
         const observations = [
-            obtained({ id: 101, mst: 124, source: 'auto', observedEventId: 21 }),
+            obtained({ id: 101, mst: 124, source: 'auto', obtainedTs: 21, observedEventId: 21 }),
         ];
         const cfg: RetentionConfig = { ...DEFAULT_RETENTION, keepRecentCount: 2 };
 
-        const decisions = planRetention(replays, sorties, observations, new Set(['1-5']), cfg, now);
+        const decisions = planRetention(replays, sorties, observations, baseOf, new Set(['1-5']), cfg, now);
         const byKey = new Map(decisions.map(decision => [decision.sortieKey, decision]));
 
         expect(byKey.get(1)).toMatchObject({ keep: true, reason: 'pinned' });
@@ -180,6 +139,7 @@ describe('planRetention', () => {
             [replay(2, 1)],
             [oldSortie],
             [oldObservation],
+            baseOf,
             new Set(),
             cfg,
             100 * DAY,
@@ -195,18 +155,18 @@ describe('planRetention', () => {
 
         const before = computePrunableKeys(
             [replay(7, now - 70 * DAY), replay(8, now - 60 * DAY)],
-            sorties, obtainedRows, uncleared, cfg, now,
+            sorties, obtainedRows, baseOf, uncleared, cfg, now,
         );
         expect(before.sort()).toEqual([7, 8]);
         expect(prunableSortieKeys(planRetention(
             [replay(7, now - 70 * DAY), replay(8, now - 60 * DAY)],
-            sorties, obtainedRows, uncleared, cfg, now,
+            sorties, obtainedRows, baseOf, uncleared, cfg, now,
         )).sort()).toEqual([7, 8]);
 
         // 模擬確認框期間另一分頁釘選 sortieKey=7
         const afterPin = computePrunableKeys(
             [replay(7, now - 70 * DAY, { pinned: true }), replay(8, now - 60 * DAY)],
-            sorties, obtainedRows, uncleared, cfg, now,
+            sorties, obtainedRows, baseOf, uncleared, cfg, now,
         );
         expect(afterPin).toEqual([8]);
     });

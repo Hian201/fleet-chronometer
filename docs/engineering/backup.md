@@ -133,7 +133,7 @@ handle 仍在但需使用者手勢重新授權（`queryPermission`→`requestPer
 **(C) 重播保留規則（`utils/retention.ts`＋backup 分區「重播層裁剪」UI＋sortie-log 釘選/刪除）。**
 玩家取捨＝「大部分週回/路過場是耗材、少數關鍵場是紀念品」，故先保護、剩下才進裁剪窗。
 `planRetention()` 保護判定（由上而下，任一命中即永久保留）：手動 ★ 釘選（`ReplayRow.pinned`）
-→ 打撈到新船（`newShipSortieKeys`：與面板同一判準，照用 `SortieLogRow.dropNew`；缺欄位的舊紀錄退回 `firstOwnedDropKeys`，只保護該 master 首次「持有」且有 auto 觀測證據的那場）→ 斬殺（`SortieLogRow.cleared`）→ 活動
+→ 打撈到新船（`newShipSortieKeys`：與面板、打撈紀錄同一判準，共用 `drop-new-ship.ts`——照用 `SortieLogRow.dropNew`，缺欄位的舊紀錄以艦線第一次自動入手推算）→ 斬殺（`SortieLogRow.cleared`）→ 活動
 boss（`diff>0` 且 boss）→ **所屬海域尚未通關（攻略中全保留**，解謎/索敵過程場先留，直到量表
 擊破）；皆非則只留最近 `keepRecentDays` 天（預設 45，覆蓋一次活動全期）且保底最近
 `keepRecentCount` 場（久違回歸者不被清光）。設定存 localStorage，UI 顯示「可裁剪場數／估計

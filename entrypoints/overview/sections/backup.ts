@@ -330,6 +330,7 @@ export const backupSection: OverviewSection = {
         const syncPruneBtn = () => {
             pruneBtn.disabled = debouncing || !!statsRun || pruning || cachedPrunableKeys.size === 0;
         };
+        const baseOf = (masterId: number | undefined) => ctx.state.baseShipId(masterId);
         const readRetentionTables = () => Promise.all([
             db.replays.toArray(), db.sorties.toArray(), db.shipObtained.toArray(),
         ]);
@@ -344,7 +345,7 @@ export const backupSection: OverviewSection = {
                             const [replays, sorties, shipObtained] = await readRetentionTables();
                             if (ctx.signal?.aborted) return;
                             const keys = computePrunableKeys(
-                                replays, sorties, shipObtained, unclearedMapsOf(ctx.state), cfg, Date.now(),
+                                replays, sorties, shipObtained, baseOf, unclearedMapsOf(ctx.state), cfg, Date.now(),
                             );
                             cachedPrunableKeys = new Set(keys);
                             const prunables = replays.filter(r => cachedPrunableKeys.has(r.sortieKey));
@@ -393,7 +394,7 @@ export const backupSection: OverviewSection = {
                 // confirm 之後、bulkDelete 之前：讀最新資料重算，絕不用過期快取。
                 const [replays, sorties, shipObtained] = await readRetentionTables();
                 const freshKeys = computePrunableKeys(
-                    replays, sorties, shipObtained, unclearedMapsOf(ctx.state), cfg, Date.now(),
+                    replays, sorties, shipObtained, baseOf, unclearedMapsOf(ctx.state), cfg, Date.now(),
                 );
                 if (!freshKeys.length) {
                     retStatus.textContent = t('ov.retPruneCancelled');

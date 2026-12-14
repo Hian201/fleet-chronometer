@@ -312,8 +312,14 @@ Courageous級 `134`／Glorious級 `135`），因為補強增設 `api_ctypes`、�
 api_id，是確定事實、**唯讀**；`null`＝baseline（擴充開始追蹤時就已擁有，真實日期不可考）；
 `'manual'`＝玩家自填。baseline／manual 開放編輯，**下限綁 date1**（不可能早於實裝日），
 date1 未收錄時只擋未來日期、不猜測。**手填一律寫 `source='manual'`、不補
-`observedEventId`**——那兩個欄位是 `retention.ts firstOwnedDropKeys` 為缺 `dropNew` 的舊紀錄推算「新船場」的證據，
-手填值混入會污染重播保留判定。
+`observedEventId`**——`source='auto'` 是 `drop-new-ship.ts` 為缺 `dropNew` 的舊打撈紀錄推算新船的證據
+（打撈紀錄篩選與重播保護共用），手填值混入會污染判定。
+
+**只留還用得到的列**：每次回港（`captureShipObtained`）保留港內所有艦（含重複艦）、每條艦線
+（基礎形態，以 start2 快照查 `GameState.baseShipId`）的第一筆（`api_id` 最小，給缺
+`SortieLogRow.dropNew` 的舊打撈紀錄推算第一次入手）與 `manual` 列，其餘已拆解、餵掉或轟沈的列刪除。
+`api_id` 不重複使用，刪掉的艦不會再出現；名冊有任一筆 `api_id` 不合格或沒有 start2 快照時那次不清理。
+表的大小因此上限約為「港內艦數＋艦線數」，不隨遊玩時間增長。
 
 **master 三個關鍵欄位（皆已用真實 start2 驗證，見 `samples/start2-master.json`）**：
 

@@ -7,13 +7,14 @@
 //
 // 保留判定（由上而下，任一命中即保留）：
 //   1. pinned    ── 手動 ★ 釘選（涵蓋任何無法用規則描述的紀念場）
-//   2. newShip   ── 有 master ID＋首次 auto 觀測 event 順序可證明的首次持有掉落
+//   2. newShip   ── 打撈當下鎮守府沒有這條艦線的掉落（與面板 Drop 晶片、打撈紀錄同一判準）
 //   3. cleared   ── 斬殺（這場擊破了海域量表；SortieLogRow.cleared）
 //   4. eventBoss ── 活動海域（diff>0）的 boss 場（範圍較寬，可關）
 //   5. uncleared ── 所屬海域「目前尚未通關」＝攻略中，過程場也先全留（含索敵/routing 確認）
 //   6. recent    ── 以上皆非，但在裁剪窗內（最近 N 天，且保底最近 N 場）
 //   其餘 → prune（可裁剪）
 import type { ReplayRow, ShipObtainedRow, SortieLogRow } from './db';
+import { newShipDropKeys } from './drop-new-ship';
 import { DAY_MS } from './date-format';
 
 export type KeepReason = 'pinned' | 'newShip' | 'cleared' | 'eventBoss' | 'uncleared' | 'recent';
@@ -63,56 +64,18 @@ function isPositiveSafeInteger(value: unknown): value is number {
     return Number.isSafeInteger(value) && (value as number) > 0;
 }
 
-// 新船場：結算當下記下 dropNew 的列直接照用（與面板 Drop 晶片同一判準：打撈當下鎮守府沒有
-// 這條艦線）；缺 dropNew 的舊紀錄退回 firstOwnedDropKeys() 推算，只保護得到第一次入手那一場。
+// 新船場：與打撈紀錄的新船篩選共用 newShipDropKeys()（有 dropNew 照用，缺的舊列以艦線第一次
+// 入手推算），再換成整場出擊的 sortieKey。
 export function newShipSortieKeys(
     sorties: SortieLogRow[],
     shipObtained: ShipObtainedRow[],
+    baseOf: (masterId: number | undefined) => number | null,
 ): Set<number> {
+    const drops = sorties.filter(sortie => sortie.kind === 'battle' && !sortie.catchOnly);
+    const eventIds = newShipDropKeys(drops, shipObtained, baseOf);
     const keys = new Set<number>();
-    const legacy: SortieLogRow[] = [];
-    for (const sortie of sorties) {
-        if (typeof sortie.dropNew !== 'boolean') legacy.push(sortie);
-        else if (sortie.dropNew && sortie.kind === 'battle' && isPositiveSafeInteger(sortie.sortieKey)) {
-            keys.add(sortie.sortieKey);
-        }
-    }
-    for (const key of firstOwnedDropKeys(legacy, shipObtained)) keys.add(key);
-    return keys;
-}
-
-// 舊紀錄的「真正首次持有的新船」推算：每個 master ID 先取 api_id 最小的收藏紀錄（api_id 是艦實例的
-// 入手順序），再要求該筆是 auto 且具可靠 raw event ID。最後只關聯 observation 前、相同
-// dropMst、event ID 最大的 battle-result。任何舊欄位缺失或 baseline/manual 證據都不猜測。
-export function firstOwnedDropKeys(
-    sorties: SortieLogRow[],
-    shipObtained: ShipObtainedRow[],
-): Set<number> {
-    const firstOwnedByMst = new Map<number, ShipObtainedRow>();
-    for (const row of [...shipObtained].sort((left, right) => left.id - right.id)) {
-        if (!isPositiveSafeInteger(row.id) || !isPositiveSafeInteger(row.mst)
-            || firstOwnedByMst.has(row.mst)) continue;
-        firstOwnedByMst.set(row.mst, row);
-    }
-
-    // 單趟掃過 sorties，依 dropMst 分組（只收有首次持有紀錄的 mst），再於組內找 observedEventId 之前
-    // eventId 最大者；組內維持原順序，eventId 相同時仍留先出現者，與逐艦重掃整份 sorties 等價。
-    const keys = new Set<number>();
-    const byMst = new Map<number, SortieLogRow[]>();
-    for (const sortie of sorties) {
-        if (sortie.kind !== 'battle' || !isPositiveSafeInteger(sortie.eventId)
-            || sortie.dropMst === undefined || !firstOwnedByMst.has(sortie.dropMst)) continue;
-        const list = byMst.get(sortie.dropMst);
-        if (list) list.push(sortie); else byMst.set(sortie.dropMst, [sortie]);
-    }
-    for (const [mst, firstOwned] of firstOwnedByMst) {
-        if (firstOwned.source !== 'auto' || !isPositiveSafeInteger(firstOwned.observedEventId)) continue;
-        let nearest: SortieLogRow | undefined;
-        for (const sortie of byMst.get(mst) ?? []) {
-            if (sortie.eventId >= firstOwned.observedEventId) continue;
-            if (!nearest || sortie.eventId > nearest.eventId) nearest = sortie;
-        }
-        if (nearest) keys.add(nearest.sortieKey);
+    for (const sortie of drops) {
+        if (eventIds.has(sortie.eventId) && isPositiveSafeInteger(sortie.sortieKey)) keys.add(sortie.sortieKey);
     }
     return keys;
 }
@@ -120,7 +83,8 @@ export function firstOwnedDropKeys(
 // 決定每一場的去留。
 //   replays        ── db.replays 全量
 //   sorties        ── db.sorties 全量（提供 boss/cleared/dropMst，join by sortieKey）
-//   shipObtained   ── db.shipObtained 全量（缺 dropNew 的舊紀錄靠它推算首次持有）
+//   shipObtained   ── db.shipObtained 全量（缺 dropNew 的舊紀錄靠它推算艦線第一次入手）
+//   baseOf         ── master id → 基礎形態 master id（GameState.baseShipId）
 //   unclearedMaps  ── 目前尚未通關的海域字串集合（如 '61-5'），來自當前 GameState.mapGauges；
 //                     不在此集合＝已通關或該圖已不在 mapinfo（活動結束）→ 過程場可老化
 //   now            ── 現在時間（ms），裁剪窗基準
@@ -128,12 +92,13 @@ export function planRetention(
     replays: ReplayRow[],
     sorties: SortieLogRow[],
     shipObtained: ShipObtainedRow[],
+    baseOf: (masterId: number | undefined) => number | null,
     unclearedMaps: Set<string>,
     cfg: RetentionConfig,
     now: number,
 ): RetentionDecision[] {
     const agg = aggregateSorties(sorties);
-    const newShipKeys = cfg.protectNewShip ? newShipSortieKeys(sorties, shipObtained) : new Set<number>();
+    const newShipKeys = cfg.protectNewShip ? newShipSortieKeys(sorties, shipObtained, baseOf) : new Set<number>();
     const windowStart = now - cfg.keepRecentDays * DAY_MS;
 
     // 先算保護原因；未受保護者收集起來，之後套「最近 N 天／保底 N 場」。
@@ -173,11 +138,12 @@ export function computePrunableKeys(
     replays: ReplayRow[],
     sorties: SortieLogRow[],
     shipObtained: ShipObtainedRow[],
+    baseOf: (masterId: number | undefined) => number | null,
     unclearedMaps: Set<string>,
     cfg: RetentionConfig,
     now: number,
 ): number[] {
     return prunableSortieKeys(
-        planRetention(replays, sorties, shipObtained, unclearedMaps, cfg, now),
+        planRetention(replays, sorties, shipObtained, baseOf, unclearedMaps, cfg, now),
     );
 }

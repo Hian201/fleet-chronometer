@@ -1002,8 +1002,8 @@ export const shipsSection: OverviewSection = {
             copyWithFeedback(e.currentTarget as HTMLButtonElement, rosterCsv(visible, view(), renderCtx), t('ov.rsCopied')));
 
         // 手填入手日：只寫 source='manual'——絕不可寫成 'auto'，那是「首見觀測」的證據標記，
-        // utils/retention.ts firstOwnedDropKeys 只認 auto＋observedEventId 來判定「新船場」，
-        // 手填值混進去會污染重播保留判定。同理不補 observedEventId（手填無事件序可依據）。
+        // utils/drop-new-ship.ts 只認 auto 來推算舊打撈紀錄的新船（打撈紀錄篩選與重播保護共用），
+        // 手填值混進去會污染判定。同理不補 observedEventId（手填無事件序可依據）。
         tableEl.addEventListener('change', async e => {
             const input = (e.target as HTMLElement).closest<HTMLInputElement>('input[data-ship-date]');
             if (!input) return;

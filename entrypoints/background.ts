@@ -561,7 +561,9 @@ async function postProcessEvent(event: ApiEventRow & { id: number }): Promise<vo
   await step('item-use', () => captureItemUse(db, { id, ts, path, req, api }));
   await step('quest-seen', () => captureQuestSeen(db, { id, ts, path, api }));
   await step('senka', () => captureSenkaRanking(db, { id, ts, path, api }));
-  if (path === 'api_port/port') await step('ship-obtained', () => captureShipObtained(db.shipObtained, id, ts, api));
+  if (path === 'api_port/port') {
+    await step('ship-obtained', async () => captureShipObtained(db.shipObtained, id, ts, api, await shipBaseLookup()));
+  }
   // 收到 kc:live 的頁面會立刻重讀上面這些表，所以寫完才廣播。
   // 面板未開啟時沒有 runtime receiver 是正常情況，維持既有的 best-effort broadcast。
   browser.runtime.sendMessage({ type: 'kc:live', id, ts, path, ...(timing ? { timing } : {}) }).catch(() => { });
@@ -709,6 +711,24 @@ async function scheduleAlarms(api: any, eventId: number) {
     console.warn('[Fleet Chronometer] 士氣回復相位推估失敗', e);
   }
   for (const alarm of await condAlarmPlan()) await browser.alarms.create(alarm.name, { when: alarm.when });
+}
+
+// 入手紀錄清理用的艦線查詢（GameState.baseShipId）。start2 快照只在登入時換，依快照時間快取，
+// 避免每次回港都重建整份主檔；沒有快照或解析失敗時回 null，清理就跳過。
+let shipBaseCache: { ts: number; baseOf: (masterId: number | undefined) => number | null } | null = null;
+async function shipBaseLookup(): Promise<((masterId: number | undefined) => number | null) | null> {
+  const master = await db.snapshot.get('api_start2/getData');
+  if (!master) return null;
+  if (shipBaseCache?.ts !== master.ts) {
+    const state = new GameState();
+    try {
+      state.applyEvent(master.path, master.api, master.req, master.ts);
+    } catch {
+      return null;
+    }
+    shipBaseCache = { ts: master.ts, baseOf: masterId => state.baseShipId(masterId) };
+  }
+  return shipBaseCache.baseOf;
 }
 
 /**

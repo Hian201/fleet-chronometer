@@ -15,10 +15,7 @@
 //      基準線、`'manual'`＝玩家手填）代表這艘船進鎮守府那一刻本擴充沒看到，**沒有任何
 //      一筆打撈紀錄能是它的入手來源**，故該基礎形態的所有打撈一律非新船。不猜。
 //
-// ⚠️ **與 `retention.ts` 的 `firstOwnedDropKeys()` 是兩支，別合併**：那支決定「這場重播
-// 要不要永久保護不被裁剪」，錯了會刪掉再也拿不回來的原始封包，故刻意嚴格（要求
-// `observedEventId` 這種精確錨點、對不上寧可不保護）。本支只決定清單怎麼篩，錯了重新
-// 篩一次就好，故可以用時間錨點涵蓋到更多真實情況（含匯入的歷史紀錄）。
+// 重播保留的新船保護（retention.ts newShipSortieKeys）也走這支，確保兩邊一致。
 import type { ShipObtainedRow, SortieLogRow } from './db';
 
 function isPositiveSafeInteger(value: unknown): value is number {
