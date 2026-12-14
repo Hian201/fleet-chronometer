@@ -8,7 +8,7 @@
 
 ## 1. 現況與弱點
 
-本專案在遊戲框的 MAIN world 對 `window.axios` 登記一個回應攔截器，只讀回應副本、原封不動交還，不取代 `fetch`、`XMLHttpRequest` 或任何原生物件。這是同類瀏覽器擴充裡干涉最小的做法，代價是依賴遊戲把 axios 放在全域、且用預設實例送請求。
+本專案在遊戲框的 MAIN world 對 `window.axios` 登記一個回應攔截器，只讀回應副本、原封不動交還，不取代 `fetch`、`XMLHttpRequest` 或任何原生物件。這是同類瀏覽器擴充裡干涉最小的做法，代價是依賴遊戲把 axios 放在全域、且用預設實例送請求。KC3Kai 不用 DevTools 的模式也是這個做法（第 3 節），下表中它與本專案同欄、DevTools 模式則屬最右欄。兩者都原樣交還回應，同時登記時依 axios 的登記順序各自執行，互不影響。
 
 | 遊戲可能的改法 | 本專案（axios 攔截器） | 掛鉤 XHR 的工具 | DevTools／偵錯 API／代理 |
 |---|---|---|---|
@@ -36,9 +36,16 @@ axios 1.7 起支援 fetch 送出，但瀏覽器預設仍優先用 XHR，要另�
 | 甲ブラウザ（MIT） | `yukikuri/koubrowser` d98ef7e（2026-11-08） | `src/preload/xhr-hook.ts` | 存下原本的 `window.XMLHttpRequest`，以繼承它的子類別整個取代；覆寫 `open`／`send` 記下網址與請求內容，以 `addEventListener('loadstart'/'loadend')` 讀取，最後呼叫原本的方法。 |
 | poi（MIT） | `poooi/poi` 7250299（2026-10-26） | `assets/js/xhr-hack.js` | 同樣以子類別取代 `window.XMLHttpRequest`，用 `xhrHacked` 旗標避免重複安裝，並提供 `hackXhr(win)` 處理子框。另替 `response`／`responseText`／`responseXML` 加上 setter，可把遊戲讀到的回應換掉，能力超出觀察。 |
 | 秋津洲の目（閉源） | v3.0.4（2026-11-05 分析） | — | 直接改 `XMLHttpRequest.prototype.send`，影響頁面所有 XHR 實例；另有對外傳送資料。 |
-| KC3Kai（MIT） | `KC3Kai/KC3Kai` db1e102（2026-10-17） | `src/library/modules/Network.js`、`src/library/objects/Request.js` | 不碰頁面。以 `devtools_page` 掛 `chrome.devtools.network.onRequestFinished`，用 `getContent` 讀回應；程式註解記錄 Chromium 74 起偶爾拿到空內容。 |
+| KC3Kai（MIT） | `KC3Kai/KC3Kai` b58b938（35.9.1，2026-12-14 讀取） | `src/library/modules/Network.js`、`src/library/objects/Request.js`、`src/library/injections/kcs2.js`、`src/library/injections/axios_injectable.js`、`src/library/modules/Service.js` | 依面板位置設定分兩種模式：DevTools 模式以 `getContent` 讀回應，不碰頁面；其他模式在頁面對 `window.axios` 登記 response interceptor。細節見表下說明。 |
 | ElectronicObserver（MIT） | `ElectronicObserverEN/ElectronicObserver` 39acd4c（2026-11-11） | `ElectronicObserver/Observer/APIObserver.cs`、`Browser/WebView2Browser/WebView2ViewModel.cs` | 以 Titanium 在本機開代理伺服器並解密 HTTPS，內建 WebView2 以 `--proxy-server` 走這個代理。 |
 | 艦これウィジェット（無授權條款） | v4.9.0（2026-11-05 分析） | — | `webRequest` 只讀請求與完成時點，回應部分靠截圖 OCR；不注入頁面。 |
+
+KC3Kai 的兩種模式由設定 `pan_host` 決定（預設 `devtools`），只有設定選定的那個面板處理封包（`KC3GameTab.isHost()`），兩種來源最後都交給 `Network.js` 同一個 `received()` 處理：
+
+- **DevTools 模式**：以 `devtools_page` 掛 `chrome.devtools.network.onRequestFinished`，用 `getContent` 讀回應。`Request.js` 的註解記錄 Chromium 74 起偶爾拿到空內容。
+- **其他模式**（`embed`、`popup` 等）：遊戲框的 content script `kcs2.js` 以 `<script src>` 把 `axios_injectable.js` 注入頁面；該腳本每秒輪詢，等到 `window.axios` 出現才以 `axios.interceptors.response.use` 登記，不改 XHR、`fetch` 或其他原生物件，設定切換時以 `eject` 即時移除。成功時讀 `response.data`（不是字串就補上 `svdata=` 前綴重組），失敗時送出狀態與空本體；兩種情況都原樣交還回應或原樣 reject。資料以 `window.postMessage`（目標為本框來源）交給 `kcs2.js`，請求內容原樣附上，包含 `api_token`；`kcs2.js` 只收 `event.source === window` 的訊息，再以 `chrome.runtime.sendMessage`（`identifier: "kc3_panel"`、`action: "kcsapi"`）轉給面板，面板只收自己遊戲分頁送來的，經 `toHar()` 轉成 HAR 形狀後處理。
+- **非 API 資源**（非 DevTools 模式）：語音、部分音效、家具、大破演出與 gadget 伺服器的請求，由 background `Service.js` 以 `webRequest.onCompleted`／`onErrorOccurred` 只讀網址、狀態、IP 與 `content-length`，以 `action: "resource"` 送給面板；不讀回應內容。
+- `axios_injectable.js` 另有選用的 request interceptor（設定 `rv_enabled`），對出擊、遠征、解體、近代化改修請求依條件跳出確認，使用者可取消請求。程式中沒有偵測或迴避其他擴充的處理。
 
 ## 4. 掛鉤 XHR 的衝突機制
 
@@ -78,9 +85,9 @@ axios 1.7 起支援 fetch 送出，但瀏覽器預設仍優先用 XHR，要另�
 
 | 方式 | 優點 | 代價 |
 |---|---|---|
-| A. DevTools 擷取（`devtools_page` + `getContent`） | 不碰頁面；XHR、fetch 都抓得到；不需新增權限；與 KC3Kai 用同一套 API，可並存 | 遊戲分頁須開著 DevTools；視窗適應可停靠，獨立視窗只能用分離的 DevTools 視窗 |
+| A. DevTools 擷取（`devtools_page` + `getContent`） | 不碰頁面；XHR、fetch 都抓得到；不需新增權限；與 KC3Kai 的 DevTools 模式用同一套 API，可並存 | 遊戲分頁須開著 DevTools；視窗適應可停靠，獨立視窗只能用分離的 DevTools 視窗 |
 | B. 偵錯 API（`chrome.debugger`） | 不碰頁面；不需開 DevTools | Chrome 文件明列 `debugger` 不能設為選用權限，安裝時即出現強烈權限警告；連線期間瀏覽器顯示偵錯中的橫幅；遊戲框是跨網域子框，需另行連線；商店審查較嚴 |
-| C. 頁面內同時包住 XHR 與 fetch（寫法見第 9 節） | 不需開 DevTools、不需新權限；平常可不安裝 | 違反硬約束 1；可能使 KC3Kai 的 `getContent` 變空（第 4 節第 7 點）；易被偵測 |
+| C. 頁面內同時包住 XHR 與 fetch（寫法見第 9 節） | 不需開 DevTools、不需新權限；平常可不安裝 | 違反硬約束 1；可能使 KC3Kai DevTools 模式的 `getContent` 變空（第 4 節第 7 點）；易被偵測 |
 | D. Firefox `filterResponseData` | 頁面察覺不到；不需開 DevTools | 只限 Firefox；回應流經擴充，出錯會影響遊戲；需網站權限（第 6 節） |
 | E. 本機代理 | 最徹底 | 瀏覽器擴充做不到 |
 
