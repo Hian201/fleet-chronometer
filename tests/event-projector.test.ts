@@ -123,28 +123,30 @@ function mockBattleInfo(): NonNullable<GameState['battleInfo']> {
     };
 }
 
-function mockTables(): EventProjectorTables & {
-    sorties: EventProjectorTables['sorties'] & { get: ReturnType<typeof vi.fn>; put: ReturnType<typeof vi.fn>; update: ReturnType<typeof vi.fn>; filter: ReturnType<typeof vi.fn> };
+function mockTables(rows: SortieLogRow[] = []): EventProjectorTables & {
+    sorties: EventProjectorTables['sorties'] & { get: ReturnType<typeof vi.fn>; put: ReturnType<typeof vi.fn>; update: ReturnType<typeof vi.fn> };
     factory: { put: ReturnType<typeof vi.fn> };
     replays: EventProjectorTables['replays'] & { get: ReturnType<typeof vi.fn>; put: ReturnType<typeof vi.fn> };
     expeditions: { put: ReturnType<typeof vi.fn> };
     materialUse: { put: ReturnType<typeof vi.fn> };
     sortieBills: { put: ReturnType<typeof vi.fn> };
 } {
-    const sorties: SortieLogRow[] = [];
+    const sorties: SortieLogRow[] = [...rows];
     return {
         sorties: {
             get: vi.fn().mockResolvedValue(undefined),
             put: vi.fn().mockResolvedValue(undefined),
             update: vi.fn().mockResolvedValue(1),
-            where: vi.fn((index: 'sortieKey') => ({
+            where: vi.fn((index: 'sortieKey' | 'ts') => ({
                 equals: (value: number) => ({
                     toArray: async () => sorties.filter(sortie => sortie[index] === value),
                 }),
-            })),
-            filter: vi.fn((predicate: (sortie: SortieLogRow) => boolean) => ({
-                toArray: async () => sorties.filter(predicate),
-            })),
+                aboveOrEqual: (value: number) => ({
+                    filter: (predicate: (sortie: SortieLogRow) => boolean) => ({
+                        toArray: async () => sorties.filter(sortie => sortie[index] >= value).filter(predicate),
+                    }),
+                }),
+            })) as EventProjectorTables['sorties']['where'],
         },
         factory: { put: vi.fn().mockResolvedValue(undefined) },
         replays: { get: vi.fn().mockResolvedValue(undefined), put: vi.fn().mockResolvedValue(undefined) },
@@ -682,7 +684,7 @@ describe('EventProjector state-only 模式', () => {
 
         expect(tables.sorties.put).not.toHaveBeenCalled();
         expect(tables.sorties.get).not.toHaveBeenCalled();
-        expect(tables.sorties.filter).not.toHaveBeenCalled();
+        expect(tables.sorties.where).not.toHaveBeenCalled();
         expect(tables.sorties.update).not.toHaveBeenCalled();
         expect(tables.factory.put).not.toHaveBeenCalled();
         expect(tables.replays.put).not.toHaveBeenCalled();
@@ -741,14 +743,11 @@ describe('EventProjector 寫入失敗傳播', () => {
     });
 
     it('sorties clear update 失敗時 reject', async () => {
-        const tables = mockTables();
         const boss: SortieLogRow = {
             eventId: 9, sortieKey: 1, ts: 1_726_000_000_002, map: '6-5', node: 42, boss: true,
             kind: 'battle', rank: 'S', seiku: 1, enemyIds: [], enemyIdsEscort: [], drop: null, taiha: false,
         };
-        tables.sorties.filter.mockImplementation((predicate: (sortie: SortieLogRow) => boolean) => ({
-            toArray: async () => [boss].filter(predicate),
-        }));
+        const tables = mockTables([boss]);
         const failure = new Error('sorties update failure');
         tables.sorties.update.mockRejectedValue(failure);
         const projector = new EventProjector({ state: new GameState(), tables });
@@ -809,14 +808,11 @@ describe('EO 擊破前後的真封包', () => {
     });
 
     it('前後兩筆 mapinfo 依序投影時，把 6-5 最近一場 Boss 戰標為擊破', async () => {
-        const tables = mockTables();
         const boss: SortieLogRow = {
             eventId: 9, sortieKey: 1, ts: 1_726_000_000_002, map: '6-5', node: 42, boss: true,
             kind: 'battle', rank: 'S', seiku: 1, enemyIds: [], enemyIdsEscort: [], drop: null, taiha: false,
         };
-        tables.sorties.filter.mockImplementation((predicate: (sortie: SortieLogRow) => boolean) => ({
-            toArray: async () => [boss].filter(predicate),
-        }));
+        const tables = mockTables([boss]);
         const projector = new EventProjector({ state: new GameState(), tables });
         await projector.project(row(1, 'api_get_member/mapinfo', before));
         expect(tables.sorties.update).not.toHaveBeenCalled();
@@ -824,6 +820,37 @@ describe('EO 擊破前後的真封包', () => {
         await projector.project(row(3, 'api_get_member/mapinfo', after));
         expect(tables.sorties.update).toHaveBeenCalledTimes(1);
         expect(tables.sorties.update).toHaveBeenCalledWith(9, { cleared: true, clearedBy: 'mapinfo' });
+    });
+
+    it('斬殺後備只看最近一次觀測未擊破之後的場次，且戰鬥當下已判定者不覆標', async () => {
+        const base: SortieLogRow = {
+            eventId: 0, sortieKey: 1, ts: 0, map: '6-5', node: 42, boss: true,
+            kind: 'battle', rank: 'S', seiku: 1, enemyIds: [], enemyIdsEscort: [], drop: null, taiha: false,
+        };
+        const seen = 1_726_000_000_001;
+        const older = { ...base, eventId: 7, ts: seen - 1 };
+        const earlier = { ...base, eventId: 8, ts: seen + 1 };
+        const latest = { ...base, eventId: 9, ts: seen + 2 };
+        const otherMap = { ...base, eventId: 10, ts: seen + 3, map: '6-4' };
+
+        const tables = mockTables([older, earlier, latest, otherMap]);
+        const projector = new EventProjector({ state: new GameState(), tables });
+        await projector.project(row(1, 'api_get_member/mapinfo', before));
+        await projector.project(row(3, 'api_get_member/mapinfo', after));
+        expect(tables.sorties.update).toHaveBeenCalledTimes(1);
+        expect(tables.sorties.update).toHaveBeenCalledWith(9, { cleared: true, clearedBy: 'mapinfo' });
+
+        const decided = mockTables([{ ...earlier, cleared: true, clearedBy: 'battle' }, latest]);
+        const second = new EventProjector({ state: new GameState(), tables: decided });
+        await second.project(row(1, 'api_get_member/mapinfo', before));
+        await second.project(row(3, 'api_get_member/mapinfo', after));
+        expect(decided.sorties.update).not.toHaveBeenCalled();
+
+        const onlyOlder = mockTables([older, otherMap]);
+        const third = new EventProjector({ state: new GameState(), tables: onlyOlder });
+        await third.project(row(1, 'api_get_member/mapinfo', before));
+        await third.project(row(3, 'api_get_member/mapinfo', after));
+        expect(onlyOlder.sorties.update).not.toHaveBeenCalled();
     });
 });
 

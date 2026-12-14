@@ -20,14 +20,20 @@ import { COND_ALARM_RE, planCondAlarms, type CondAlarm } from '@/utils/cond-alar
 import { learnCondPhaseAtPort, readCondPhase } from '@/utils/cond-phase-store';
 import { GameState } from '@/utils/state';
 import { pruneRawEventsBefore } from '@/utils/event-pruning';
-import { KcsapiResultError, parseKcsapiResponse, SENSITIVE_REQUEST_KEYS } from '@/utils/kcsapi';
+import { KcsapiResultError, parseKcsapiResponse, sanitizeFormRequestBody, sanitizeRequestFields } from '@/utils/kcsapi';
 import { captureResources } from '@/utils/resource-capture';
 import { captureQuestObserved } from '@/utils/quest-observed';
 import { captureItemUse } from '@/utils/item-use-capture';
 import { captureQuestSeen } from '@/utils/quest-seen';
 import { captureSenkaRanking } from '@/utils/senka-store';
 import { captureShipObtained } from '@/utils/ship-obtained';
+import { lookupNdockTime } from '@/utils/ndock-time';
 import { replyWhenSettled } from '@/utils/runtime-reply';
+import { KC_API_INVALID_CAPTURE_ID, KC_API_PERSIST_FAILED } from '@/utils/runtime-message';
+import {
+  MSG_POST_PROCESS_SKIPS, POST_PROCESS_SKIP_META_KEY, mergePostProcessSkip, runPostProcessStep,
+  type SkippedPostProcessStep,
+} from '@/utils/post-process-step';
 import { parseCaptureTiming, wallNow, type CaptureTiming } from '@/utils/capture-timing';
 import { MSG_MAP_LABELS, MSG_MAP_RESOURCE, mergeMapLabelRow, parseMapResourceMessage } from '@/utils/map-labels';
 import { parseMapInfo } from '@/utils/map-resource';
@@ -114,17 +120,42 @@ async function scheduleMissionNotice(deckId: number, completeAt: number, notific
   }
 }
 
-// ingestEvent() 失敗時的回覆內容：sender 只需要知道「這筆結束了」，錯誤本身留在 SW console。
-// 回覆只表示處理已結束；錯誤留在 SW console，避免將 rejected promise 交給訊息通道。
-function reportIngestFailure(error: unknown): undefined {
-  console.error('[Fleet Chronometer] ingestEvent 失敗', error);
-  return undefined;
+// ingestEvent() 只在 raw event 保存失敗時 reject：回覆 persist-failed 讓 bridge 以同一個
+// envelope 重送一次。錯誤本身留在 SW console，不把 rejected promise 交給訊息通道。
+function reportIngestFailure(error: unknown) {
+  console.error('[Fleet Chronometer] 保存原始事件失敗', error);
+  return { error: KC_API_PERSIST_FAILED };
+}
+
+// 後處理略過一個步驟：彙整進 db.meta 讓面板提示玩家（硬約束 4），並通知已開的面板重讀。
+// 記錄本身失敗只寫 console，不影響事件處理。
+async function recordSkippedStep(skipped: SkippedPostProcessStep, error: unknown) {
+  console.warn('[Fleet Chronometer] 後處理略過步驟', skipped.path, skipped.step, error);
+  try {
+    await db.transaction('rw', db.meta, async () => {
+      const current = await db.meta.get(POST_PROCESS_SKIP_META_KEY);
+      const entries = current?.key === POST_PROCESS_SKIP_META_KEY ? current.entries : [];
+      const now = Date.now();
+      await db.meta.put({
+        key: POST_PROCESS_SKIP_META_KEY,
+        entries: mergePostProcessSkip(entries, skipped, now),
+        updatedAt: now,
+      });
+    });
+    browser.runtime.sendMessage({ type: MSG_POST_PROCESS_SKIPS }).catch(() => { });
+  } catch (recordError) {
+    console.warn('[Fleet Chronometer] 無法記錄略過的步驟', recordError);
+  }
 }
 
 export default defineBackground(() => {
   // recovery 立即啟動，但下方 listener 不等待它完成才註冊，避免 SW 剛被喚醒時漏接訊息。
   // listener 交進來的 ingestion 會在 lifecycle queue 中等待 recoveryPromise。
-  const ingestionLifecycle = new BackgroundIngestionLifecycle({ db, postProcess: postProcessEvent });
+  const ingestionLifecycle = new BackgroundIngestionLifecycle(
+    { db, postProcess: postProcessEvent },
+    // 排空停在某筆可重試的失敗：該筆留在 pending，下一次收件或 SW 重啟再試。
+    error => console.warn('[Fleet Chronometer] 後處理暫停，稍後重試', error),
+  );
 
   // ── 事件攝入單一入口（provider 合約邊界）──────────────────
   // 所有封包來源交件的唯一窗口：先等 recovery，再由既有 Batch 2.3 狀態機保存 raw event、
@@ -297,6 +328,13 @@ export default defineBackground(() => {
       });
     }
     if (msg?.type !== 'kc:api') return;
+    // 沒有 captureId 的事件不會被排空處理，存進去就會永遠停在 pending；bridge 一律帶 UUID。
+    // 不在這裡補號：回覆中斷後重送會拿到不同的號碼而重複寫入。
+    if (typeof msg.captureId !== 'string' || !msg.captureId.trim()) {
+      console.warn('[Fleet Chronometer] kc:api 缺少 captureId，拒絕此筆', msg.path);
+      sendResponse({ error: KC_API_INVALID_CAPTURE_ID });
+      return;
+    }
     const bgRecv = wallNow();
     // 新 bridge 交原始文字，讓大型封包在 service worker 解析，避開遊戲 renderer 主執行緒。
     // 保留舊 bridge 的 api object 相容路徑，擴充重新載入後尚未 F5 的既有遊戲分頁不會漏事件。
@@ -325,18 +363,17 @@ export default defineBackground(() => {
     // 靠 URLSearchParams 解析 req 字串的單點防線——若日後某個請求體格式跳脫這個假設而
     // 讓 token 漏網，這裡是 ingestEvent()（唯一持久化入口）前最後也是唯一的第二道關卡，
     // 不管 req 從哪個 provider、以什麼路徑送進來都會被擋下，不信任上游已經處理乾淨。
-    // 字串型 req（表單原文）也先解析成欄位再剝，否則 delete 對字串無效、token 會原樣落地。
+    // 字串型 req（表單原文）也先解析成欄位再剝，否則 delete 對字串無效、token 會原樣落地；
+    // 不是表單格式的內容整份捨棄（utils/kcsapi.ts sanitizeRequestFields）。
     const req = (typeof msg.req === 'string'
-      ? Object.fromEntries(new URLSearchParams(msg.req))
-      : msg.req && typeof msg.req === 'object' ? { ...msg.req } : msg.req) as Record<string, string>;
-    if (req) {
-      for (const key of SENSITIVE_REQUEST_KEYS) delete req[key];
-    }
-    // ingestion 完成後才回覆；訊息通道必須保持開啟，
-    // 這裡刻意讓通道開到寫入結束：SW 若在寫入途中被回收，通道會以錯誤關閉，bridge 的
-    // sendKcApiRuntimeMessageWithRetry 便會用同一個 envelope 重試一次，而不是靜靜掉一筆封包；
+      ? sanitizeFormRequestBody(msg.req)
+      : msg.req && typeof msg.req === 'object'
+        ? sanitizeRequestFields(Object.entries(msg.req))
+        : msg.req) as Record<string, string>;
+    // raw event 保存後才回覆，訊息通道保持開啟到那時：SW 若在寫入途中被回收，通道以錯誤
+    // 關閉；保存失敗則回覆 persist-failed。兩種情況 bridge 都用同一個 envelope 重試一次，
     // captureId 相同，重複由既有 unique index 去重，不會產生第二筆 raw event。
-    // ingestion 本身失敗（例如寫入被拒）仍只記錄不重試，與既有行為一致。
+    // 後處理失敗不影響回覆：事件已落地，由排空流程重試。
     return replyWhenSettled(
       ingestEvent({
         ts: msg.ts,
@@ -360,7 +397,7 @@ export default defineBackground(() => {
       const deckId = Number(MISSION_ALARM_RE.exec(a.name)?.[1]);
       if (deckId) await db.notified.put({ deckId, completeAt: a.scheduledTime + EARLY_MS, ts: Date.now() });
       await notifyNow(a.name);
-    })();
+    })().catch(error => console.warn('[Fleet Chronometer] 鬧鐘通知失敗', a.name, error));
   });
 
   if (DEV_BUILD) void browser.alarms.getAll().then(console.log);
@@ -512,67 +549,77 @@ async function postProcessEvent(event: ApiEventRow & { id: number }): Promise<vo
   const api = event.api as any;   // 合約保證為解析後的 api_data；此處為欄位存取放寬型別
   const timing = takeTiming(event.captureId);
   if (timing) timing.live = wallNow();
+  // 每個步驟各自隔離（硬約束 4）：暫時性 IndexedDB 錯誤整筆退回 pending，
+  // 其他錯誤只略過該步驟並記入面板提示，其餘步驟照常執行。
+  const step = (name: string, work: () => unknown) => runPostProcessStep(name, path, work, recordSkippedStep);
   // 母港快照：獨立於 M6 裁剪，撐過完全解除安裝再重裝（見 utils/db.ts SnapshotRow）。
-  if (SNAPSHOT_PATHS.has(path)) await db.snapshot.put({ path, ts, api, req, eventId: id });
+  if (SNAPSHOT_PATHS.has(path)) await step('snapshot', () => db.snapshot.put({ path, ts, api, req, eventId: id }));
   // 資源時間序列＋活動特殊時間點。與 snapshot 同層（不需 GameState、面板沒開也要累積），
   // 全部 put/add-if-absent，故 recovery 重跑同一筆事件不會重複記錄（見 utils/resource-capture.ts）。
-  await captureResources(db, { id, ts, path, api });
-  await captureQuestObserved(db, { id, ts, path, req, api });
-  await captureItemUse(db, { id, ts, path, req, api });
-  await captureQuestSeen(db, { id, ts, path, api });
-  await captureSenkaRanking(db, { id, ts, path, api });
-  if (path === 'api_port/port') await captureShipObtained(db.shipObtained, id, ts, api);
+  await step('resources', () => captureResources(db, { id, ts, path, api }));
+  await step('quest-observed', () => captureQuestObserved(db, { id, ts, path, req, api }));
+  await step('item-use', () => captureItemUse(db, { id, ts, path, req, api }));
+  await step('quest-seen', () => captureQuestSeen(db, { id, ts, path, api }));
+  await step('senka', () => captureSenkaRanking(db, { id, ts, path, api }));
+  if (path === 'api_port/port') await step('ship-obtained', () => captureShipObtained(db.shipObtained, id, ts, api));
   // 收到 kc:live 的頁面會立刻重讀上面這些表，所以寫完才廣播。
   // 面板未開啟時沒有 runtime receiver 是正常情況，維持既有的 best-effort broadcast。
   browser.runtime.sendMessage({ type: 'kc:live', id, ts, path, ...(timing ? { timing } : {}) }).catch(() => { });
   // M6 事件裁剪：登入封包（start2）到達 = 遊戲即將重送全量狀態，更早的事件可安全清除
-  if (path === 'api_start2/getData') await pruneEvents(id);
+  if (path === 'api_start2/getData') await step('prune', () => pruneEvents(id));
   // 超長單一 session（不重登）保險裁剪：不等 start2，events 數量過大就主動修剪一次。
   // 只在每 200 筆檢查一次，避免每筆都查 count() 的開銷。
-  if (id % 200 === 0) await pruneIfOversized();
-  if (path === 'api_port/port') await scheduleAlarms(api, id);
+  if (id % 200 === 0) await step('prune-oversized', () => pruneIfOversized());
+  if (path === 'api_port/port') await step('port-alarms', () => scheduleAlarms(api, id));
   // 遠征發出：提前 1 分鐘通知
   if (path === 'api_req_mission/start' && api?.api_complatetime) {
-    await scheduleMissionNotice(
+    await step('mission-notice', () => scheduleMissionNotice(
       Number(req?.api_deck_id),
       api.api_complatetime,
       createEventNotificationId(id, 'mission-start'),
-    );
+    ));
   }
   // 手動終止遠征（強制回港）：新回港時間不足 1 分鐘則立即通知；去重見 scheduleMissionNotice
   if (path === 'api_req_mission/return_instruction' && api?.api_mission?.[2]) {
-    await scheduleMissionNotice(
+    await step('mission-notice', () => scheduleMissionNotice(
       Number(req?.api_deck_id),
       api.api_mission[2],
       createEventNotificationId(id, 'mission-return-instruction'),
-    );
+    ));
   }
   // 入渠開始：nyukyo/start 回應不含修理時間，須從艦船的 api_ndock_time 取得。
   // 高速修復（バケツ, api_highspeed=1）為即時完成，不需排程。
+  // 完成時刻從事件自身的時間起算：事件可能在發生後才處理（排空重試、SW 重啟），以處理當下
+  // 起算會晚報；已過期就不排。之後的 ndock／母港封包會再以伺服器完成時刻校正。
   if (path === 'api_req_nyukyo/start' && req?.api_highspeed !== '1') {
-    const ndockMs = api?.api_ndock_time || await lookupNdockTime(Number(req?.api_ship_id));
-    if (ndockMs > 0) {
-      await browser.alarms.create(`入渠ドック${req?.api_ndock_id} 修理完了`, { when: Date.now() + ndockMs });
-    }
+    await step('ndock-alarm', async () => {
+      const ndockMs = api?.api_ndock_time || await lookupNdockTime(db, Number(req?.api_ship_id), id);
+      const when = ts + ndockMs;
+      if (ndockMs > 0 && when > Date.now()) {
+        await browser.alarms.create(`入渠ドック${req?.api_ndock_id} 修理完了`, { when });
+      }
+    });
   }
   // 入渠渠位快照（進入渠畫面或一般入渠後遊戲送出，samples/ndock-in-dock.json）：以伺服器完成時刻校正鬧鐘。
   if (path === 'api_get_member/ndock' && Array.isArray(api)) {
-    for (const [i, n] of api.entries()) {
-      const dockId = Number(n?.api_id) || i + 1;
-      const name = `入渠ドック${dockId} 修理完了`;
-      if (Number(n?.api_state) > 0 && Number(n?.api_complete_time) > 0) {
-        await browser.alarms.create(name, { when: Number(n.api_complete_time) });
-      } else {
-        await browser.alarms.clear(name);
+    await step('ndock-alarm', async () => {
+      for (const [i, n] of api.entries()) {
+        const dockId = Number(n?.api_id) || i + 1;
+        const name = `入渠ドック${dockId} 修理完了`;
+        if (Number(n?.api_state) > 0 && Number(n?.api_complete_time) > 0) {
+          await browser.alarms.create(name, { when: Number(n.api_complete_time) });
+        } else {
+          await browser.alarms.clear(name);
+        }
       }
-    }
+    });
   }
   // 入渠途中用高速修復材：當下已完成，撤掉原本排好的完成通知（api_ndock_id 依據見 state.ts 同名分支）。
   if (path === 'api_req_nyukyo/speedchange' && req?.api_ndock_id) {
-    await browser.alarms.clear(`入渠ドック${req.api_ndock_id} 修理完了`);
+    await step('ndock-alarm', () => browser.alarms.clear(`入渠ドック${req.api_ndock_id} 修理完了`));
   }
   if (path === 'api_req_nyukyo/start' || path === 'api_req_nyukyo/speedchange' || path === 'api_get_member/ndock') {
-    await rescheduleCondAlarms();
+    await step('cond-alarms', () => rescheduleCondAlarms());
   }
 }
 
@@ -619,14 +666,6 @@ async function pruneIfOversized() {
     console.error('[Fleet Chronometer] pruneIfOversized 失敗', e);
     throw e;
   }
-}
-
-// 從最近一次母港封包查該艦的修復所需毫秒數（nyukyo/start 回應本身不帶）
-async function lookupNdockTime(shipId: number): Promise<number> {
-  if (!shipId) return 0;
-  const port: any = await db.events.where('path').equals('api_port/port').last();
-  const ship = port?.api?.api_ship?.find((s: any) => s.api_id === shipId);
-  return Number(ship?.api_ndock_time ?? 0);
 }
 
 async function scheduleAlarms(api: any, eventId: number) {

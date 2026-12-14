@@ -33,9 +33,16 @@ function isBeforeCutoff(event: Pick<ApiEventRow, 'id'>, cutoff: number): event i
         && event.id < cutoff;
 }
 
+type PruneCandidate = Pick<ApiEventRow, 'id' | 'path' | 'postProcessState'>;
+
+// 後處理尚未完成的事件：面板投影可能已推進游標越過它，但背景副作用還沒做完，刪掉就再也補不回。
+// 無 postProcessState 的歷史列維持既有規則。
+const isUnfinished = (event: PruneCandidate) =>
+    event.postProcessState === 'pending' || event.postProcessState === 'processing';
+
 // 純函式：集中候選範圍與所有保護規則，測試不需要載入 WXT service worker。
 export function planRawEventPrune(
-    events: Array<Pick<ApiEventRow, 'id' | 'path'>>,
+    events: PruneCandidate[],
     wantedEventIds: Iterable<number>,
     cutoff: number,
     metadata: DatabaseMetaRow | undefined,
@@ -47,6 +54,7 @@ export function planRawEventPrune(
 
     const candidates = events.filter(event => isBeforeCutoff(event, cutoff));
     const protectedEventIds = new Set<number>(wantedEventIds);
+    for (const event of candidates) if (isUnfinished(event)) protectedEventIds.add(event.id);
     for (const [path, count] of Object.entries(KEEP_RECENT)) {
         candidates
             .filter(event => event.path === path)
@@ -106,10 +114,13 @@ export async function pruneRawEventsBefore(
         };
     }
 
-    // 逐筆只留 id／path：完整封包（含 start2／port）不整批常駐 service worker 記憶體。
-    const events: Array<Pick<ApiEventRow, 'id' | 'path'>> = [];
+    // 逐筆只留 id／path／處理狀態：完整封包（含 start2／port）不整批常駐 service worker 記憶體。
+    // 裁剪只在背景後處理中執行，與收件共用序列 queue，讀取到刪除之間範圍內的處理狀態不會改變。
+    const events: PruneCandidate[] = [];
     const [, wanted] = await Promise.all([
-        database.events.where('id').below(cutoff).each(row => { events.push({ id: row.id, path: row.path }); }),
+        database.events.where('id').below(cutoff).each(row => {
+            events.push({ id: row.id, path: row.path, postProcessState: row.postProcessState });
+        }),
         database.wanted.toArray(),
     ]);
     const plan = planRawEventPrune(events, wanted.map(row => row.eventId), cutoff, metadata);

@@ -1,6 +1,6 @@
 import {
     getKcsapiPath,
-    SENSITIVE_REQUEST_KEYS,
+    sanitizeFormRequestBody,
     serializeAxiosRequestBody,
     serializeAxiosResponseText,
 } from './kcsapi';
@@ -72,9 +72,9 @@ export function attachAxiosResponseCapture(
                 return response;
             }
             // 頁面訊息不是私密通道；憑證須在進入觀察佇列前移除，且不可修改遊戲的 config.data。
-            const req = new URLSearchParams(serializeAxiosRequestBody(response.config?.data));
-            for (const key of SENSITIVE_REQUEST_KEYS) req.delete(key);
-            const reqBody = req.toString();
+            const reqBody = new URLSearchParams(
+                sanitizeFormRequestBody(serializeAxiosRequestBody(response.config?.data)),
+            ).toString();
             const payload = response.data;
             // 字串回應的長度不需序列化就知道；物件回應大小未知，交給佇列走保守路徑。
             const sizeHint = typeof payload === 'string' ? payload.length : undefined;

@@ -193,9 +193,9 @@ bridge 收到 `persist-failed` 時視同傳送失敗，沿用同一個 envelope 
 | 批次 | 項目 | 狀態 |
 |---|---|---|
 | 0 | L-01、M-01 | 2026-12-14 完成，commit `c26ddd5` |
-| 1 | H-01、H-02、H-03（§2.1～§2.5），以及被略過步驟的玩家提示（§2.2，先給預覽） | 待施作 |
-| 2 | M-04、M-03、M-02＋L-03、H-04、M-05 | 待施作 |
-| 3 | M-07、M-08、L-02（選做） | 待施作 |
+| 1 | H-01、H-02、H-03（§2.1～§2.5），以及被略過步驟的玩家提示（§2.2，預覽 `tools/preview/panel-notice.ts`） | 已實作、測試通過，待開發者確認後 commit |
+| 2 | M-04、M-03、M-02＋L-03、H-04、M-05 | 已實作、測試通過，待開發者確認後 commit |
+| 3 | M-07、M-08 | 已實作、測試通過，待開發者確認後 commit；L-02 未做（選做，待量測） |
 
 Batch 1 動到 `utils/background-ingestion-lifecycle.ts`、`utils/ingestion-persistence.ts`、`entrypoints/background.ts`、`entrypoints/bridge.content.ts`、`utils/runtime-message.ts`、`utils/event-pruning.ts`，並同步更新：
 

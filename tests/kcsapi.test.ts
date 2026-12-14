@@ -5,6 +5,8 @@ import {
     parseKcsapiResponse,
     readFetchRequestBody,
     readRequestBody,
+    sanitizeFormRequestBody,
+    sanitizeRequestFields,
     serializeRequestBody,
 } from '../utils/kcsapi';
 
@@ -95,5 +97,25 @@ describe('fetch request body 擷取', () => {
         await expect(body).resolves.toBe('');
         await expect(response).resolves.toBeInstanceOf(Response);
         expect(originalFetch).toHaveBeenCalledWith(unreadable);
+    });
+});
+
+describe('請求內容的敏感欄位清理', () => {
+    it('表單內容移除 api_token／api_verno，含編碼過的鍵名與重複鍵', () => {
+        expect(sanitizeFormRequestBody('api_deck_id=1&api_token=FAKE&api_verno=1')).toEqual({ api_deck_id: '1' });
+        expect(sanitizeFormRequestBody('api%5Ftoken=FAKE&api_id=2&api_token=FAKE2')).toEqual({ api_id: '2' });
+    });
+
+    it('JSON 字串或鍵名帶 JSON 字元時整份捨棄', () => {
+        expect(sanitizeFormRequestBody('{"api_token":"FAKE","api_id":1}')).toEqual({});
+        expect(sanitizeFormRequestBody('  [1,2]')).toEqual({});
+        expect(sanitizeFormRequestBody('x={"api_token":"FAKE"}&a"b=1')).toEqual({});
+        expect(sanitizeRequestFields(Object.entries({ '{"api_token":"FAKE"}': '' }))).toEqual({});
+    });
+
+    it('合法改名值的日文、空白與 & = + 完整保留', () => {
+        const value = '第一航空隊 & 改=二+α';
+        const body = new URLSearchParams({ api_base_id: '1', api_name: value, api_token: 'FAKE' }).toString();
+        expect(sanitizeFormRequestBody(body)).toEqual({ api_base_id: '1', api_name: value });
     });
 });

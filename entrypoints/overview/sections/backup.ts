@@ -54,6 +54,7 @@ function unclearedMapsOf(state: GameState): Set<string> {
 }
 
 const VIEWER_FILE = 'viewer.html';
+const RETENTION_DEBOUNCE_MS = 400;
 
 export const backupSection: OverviewSection = {
     id: 'backup',
@@ -129,10 +130,14 @@ export const backupSection: OverviewSection = {
         if (fsaSupported()) {
             const folderStatus = el.querySelector<HTMLElement>('#backup-folder-status')!;
             const refreshFolderLabel = async () => {
-                const dir = await savedBackupDir();
-                folderStatus.textContent = dir
-                    ? t('ov.backupFolderCurrent', { name: dirName(dir) })
-                    : t('ov.backupFolderNone');
+                try {
+                    const dir = await savedBackupDir();
+                    folderStatus.textContent = dir
+                        ? t('ov.backupFolderCurrent', { name: dirName(dir) })
+                        : t('ov.backupFolderNone');
+                } catch (e) {
+                    folderStatus.textContent = t('ov.backupWriteError', { msg: String(e) });
+                }
             };
             void refreshFolderLabel();
 
@@ -165,23 +170,39 @@ export const backupSection: OverviewSection = {
                     folderStatus.textContent = t('ov.backupEmptyRefuse');
                     return;
                 }
-                let dir = await savedBackupDir();
-                if (!dir) {
-                    try { dir = await pickBackupDir(); } catch { return; }
-                }
-                if (!(await ensureRw(dir))) { folderStatus.textContent = t('ov.backupFolderDenied'); return; }
-                folderStatus.textContent = t('ov.backupWriting');
+                let dir: Awaited<ReturnType<typeof savedBackupDir>>;
                 try {
-                    const file = await unusedBackupFileName(
-                        backup.exportedAt,
-                        name => fileExists(dir, name),
-                    );
-                    await writeFileTo(dir, file, JSON.stringify(backup));
-                    await writeFileTo(dir, VIEWER_FILE, viewerHtml());
-                    const total = countBackupRecords(backup.tables);
-                    folderStatus.textContent = t('ov.backupWrittenTo', { name: dirName(dir), n: total, file });
+                    dir = await savedBackupDir();
+                    if (!dir) {
+                        try { dir = await pickBackupDir(); } catch { return; }   // 使用者取消選取，靜默
+                    }
+                    if (!(await ensureRw(dir))) { folderStatus.textContent = t('ov.backupFolderDenied'); return; }
                 } catch (e) {
                     folderStatus.textContent = t('ov.backupWriteError', { msg: String(e) });
+                    return;
+                }
+                const target = dir;
+                folderStatus.textContent = t('ov.backupWriting');
+                const total = countBackupRecords(backup.tables);
+                let file: string;
+                try {
+                    file = await unusedBackupFileName(
+                        backup.exportedAt,
+                        name => fileExists(target, name),
+                    );
+                    await writeFileTo(target, file, JSON.stringify(backup));
+                } catch (e) {
+                    folderStatus.textContent = t('ov.backupWriteError', { msg: String(e) });
+                    return;
+                }
+                // 備份檔已落地；viewer.html 只是離線提取器，失敗要明說備份本身沒問題。
+                try {
+                    await writeFileTo(target, VIEWER_FILE, viewerHtml());
+                    folderStatus.textContent = t('ov.backupWrittenTo', { name: dirName(target), n: total, file });
+                } catch (e) {
+                    folderStatus.textContent = t('ov.backupViewerFailed', {
+                        name: dirName(target), n: total, file, msg: String(e),
+                    });
                 }
             };
         }
@@ -253,9 +274,6 @@ export const backupSection: OverviewSection = {
             status.textContent = t('ov.backupImporting');
             try {
                 await restoreBackup(db, env);
-                await ctx.reloadState();
-                void refreshRetention();   // 還原換掉整批 replays，統計列要跟著更新
-                status.textContent = t('ov.backupImported', { n: total });
             } catch (e) {
                 if (e instanceof BackupDestinationError) {
                     status.textContent = t('ov.backupDestinationNotEmpty');
@@ -264,7 +282,20 @@ export const backupSection: OverviewSection = {
                 } else {
                     status.textContent = t('ov.backupImportError', { msg: String(e) });
                 }
+                return;
             }
+            // 資料已提交：畫面重載失敗不是匯入失敗，不能讓使用者重送備份（目的地已非空會被拒）。
+            let reloaded = true;
+            try {
+                await ctx.reloadState();
+            } catch (e) {
+                reloaded = false;
+                console.error('[overview] 還原後重載遊戲狀態失敗', e);
+            }
+            void refreshRetention();   // 還原換掉整批 replays，統計列要跟著更新
+            status.textContent = reloaded
+                ? t('ov.backupImported', { n: total })
+                : t('ov.backupRestoredReloadFailed', { n: total });
         });
 
         // ── 重播層裁剪（保留規則）──
@@ -283,47 +314,84 @@ export const backupSection: OverviewSection = {
                 } catch (e) {
                     retStatus.textContent = t('ov.backupWriteError', { msg: String(e) });
                 }
-                void refreshRetention();
+                scheduleRefresh();
             });
         });
-        // 統計列用的快取：只驅動「可裁剪場數」顯示與按鈕 disabled，刪除路徑不依賴它。
-        let cachedPrunableCount = 0;
-        let pruning = false;
-        // 連續變更選項會同時有多個讀取在飛；只有最新一次的結果可以寫回畫面。
-        let retentionGeneration = 0;
-        const refreshRetention = async () => {
-            const generation = ++retentionGeneration;
-            const [replays, sorties, shipObtained] = await Promise.all([
-                db.replays.toArray(), db.sorties.toArray(), db.shipObtained.toArray(),
-            ]);
-            if (generation !== retentionGeneration) return;
-            const keys = computePrunableKeys(
-                replays, sorties, shipObtained, unclearedMapsOf(ctx.state), cfg, Date.now(),
-            );
-            cachedPrunableCount = keys.length;
-            const pruneSet = new Set(keys);
-            const prunables = replays.filter(r => pruneSet.has(r.sortieKey));
-            const bytes = prunables.reduce((n, r) => n + JSON.stringify(r).length, 0);
-            retStat.textContent = t('ov.retStat', {
-                total: replays.length, keep: replays.length - prunables.length,
-                prune: prunables.length, size: (bytes / 1048576).toFixed(2),
-            });
-            el.querySelector<HTMLButtonElement>('#backup-prune')!.disabled = prunables.length === 0 || pruning;
-        };
-        void refreshRetention();
 
         const pruneBtn = el.querySelector<HTMLButtonElement>('#backup-prune')!;
+        // 統計列快取：驅動「可裁剪場數」顯示與按鈕狀態，並作為確認當下的候選集合；刪除路徑一律重讀。
+        let cachedPrunableKeys = new Set<number>();
+        let pruning = false;
+        let debouncing = false;
+        let statsRun: Promise<void> | undefined;
+        let statsAgain = false;
+        let refreshTimer: ReturnType<typeof setTimeout> | undefined;
+        // 統計排程中或查詢進行中，候選集合不可信，不允許裁剪。
+        const syncPruneBtn = () => {
+            pruneBtn.disabled = debouncing || !!statsRun || pruning || cachedPrunableKeys.size === 0;
+        };
+        const readRetentionTables = () => Promise.all([
+            db.replays.toArray(), db.sorties.toArray(), db.shipObtained.toArray(),
+        ]);
+        // 同時只跑一個讀取；進行中又被要求時只補跑一輪，不另開三張整表的重複查詢。
+        const refreshRetention = (): Promise<void> => {
+            if (statsRun) { statsAgain = true; return statsRun; }
+            statsRun = (async () => {
+                try {
+                    do {
+                        statsAgain = false;
+                        try {
+                            const [replays, sorties, shipObtained] = await readRetentionTables();
+                            if (ctx.signal?.aborted) return;
+                            const keys = computePrunableKeys(
+                                replays, sorties, shipObtained, unclearedMapsOf(ctx.state), cfg, Date.now(),
+                            );
+                            cachedPrunableKeys = new Set(keys);
+                            const prunables = replays.filter(r => cachedPrunableKeys.has(r.sortieKey));
+                            const bytes = prunables.reduce((n, r) => n + JSON.stringify(r).length, 0);
+                            retStat.textContent = t('ov.retStat', {
+                                total: replays.length, keep: replays.length - prunables.length,
+                                prune: prunables.length, size: (bytes / 1048576).toFixed(2),
+                            });
+                        } catch (e) {
+                            cachedPrunableKeys = new Set();
+                            retStat.textContent = t('ov.retStatError', { msg: String(e) });
+                        }
+                    } while (statsAgain);
+                } finally {
+                    statsRun = undefined;
+                    syncPruneBtn();
+                }
+            })();
+            syncPruneBtn();
+            return statsRun;
+        };
+        // 連續變更選項與連續的戰鬥封包只合併成一次統計。
+        const scheduleRefresh = () => {
+            debouncing = true;
+            syncPruneBtn();
+            clearTimeout(refreshTimer);
+            refreshTimer = setTimeout(() => { debouncing = false; void refreshRetention(); }, RETENTION_DEBOUNCE_MS);
+        };
+        ctx.signal?.addEventListener('abort', () => clearTimeout(refreshTimer));
+        // 其他分頁（或遊戲）新增重播、結算與海域進度後，統計要跟著更新。
+        ctx.onStateChange?.(paths => {
+            if (!el.isConnected) return;
+            if (paths.some(path => path.endsWith('battleresult') || path === 'api_get_member/mapinfo')) scheduleRefresh();
+        });
+        void refreshRetention();
+
         pruneBtn.addEventListener('click', async () => {
-            if (pruning || !cachedPrunableCount) return;
-            if (!confirm(t('ov.retPruneConfirm', { n: cachedPrunableCount }))) return;
+            if (pruneBtn.disabled) return;
+            // 記下使用者看到並確認的候選主鍵；刪除前重讀後只能是它的子集。
+            const confirmed = new Set(cachedPrunableKeys);
+            if (!confirm(t('ov.retPruneConfirm', { n: confirmed.size }))) return;
             // 裁剪期間停用按鈕：連點會對同一批重播重複讀取、重算並刪除。
             pruning = true;
-            pruneBtn.disabled = true;
+            syncPruneBtn();
             try {
                 // confirm 之後、bulkDelete 之前：讀最新資料重算，絕不用過期快取。
-                const [replays, sorties, shipObtained] = await Promise.all([
-                    db.replays.toArray(), db.sorties.toArray(), db.shipObtained.toArray(),
-                ]);
+                const [replays, sorties, shipObtained] = await readRetentionTables();
                 const freshKeys = computePrunableKeys(
                     replays, sorties, shipObtained, unclearedMapsOf(ctx.state), cfg, Date.now(),
                 );
@@ -331,8 +399,15 @@ export const backupSection: OverviewSection = {
                     retStatus.textContent = t('ov.retPruneCancelled');
                     return;
                 }
+                // 出現未確認的主鍵（即使總數相同）就中止，finally 會更新統計讓使用者重新確認。
+                if (freshKeys.some(key => !confirmed.has(key))) {
+                    retStatus.textContent = t('ov.retPruneChanged');
+                    return;
+                }
                 await db.replays.bulkDelete(freshKeys);
                 retStatus.textContent = t('ov.retPruned', { n: freshKeys.length });
+            } catch (e) {
+                retStatus.textContent = t('ov.backupWriteError', { msg: String(e) });
             } finally {
                 pruning = false;
                 await refreshRetention();

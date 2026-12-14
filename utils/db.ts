@@ -6,6 +6,7 @@ import type { RemodelGoalRow } from './remodel-goals';
 import type { StockpileGoalRow } from './stockpile';
 import type { SenkaMonthRow, SenkaRankingRow } from './senka-store';
 import type { MapInfoPart } from './map-resource';
+import type { PostProcessSkipEntry } from './post-process-step';
 import { listedQuestNos, mergeQuestSeen } from './quest-seen';
 
 // 事件日誌一筆 = provider 合約的載體。所有封包來源（目前 MAIN world interceptor；
@@ -363,11 +364,21 @@ export interface CondPhaseMetaRow {
     updatedAt: number;
 }
 
+// 後處理略過的步驟摘要（見 utils/post-process-step.ts）：讓面板提示玩家某些功能因封包異常沒有處理。
+// 只記 API 路徑、步驟、錯誤名稱與次數，不含封包內容；不引用 event id、不參與投影、不進備份，
+// 還原的乾淨環境判定略過它。玩家在面板關閉提示時刪除。
+export interface PostProcessSkipMetaRow {
+    key: 'post-process-skips';
+    entries: PostProcessSkipEntry[];
+    updatedAt: number;
+}
+
 export type DatabaseMetaRow =
     | ProjectionMetaRow
     | BackupRestoreMetaRow
     | GamePageMetaRow
-    | CondPhaseMetaRow;
+    | CondPhaseMetaRow
+    | PostProcessSkipMetaRow;
 
 // 艦娘入手紀錄（收藏日誌）。遊戲 API 的艦娘物件**沒有入手日期欄位**——只有 api_id
 // （艦實例 id，單調遞增、不重用）代表「首次進入鎮守府的順序」，沒有時間戳。故本表補記

@@ -88,6 +88,7 @@ describe('background ingestion lifecycle', () => {
 
         await waitFor(() => postProcess.mock.calls.length === 1);
         const incoming = lifecycle.ingest(event('capture-new', 'new'));
+        // 收件與 recovery 共用 queue：recovery 還在跑時新事件排隊等候，不會平行處理。
         expect(await db.events.count()).toBe(1);
 
         releaseRecovery();
@@ -97,21 +98,64 @@ describe('background ingestion lifecycle', () => {
         expect(maxRunning).toBe(1);
     });
 
-    it('recovery 失敗時把該 event 留在 pending，且不處理後續新 ingestion', async () => {
+    it('recovery 失敗後新事件仍保存為 pending，且副作用不超前失敗的那筆', async () => {
         const db = createDb();
         const id = await db.events.add({ ...event('capture-failure', 'failure'), postProcessState: 'pending' });
         const laterId = await db.events.add({ ...event('capture-later', 'later'), postProcessState: 'pending' });
         const failure = new Error('recovery failure');
         const postProcess = vi.fn().mockRejectedValue(failure);
-        const lifecycle = new BackgroundIngestionLifecycle({ db, postProcess });
+        const onDrainError = vi.fn();
+        const lifecycle = new BackgroundIngestionLifecycle({ db, postProcess }, onDrainError);
 
         await expect(lifecycle.recoveryPromise).rejects.toBe(failure);
-        await expect(lifecycle.ingest(event('capture-new', 'new'))).rejects.toBe(failure);
+        const newId = await lifecycle.ingest(event('capture-new', 'new'));
 
+        expect((await db.events.get(newId))?.postProcessState).toBe('pending');
         expect((await db.events.get(id))?.postProcessState).toBe('pending');
         expect((await db.events.get(laterId))?.postProcessState).toBe('pending');
+        // 收件時先重試卡住的那筆；它仍失敗，後面的事件都不處理。
+        expect(postProcess.mock.calls.map(([persisted]) => persisted.id)).toEqual([id, id]);
+        expect(onDrainError).toHaveBeenCalledWith(failure);
+    });
+
+    it('前一筆暫時失敗後，下一次收件先補做它再處理新事件，依 ID 順序', async () => {
+        const db = createDb();
+        const processed: string[] = [];
+        let failOnce = true;
+        const postProcess = vi.fn(async persisted => {
+            const marker = (persisted.api as { marker: string }).marker;
+            if (marker === 'a' && failOnce) {
+                failOnce = false;
+                throw new Error('transient');
+            }
+            processed.push(marker);
+        });
+        const lifecycle = new BackgroundIngestionLifecycle({ db, postProcess });
+        await lifecycle.recoveryPromise;
+
+        const a = await lifecycle.ingest(event('capture-a', 'a'));
+        expect((await db.events.get(a))?.postProcessState).toBe('pending');
+        const b = await lifecycle.ingest(event('capture-b', 'b'));
+
+        expect(a).toBeLessThan(b);
+        expect(processed).toEqual(['a', 'b']);
+        expect((await db.events.get(a))?.postProcessState).toBe('done');
+        expect((await db.events.get(b))?.postProcessState).toBe('done');
+    });
+
+    it('保存本身失敗時 ingest reject，讓傳送端重送', async () => {
+        const db = createDb();
+        const postProcess = vi.fn().mockResolvedValue(undefined);
+        const lifecycle = new BackgroundIngestionLifecycle({ db, postProcess });
+        await lifecycle.recoveryPromise;
+        const failure = new Error('quota');
+        vi.spyOn(db.events, 'add').mockRejectedValueOnce(failure);
+
+        await expect(lifecycle.ingest(event('capture-fail', 'fail'))).rejects.toBe(failure);
+        // 重送同一個 envelope 時正常保存並處理。
+        const id = await lifecycle.ingest(event('capture-fail', 'fail'));
+        expect((await db.events.get(id))?.postProcessState).toBe('done');
         expect(postProcess).toHaveBeenCalledTimes(1);
-        expect(await db.events.where('captureId').equals('capture-new').count()).toBe(0);
     });
 
     it('done 與沒有 captureId 的歷史 event 不會在 recovery 重跑', async () => {
@@ -151,7 +195,7 @@ describe('background ingestion lifecycle', () => {
         ]);
     });
 
-    it('Batch 2.3 的 duplicate suppression 在 recovery 後仍成立', async () => {
+    it('duplicate suppression 在 recovery 後仍成立', async () => {
         const db = createDb();
         const postProcess = vi.fn().mockResolvedValue(undefined);
         const lifecycle = new BackgroundIngestionLifecycle({ db, postProcess });

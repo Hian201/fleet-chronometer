@@ -333,6 +333,7 @@ export const tagBoardSection: OverviewSection = {
         let dragIds: number[] | null = null;
         let filtersBound = false;
         let migrateNote = '';
+        let areaSwitchGen = 0;
 
         const areaIsCurrentInMaster = () => state.mapsOfArea(areaId).length > 0;
 
@@ -615,18 +616,31 @@ export const tagBoardSection: OverviewSection = {
 
         function bindTop() {
             topEl.querySelector<HTMLSelectElement>('#tb-area')?.addEventListener('change', async e => {
-                areaId = Number((e.currentTarget as HTMLSelectElement).value);
-                plan = (await db.eventPlans.get(areaId)) ?? blankPlan(areaId);
+                // 切換世代：快速連續切換時，較早的流程在每次 await 後發現過期就停手，不再寫 DB 或重繪
+                const gen = ++areaSwitchGen;
+                const nextArea = Number((e.currentTarget as HTMLSelectElement).value);
+                const nextPlan = (await db.eventPlans.get(nextArea)) ?? blankPlan(nextArea);
+                if (gen !== areaSwitchGen) return;
+                areaId = nextArea;
+                plan = nextPlan;
                 const fixed = ensureUniqueStageKeys(plan.stages);
-                if (fixed.changed) { plan.stages = fixed.stages; await savePlan(plan); }
+                if (fixed.changed) {
+                    plan.stages = fixed.stages;
+                    await savePlan(plan);
+                    if (gen !== areaSwitchGen) return;
+                }
                 syncStages();
                 migrateNote = '';
                 await ensurePlanByShip();
+                if (gen !== areaSwitchGen) return;
                 refreshRoster();
                 await applyObservations();
+                if (gen !== areaSwitchGen) return;
                 await saveSallySnapshotIfNeeded(plan, liveShips, areaIsCurrentInMaster());
+                if (gen !== areaSwitchGen) return;
                 refreshRoster();
                 await syncActualIntoPlan();
+                if (gen !== areaSwitchGen) return;
                 selected.clear();
                 drawShell();
                 drawBoardVisual();

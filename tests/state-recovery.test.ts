@@ -61,7 +61,7 @@ function recordingState() {
 }
 
 function mockTables(): EventProjectorTables & {
-    sorties: EventProjectorTables['sorties'] & { get: ReturnType<typeof vi.fn>; put: ReturnType<typeof vi.fn>; update: ReturnType<typeof vi.fn>; filter: ReturnType<typeof vi.fn> };
+    sorties: EventProjectorTables['sorties'] & { get: ReturnType<typeof vi.fn>; put: ReturnType<typeof vi.fn>; update: ReturnType<typeof vi.fn> };
     factory: { put: ReturnType<typeof vi.fn> };
     replays: EventProjectorTables['replays'] & { get: ReturnType<typeof vi.fn>; put: ReturnType<typeof vi.fn> };
     expeditions: { put: ReturnType<typeof vi.fn> };
@@ -71,8 +71,10 @@ function mockTables(): EventProjectorTables & {
     return {
         sorties: {
             get: vi.fn().mockResolvedValue(undefined), put: vi.fn().mockResolvedValue(undefined), update: vi.fn().mockResolvedValue(1),
-            where: vi.fn(() => ({ equals: () => ({ toArray: async () => [] }) })),
-            filter: vi.fn(() => ({ toArray: async () => [] })),
+            where: vi.fn(() => ({
+                equals: () => ({ toArray: async () => [] }),
+                aboveOrEqual: () => ({ filter: () => ({ toArray: async () => [] }) }),
+            })) as EventProjectorTables['sorties']['where'],
         },
         factory: { put: vi.fn().mockResolvedValue(undefined) },
         replays: { get: vi.fn().mockResolvedValue(undefined), put: vi.fn().mockResolvedValue(undefined) },

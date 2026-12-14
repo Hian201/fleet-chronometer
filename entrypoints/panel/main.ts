@@ -1,4 +1,5 @@
 import { db, type ApiEventRow } from '@/utils/db';
+import { MSG_POST_PROCESS_SKIPS, POST_PROCESS_SKIP_META_KEY, type PostProcessSkipEntry } from '@/utils/post-process-step';
 import { nodeLabel, setRuntimeEdgeLetters } from '@/utils/map-node-letters';
 import { MSG_MAP_LABELS } from '@/utils/map-labels';
 import { diffLabel, isEventWorld, mapLabel } from '@/utils/sortie-detail';
@@ -325,21 +326,31 @@ const condCountdownText = (eta: number, supply = false) => {
 // 面板「看起來壞掉」的三種狀態（還在載入／讀取暫時失敗積壓中／已停止接收）都必須在
 // 畫面上說出原因：只寫 console 的話使用者只會看到一個不動的面板，無從判斷該不該重載。
 // fatal 一旦顯示就不再被其他訊息蓋掉——那是使用者唯一的線索，只能由重新載入清除。
-// 擷取失效（capture）是遊戲框回報的持續狀態：優先序最低，其他提示收掉後才顯示；
+// 擷取失效（capture）是遊戲框回報的持續狀態：其他提示收掉後才顯示；
 // 重新載入面板無助於恢復，所以不放重新載入鈕。
-type NoticeKind = 'none' | 'loading' | 'backlog' | 'capture' | 'fatal';
+// 後處理略過（skipped）優先序最低：背景某些步驟因封包異常沒做，其餘照常（硬約束 4），
+// 玩家按「知道了」就刪掉摘要；之後再發生會重新出現。
+type NoticeKind = 'none' | 'loading' | 'backlog' | 'capture' | 'skipped' | 'fatal';
 let noticeKind: NoticeKind = 'none';
 let captureHealth: CaptureHealthSummary = { status: 'unknown' };
+let skippedSteps: PostProcessSkipEntry[] = [];
+const skippedDetail = () => [t('panel.skippedHint'), '', t('panel.skippedDetail'),
+    ...skippedSteps.map(entry => `${entry.path} · ${entry.step} · ${entry.error} ×${entry.count}`)].join('\n');
 function setNotice(kind: NoticeKind, text = '', hint = '') {
     if (noticeKind === 'fatal' && kind !== 'fatal') return;
     if (kind === 'none' && captureHealth.status === 'missed') {
         kind = 'capture';
         text = t('panel.captureMissed');
         hint = t('panel.captureMissedHint');
+    } else if (kind === 'none' && skippedSteps.length) {
+        kind = 'skipped';
+        // 一行放得下的長度只夠主句；原因與詳細放在 title。
+        text = t('panel.skipped', { n: skippedSteps.length });
     }
     noticeKind = kind;
     noticeEl.title = captureHealth.status === 'missed' && kind === 'capture'
-        ? `${t(`panel.captureReason.${captureHealth.reason}`)}\n${t('panel.captureUpdateHint')}` : '';
+        ? `${t(`panel.captureReason.${captureHealth.reason}`)}\n${t('panel.captureUpdateHint')}`
+        : kind === 'skipped' ? skippedDetail() : '';
     if (kind === 'none') {
         noticeEl.hidden = true;
         noticeEl.innerHTML = '';
@@ -348,25 +359,43 @@ function setNotice(kind: NoticeKind, text = '', hint = '') {
     noticeEl.hidden = false;
     noticeEl.className = kind === 'fatal' || kind === 'capture' ? 'err' : '';
     noticeEl.innerHTML = `<span class="grow">${esc(text)}${hint ? ` ${esc(hint)}` : ''}</span>` +
-        (kind === 'fatal' ? `<button data-reload="1">${esc(t('panel.reload'))}</button>` : '');
+        (kind === 'fatal' ? `<button data-reload="1">${esc(t('panel.reload'))}</button>` : '') +
+        (kind === 'skipped' ? `<button data-dismiss-skips="1">${esc(t('panel.dismiss'))}</button>` : '');
 }
 function applyCaptureHealth(value: unknown) {
     const next = parseCaptureHealthSummary(value);
     if (!next) return;
     captureHealth = next;
     // 載入中／積壓中的提示優先；它們收掉時 setNotice('none') 會改顯示擷取失效。
-    if (noticeKind === 'none' || noticeKind === 'capture') setNotice('none');
+    if (noticeKind === 'none' || noticeKind === 'capture' || noticeKind === 'skipped') setNotice('none');
+}
+async function refreshSkippedSteps() {
+    try {
+        const row = await db.meta.get(POST_PROCESS_SKIP_META_KEY);
+        skippedSteps = row?.key === POST_PROCESS_SKIP_META_KEY ? row.entries : [];
+    } catch {
+        return;   // 讀不到摘要不影響面板；下次通知再讀
+    }
+    if (noticeKind === 'none' || noticeKind === 'capture' || noticeKind === 'skipped') setNotice('none');
 }
 browser.runtime.onMessage.addListener((msg) => {
     if (msg?.type === MSG_CAPTURE_HEALTH) applyCaptureHealth(msg.health);
+    if (msg?.type === MSG_POST_PROCESS_SKIPS) void refreshSkippedSteps();
     // 遊戲內補出的節點字母：只更新查表，下次重繪節點時就會用上。
     if (msg?.type === MSG_MAP_LABELS) setRuntimeEdgeLetters(msg.map, msg.letters);
 });
 void browser.runtime.sendMessage({ type: MSG_CAPTURE_HEALTH_GET })
     .then(applyCaptureHealth)
     .catch(() => { });
+void refreshSkippedSteps();
 noticeEl.addEventListener('click', e => {
-    if ((e.target as HTMLElement).closest('button[data-reload]')) location.reload();
+    const target = e.target as HTMLElement;
+    if (target.closest('button[data-reload]')) location.reload();
+    if (target.closest('button[data-dismiss-skips]')) {
+        skippedSteps = [];
+        setNotice('none');
+        void db.meta.delete(POST_PROCESS_SKIP_META_KEY).catch(() => { });
+    }
 });
 // 例外訊息原樣顯示（Dexie 的版本衝突等錯誤訊息本身就是最有用的線索），不改寫、不吞。
 const describeError = (error: unknown) =>

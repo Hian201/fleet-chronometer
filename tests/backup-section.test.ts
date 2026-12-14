@@ -8,7 +8,7 @@ describe('情報總括資料備份寫檔', () => {
     it('匯出用 backupFileName；資料夾寫入用 unusedBackupFileName，不再寫死 kanmusu-backup.json', () => {
         expect(src).toContain('backupFileName(env.exportedAt)');
         expect(src).toContain('unusedBackupFileName(');
-        expect(src).toContain('fileExists(dir, name)');
+        expect(src).toContain('fileExists(target, name)');
         expect(src).not.toContain("const BACKUP_FILE = 'kanmusu-backup.json'");
         expect(src).not.toContain("writeFileTo(dir, BACKUP_FILE");
         expect(src).not.toContain("downloadText(BACKUP_FILE");

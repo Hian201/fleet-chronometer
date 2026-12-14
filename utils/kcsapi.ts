@@ -113,3 +113,27 @@ export async function readFetchRequestBody(input: RequestInfo | URL, init?: Requ
 // 請求表單中不得離開遊戲頁的欄位。MAIN world 觀察器、bridge 與 background 各自移除一次
 // （三道防線互不信任上游），共用這份清單以免其中一道漏改。
 export const SENSITIVE_REQUEST_KEYS = ['api_token', 'api_verno'] as const;
+
+// 非表單內容（例如 JSON 字串）經 URLSearchParams 解析後，整段會變成一個鍵，鍵名留下這些字元，
+// 敏感欄位的 delete 就對不到。值不限字元：改名等請求可含任意文字。
+const NON_FORM_KEY = /[{}"]/;
+
+/**
+ * 已解析的請求欄位 → 移除敏感欄位後的副本。任一鍵名帶 JSON 字元時無法確認憑證已移除，
+ * 整份捨棄，只保留回應。
+ */
+export function sanitizeRequestFields<V>(fields: Iterable<[string, V]>): Record<string, V> {
+    const out: Record<string, V> = {};
+    for (const [key, value] of fields) {
+        if (NON_FORM_KEY.test(key)) return {};
+        out[key] = value;
+    }
+    for (const key of SENSITIVE_REQUEST_KEYS) delete out[key];
+    return out;
+}
+
+/** 表單原文 → 同 `sanitizeRequestFields`；原文以 `{`、`[` 開頭（JSON）時整份捨棄。 */
+export function sanitizeFormRequestBody(body: string): Record<string, string> {
+    if (/^\s*[{[]/.test(body)) return {};
+    return sanitizeRequestFields(new URLSearchParams(body));
+}

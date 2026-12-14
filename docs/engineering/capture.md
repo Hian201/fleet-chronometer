@@ -107,11 +107,17 @@ panel／情報總括：setRuntimeEdgeLetters()；啟動時從 db.mapLabels 載�
 當月任一榜次的本人紀錄，升版後翻一次排行榜即得；回填只能救回「已看過且 raw event 尚未被裁剪」的
 極少數榜次，收益小，卻須在升級交易內解碼封包並讀取母港暱稱。
 
-**Ingestion lifecycle**：新 event 先存 `pending`；同 captureId 只允許相同 path 與 timestamp，否則拒絕
-collision。取得 transactional claim 才轉 `processing` 並執行廣播、snapshot、通知、pruning 等副作用；
-成功標 `done`，失敗回到 `pending`。SW 啟動時先把帶 captureId 的遺留 `processing` 歸還 `pending`，
-再按 event ID recovery；新 ingestion 與 recovery 共用 promise queue，副作用不會超前。通知用固定
-notification ID，snapshot 與 derived rows 冪等寫入。
+**Ingestion lifecycle**：`kc:api` 缺 captureId（缺漏、非字串或全空白）時回覆 `invalid-capture-id`
+並拒絕，不在背景補號。其餘新 event 先存 `pending`；同 captureId 只允許相同 path 與 timestamp，否則拒絕
+collision。保存失敗回覆 `persist-failed`，bridge 以同一個 envelope 重送一次；保存成功即回覆。
+每次收件與 SW 啟動都在同一條 promise queue 內依 event ID 排空帶 captureId 的 `pending`（先把遺留的
+`processing` 歸還 `pending`）：取得 transactional claim 才轉 `processing` 並執行廣播、snapshot、通知、
+pruning 等副作用，完成標 `done`。副作用逐步驟隔離（`utils/post-process-step.ts`）：IndexedDB 暫時性錯誤
+讓整筆回到 `pending` 並停止這一輪排空，下一次收件或 SW 重啟再從它重試，所以較後事件的副作用不會超前；
+其他錯誤只略過該步驟，摘要（API 路徑、步驟、錯誤名稱、次數，不含封包內容）記在 `db.meta` 的
+`post-process-skips`，由面板提示玩家。延後處理的入渠開始以事件自身的 `ts` 起算完成時刻，修理時間取
+本事件之前最近一次母港（`utils/ndock-time.ts`）。通知用固定 notification ID，snapshot 與 derived rows
+冪等寫入。無 captureId 的歷史 `pending`／`processing` 列不自動重跑。
 
 **Projection boundary**：`EventProjector` 是 `sorties`／`factory`／`replays`／`expeditions`／`materialUse`／`sortieBills` 的入口，
 保存 `dropMst`、replay difficulty 與 replay／sortie 關聯；新船判定結合 `dropMst` 與 `shipObtained`，
@@ -122,6 +128,8 @@ notification ID，snapshot 與 derived rows 冪等寫入。
 
 **Cursor 與裁剪**：cursor 前的事件只重建 state context，cursor 後的事件才寫 derived rows；每筆投影
 成功才推進 cursor。raw event 只會在已投影且通過保護規則時裁剪；投影 metadata 無效時停止裁剪。
+後處理尚未完成（`pending`／`processing`）的事件一律保留：面板投影會推進 cursor 越過它們，但背景副作用
+還沒做完。裁剪只在後處理中執行、與收件共用 queue，讀取到刪除之間範圍內的處理狀態不會改變。
 snapshot 只作 GameState baseline，不送入 projector。
 
 **讀取效能**：整表或大範圍的反向讀取寫成正向 `toArray()` 後在 JS `.reverse()`。Dexie 4 的 `.reverse()`

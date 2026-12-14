@@ -1,5 +1,7 @@
 import { describe, expect, it, vi } from 'vitest';
 import {
+    KC_API_INVALID_CAPTURE_ID,
+    KC_API_PERSIST_FAILED,
     createKcApiRuntimeMessage,
     sendKcApiRuntimeMessageWithRetry,
 } from '../utils/runtime-message';
@@ -67,6 +69,38 @@ describe('kcsapi runtime message', () => {
 
         await sendKcApiRuntimeMessageWithRetry(message, { send, retryDelay });
 
+        expect(send).toHaveBeenCalledTimes(1);
+        expect(retryDelay).not.toHaveBeenCalled();
+    });
+
+    it('background 回覆保存失敗時以同一 envelope 重送一次，再失敗就 reject', async () => {
+        const message = createKcApiRuntimeMessage(
+            { path: 'api_port/port', req: {}, apiText: 'svdata={}' },
+            { createUuid: () => 'capture-1', now: () => 1 },
+        );
+        const retryDelay = vi.fn().mockResolvedValue(undefined);
+        const recovered = vi.fn()
+            .mockResolvedValueOnce({ error: KC_API_PERSIST_FAILED })
+            .mockResolvedValueOnce(42);
+
+        await expect(sendKcApiRuntimeMessageWithRetry(message, { send: recovered, retryDelay })).resolves.toBeUndefined();
+        expect(recovered).toHaveBeenCalledTimes(2);
+        expect(recovered.mock.calls[0][0]).toBe(recovered.mock.calls[1][0]);
+
+        const stillFailing = vi.fn().mockResolvedValue({ error: KC_API_PERSIST_FAILED });
+        await expect(sendKcApiRuntimeMessageWithRetry(message, { send: stillFailing, retryDelay })).rejects.toThrow(KC_API_PERSIST_FAILED);
+        expect(stillFailing).toHaveBeenCalledTimes(2);
+    });
+
+    it('captureId 被拒時不重送', async () => {
+        const message = createKcApiRuntimeMessage(
+            { path: 'api_port/port', req: {}, apiText: 'svdata={}' },
+            { createUuid: () => ' ', now: () => 1 },
+        );
+        const send = vi.fn().mockResolvedValue({ error: KC_API_INVALID_CAPTURE_ID });
+        const retryDelay = vi.fn().mockResolvedValue(undefined);
+
+        await expect(sendKcApiRuntimeMessageWithRetry(message, { send, retryDelay })).rejects.toThrow(KC_API_INVALID_CAPTURE_ID);
         expect(send).toHaveBeenCalledTimes(1);
         expect(retryDelay).not.toHaveBeenCalled();
     });

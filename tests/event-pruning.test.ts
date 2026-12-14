@@ -274,6 +274,20 @@ describe('投影 cursor 安全事件裁剪', () => {
         expect((await database.events.get(6))?.postProcessState).toBe('processing');
     });
 
+    it('投影游標已越過後處理未完成的事件時，pending／processing 仍保留，done 與歷史列照舊裁剪', async () => {
+        const database = createDb();
+        await seedEvents(database, [
+            event(1), event(2, 'api_test/event', 'done'),
+            event(3, 'api_test/event', 'pending'), event(4, 'api_test/event', 'processing'),
+            event(5, 'api_test/event', 'done'),
+        ]);
+        await setProjection(database, 5);
+
+        await pruneRawEventsBefore(database, 6);
+
+        expect(await eventIds(database)).toEqual([3, 4]);
+    });
+
     it('同一個 prune 重跑結果相同且不再造成刪除', async () => {
         const database = createDb();
         await seedEvents(database, [event(1), event(2), event(3), event(4)]);

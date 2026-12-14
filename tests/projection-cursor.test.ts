@@ -69,8 +69,10 @@ function mockTables(): EventProjectorTables & {
             get: vi.fn().mockResolvedValue(undefined),
             put: vi.fn().mockResolvedValue(undefined),
             update: vi.fn().mockResolvedValue(1),
-            where: vi.fn(() => ({ equals: () => ({ toArray: async () => [] }) })),
-            filter: vi.fn(() => ({ toArray: async () => [] })),
+            where: vi.fn(() => ({
+                equals: () => ({ toArray: async () => [] }),
+                aboveOrEqual: () => ({ filter: () => ({ toArray: async () => [] }) }),
+            })) as EventProjectorTables['sorties']['where'],
         },
         factory: { put: vi.fn().mockResolvedValue(undefined) },
         replays: { get: vi.fn().mockResolvedValue(undefined), put: vi.fn().mockResolvedValue(undefined) },

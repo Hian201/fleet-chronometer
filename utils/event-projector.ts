@@ -19,7 +19,11 @@ interface PutTable<T> {
 interface SortieTable extends PutTable<SortieLogRow> {
     get(key: number): PromiseLike<SortieLogRow | undefined>;
     where(index: 'sortieKey'): { equals(value: number): { toArray(): PromiseLike<SortieLogRow[]> } };
-    filter(predicate: (row: SortieLogRow) => boolean): { toArray(): PromiseLike<SortieLogRow[]> };
+    where(index: 'ts'): {
+        aboveOrEqual(value: number): {
+            filter(predicate: (row: SortieLogRow) => boolean): { toArray(): PromiseLike<SortieLogRow[]> };
+        };
+    };
     update(key: number, changes: Partial<SortieLogRow>): PromiseLike<unknown>;
 }
 
@@ -609,7 +613,8 @@ export class EventProjector {
 
     private async markLatestBossCleared(map: string, seenTs: number): Promise<void> {
         const candidates = await this.tables.sorties
-            .filter(row => row.map === map && row.kind === 'battle' && !row.catchOnly && row.ts >= seenTs)
+            .where('ts').aboveOrEqual(seenTs)
+            .filter(row => row.map === map && row.kind === 'battle' && !row.catchOnly)
             .toArray();
         // 該圖自最近一次觀測未擊破起，若戰鬥當下已判定斬殺，不再走 mapinfo 後備覆標其他場次。
         if (candidates.some(row => row.cleared && row.clearedBy === 'battle')) return;
