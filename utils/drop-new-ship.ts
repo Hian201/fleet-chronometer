@@ -1,8 +1,12 @@
 // 打撈紀錄的「新船／非新船」判定（純函式，無 chrome.*、無 Dexie，node 可測）。
 //
-// **判準與面板出擊資訊的 Drop 晶片同一條**（`GameState.ownsShip()` ＋
-// `battleInfo.dropIsNew`）：比對鎮守府全艦娘之後，**這一撈才讓這艘船第一次成為鎮守府
-// 的成員**才算新船。兩個要點都跟著面板走：
+// **判準與面板出擊資訊的 Drop 晶片同一條**：打撈當下鎮守府沒有這條艦線（以基礎形態比對）
+// 就算新船，拆解、餵掉或轟沈後再撈到也算。結算時記下的 `SortieLogRow.dropNew` 就是面板
+// 那個結論（`battleInfo.dropIsNew`），有它就直接用。
+//
+// 缺 `dropNew` 的舊紀錄與匯入列無法還原當時名冊（入手紀錄不記拆解時間），只能退回下面的
+// 推算：找出每條艦線「第一次入手」的那一撈。這一撈在新定義下必定是新船，但拆解後再撈到的
+// 那幾撈推不出來，一律當非新船。推算有兩個要點：
 //
 //   1. **以基礎形態比對**：手上是改二時再撈到本體算已持有。艦娘入手紀錄
 //      （`db.shipObtained`）的 `mst` 是「首次觀測到那一刻的形態」，改造之後不會回頭改，
@@ -30,6 +34,22 @@ function isPositiveSafeInteger(value: unknown): value is number {
  *                      master 未載入時它會退化成原樣回傳，屆時等同用原始 mst 比對。
  */
 export function newShipDropKeys(
+    rows: SortieLogRow[],
+    shipObtained: ShipObtainedRow[],
+    baseOf: (masterId: number | undefined) => number | null,
+): Set<number> {
+    const keys = new Set<number>();
+    const legacy: SortieLogRow[] = [];
+    for (const row of rows) {
+        if (typeof row.dropNew !== 'boolean') legacy.push(row);
+        else if (row.dropNew && Number.isSafeInteger(row.eventId)) keys.add(row.eventId);
+    }
+    for (const key of legacyNewShipDropKeys(legacy, shipObtained, baseOf)) keys.add(key);
+    return keys;
+}
+
+/** 缺 dropNew 的列：以入手紀錄推算每條艦線第一次入手的那一撈。 */
+function legacyNewShipDropKeys(
     rows: SortieLogRow[],
     shipObtained: ShipObtainedRow[],
     baseOf: (masterId: number | undefined) => number | null,

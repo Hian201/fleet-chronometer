@@ -4,6 +4,7 @@ import {
     computePrunableKeys,
     DEFAULT_RETENTION,
     firstOwnedDropKeys,
+    newShipSortieKeys,
     planRetention,
     prunableSortieKeys,
     type RetentionConfig,
@@ -47,6 +48,27 @@ function replay(sortieKey: number, ts: number, overrides: Partial<ReplayRow> = {
         ...overrides,
     };
 }
+
+describe('newShipSortieKeys', () => {
+    it('有 dropNew 的列直接照用，拆解後再撈到也保護；缺欄位的舊列才退回入手紀錄推算', () => {
+        const keys = newShipSortieKeys([
+            sortie({ eventId: 30, sortieKey: 3, dropMst: 124, dropNew: true }),
+            sortie({ eventId: 40, sortieKey: 4, dropMst: 124, dropNew: false }),
+            sortie({ eventId: 20, sortieKey: 2, dropMst: 125 }),
+        ], [obtained({ id: 101, mst: 125, source: 'auto', observedEventId: 21 })]);
+
+        expect([...keys].sort()).toEqual([2, 3]);
+    });
+
+    it('有 dropNew 的列不參與舊推算：首次入手那場若記為 false 就不保護', () => {
+        const keys = newShipSortieKeys(
+            [sortie({ eventId: 20, sortieKey: 2, dropMst: 124, dropNew: false })],
+            [obtained({ id: 101, mst: 124, source: 'auto', observedEventId: 21 })],
+        );
+
+        expect([...keys]).toEqual([]);
+    });
+});
 
 describe('firstOwnedDropKeys', () => {
     it('最早同 master ID 紀錄是 baseline 時，後續 auto 重複取得不算新船', () => {

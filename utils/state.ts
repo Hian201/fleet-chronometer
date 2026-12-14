@@ -920,6 +920,9 @@ export class GameState {
     // 全名冊（常 300-500 艘）各跑一次帶 visited 的圖搜尋，而 battleresult 在面板啟動
     // 重播時會逐筆重跑，成本再乘上歷史結算筆數；艦娘全覽也是每艘各查一次。
     private baseShipIdCache = new Map<number, number | null>();
+    // 本次出擊已撈到的基礎形態。撈到的船要等 api_port/port 才進名冊，同一次出擊再撈到
+    // 同一條艦線時，伺服器端鎮守府其實已經有了，第二艘起不算新船。出擊開始與回港時清空。
+    private sortieDropBases = new Set<number>();
     // shipCountsAs() 的快取；與 baseShipIdCache 同樣只在 start2 重建 master 時清空。
     private shipCountsAsCache = new Map<number, number[]>();
     // 可裝備類別（裝備篩選用）。兩張表的關係已用真實完整 start2 驗證（見 equipTypesOf）：
@@ -2495,6 +2498,7 @@ export class GameState {
         this.currentSortieFleetId = 0;
         this.battleInfo = null;
         this.sortieInfo = null;
+        this.sortieDropBases.clear();
         this.practiceBattle = null;
         this.practiceRealHp = null;
         this.clearBattleHpDelta();
@@ -2579,6 +2583,7 @@ export class GameState {
         this.markFleetAway(this.currentSortieFleetId);
         if (this.combinedFlag > 0 && this.currentSortieFleetId === 0) this.markFleetAway(1);
         this.battleInfo = null;
+        this.sortieDropBases.clear();
         this.practiceBattle = null;
         this.practiceRealHp = null;
         this.clearBattleHpDelta();
@@ -3313,11 +3318,15 @@ export class GameState {
         if (this.battleInfo) {
             this.battleInfo.hasResult = true;
             this.battleInfo.drop = api.api_get_ship ? localizeShip(api.api_get_ship.api_ship_id, api.api_get_ship.api_ship_name) : null;
-            // 是否為「本鎮守府還沒有的船」。**在這裡判定而不是留給面板**：新船要等
-            // api_port/port 才會進 this.ships，回港後再問就永遠答「已持有」。
+            // 是否為「打撈當下鎮守府沒有的船」：拆解、餵掉或轟沈後再撈到也算新船。
+            // **在這裡判定而不是留給面板**：新船要等 api_port/port 才會進 this.ships，
+            // 回港後再問就永遠答「已持有」。出擊紀錄照抄這個結論（SortieLogRow.dropNew）。
+            const dropMst = api.api_get_ship ? Number(api.api_get_ship.api_ship_id) : undefined;
+            const dropBase = this.baseShipId(dropMst);
             this.battleInfo.dropIsNew = api.api_get_ship
-                ? !this.ownsShip(Number(api.api_get_ship.api_ship_id))
+                ? !this.ownsShip(dropMst) && !(dropBase != null && this.sortieDropBases.has(dropBase))
                 : false;
+            if (dropBase != null) this.sortieDropBases.add(dropBase);
             this.battleInfo.useItemDrops = battleResultUseItemDrops(api);
             if (api.api_win_rank) this.battleInfo.rank = api.api_win_rank;
 

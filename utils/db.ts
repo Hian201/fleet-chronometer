@@ -61,6 +61,9 @@ export interface SortieLogRow {
     drop: string | null;
     // battle-result 已驗證的 api_get_ship.api_ship_id。舊資料可能沒有；不得由 drop 名稱反推。
     dropMst?: number;
+    // 打撈當下鎮守府有沒有這條艦線（GameState battleInfo.dropIsNew 的結論，與面板 Drop 晶片同源）。
+    // 只在有 dropMst 時寫。舊紀錄與匯入列缺席：當時的名冊無從還原，讀取端改用入手紀錄推算（見 drop-new-ship.ts）。
+    dropNew?: boolean;
     // 結算掉落的道具（`api_get_useitem` 的原始 useitem id，例如秋刀魚 68）。三態：
     // 欄位缺席＝不可考（舊紀錄、匯入列、格式無法識別）；[]＝已確認沒有道具掉落；非空＝有掉落。
     // 舊紀錄不回填。EO 通關附帶的 `api_get_exmap_useitem_id`（勳章等）另外累加道具庫存，不收進掉落統計。

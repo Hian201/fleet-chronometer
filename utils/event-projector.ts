@@ -211,7 +211,11 @@ export class EventProjector {
             };
             const dropMst = api?.api_get_ship?.api_ship_id;
             // 只接受 battle-result 已驗證的正整數 master ID；名稱僅供顯示，不能反向猜測。
-            if (Number.isSafeInteger(dropMst) && dropMst > 0) row.dropMst = dropMst;
+            if (Number.isSafeInteger(dropMst) && dropMst > 0) {
+                row.dropMst = dropMst;
+                // reducer 在結算當下比對名冊判好的結論；回港後名冊已含新船，事後無法重算。
+                row.dropNew = info.dropIsNew;
+            }
             // 道具掉落：reducer 剛處理完同一筆結算，三態照抄（見 db.ts SortieLogRow.useItemDrops）。
             if (info.useItemDrops) row.useItemDrops = [...info.useItemDrops];
             // 量表與斬殺相關事實：reducer 已於更新 mapGauges 前依戰前量表計算完成，此處只照抄。

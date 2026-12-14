@@ -312,7 +312,7 @@ Courageous級 `134`／Glorious級 `135`），因為補強增設 `api_ctypes`、�
 api_id，是確定事實、**唯讀**；`null`＝baseline（擴充開始追蹤時就已擁有，真實日期不可考）；
 `'manual'`＝玩家自填。baseline／manual 開放編輯，**下限綁 date1**（不可能早於實裝日），
 date1 未收錄時只擋未來日期、不猜測。**手填一律寫 `source='manual'`、不補
-`observedEventId`**——那兩個欄位是 `retention.ts firstOwnedDropKeys` 判定「新船場」的證據，
+`observedEventId`**——那兩個欄位是 `retention.ts firstOwnedDropKeys` 為缺 `dropNew` 的舊紀錄推算「新船場」的證據，
 手填值混入會污染重播保留判定。
 
 **master 三個關鍵欄位（皆已用真實 start2 驗證，見 `samples/start2-master.json`）**：

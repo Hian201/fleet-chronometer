@@ -482,6 +482,8 @@ describe('EventProjector persist 模式', () => {
         expect(tables.sorties.put).toHaveBeenCalledWith(expect.objectContaining({
             eventId: 1,
             dropMst: 124,
+            // 空名冊：結算當下鎮守府沒有這條艦線，照抄 reducer 的 dropIsNew。
+            dropNew: true,
         }));
     });
 

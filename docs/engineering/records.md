@@ -413,9 +413,12 @@ Chrome 截圖檢視。**完全離線、不連遊戲、不需登入**（帳號安
 - 日期一律是 `yyyy-MM-dd HH:mm:ss`（`AppConstants.DATE_FORMAT`），**無時區資訊，只能當本地
   時間解析**——與封包擷取的絕對時間戳不同源，屬已知的精度限制而非臆測。
 
-**打撈紀錄提供「新船／非新船」篩選**：由 `utils/drop-new-ship.ts` 依 `shipObtained` 的首次
-自動入手觀測與基礎形態定位歷史上的入手那一撈，並以 `SortieLogRow.eventId` 區分同一場出擊
-的各筆掉落。打撈與建造紀錄共用分頁、關鍵字及時間篩選行為。
+**打撈紀錄提供「新船／非新船」篩選**，判準與面板 Drop 晶片相同：打撈當下鎮守府沒有這條艦線
+（以基礎形態比對）就算新船，拆解、餵掉或轟沈後再撈到也算；同一次出擊撈到兩艘同艦線時，
+第二艘起不算（撈到的船回港才進名冊，`GameState` 另記本次出擊已撈到的艦線）。結算當下的結論
+存進 `SortieLogRow.dropNew`，`utils/drop-new-ship.ts` 直接照用。缺這個欄位的舊紀錄與匯入列
+無法還原當時名冊，改依 `shipObtained` 的首次自動入手觀測推算第一次入手的那一撈；拆解後再撈到的
+舊紀錄推不出來，當非新船。各筆掉落以 `SortieLogRow.eventId` 區分。打撈與建造紀錄共用分頁、關鍵字及時間篩選行為。
 
 **測試**：`tests/csv.test.ts`（分隔符偵測／跳脫／往返）、`tests/drop-log-import.test.ts`、
 `tests/build-log-import.test.ts`（自家格式往返、航海日誌相容解析、去重與 event ID 借號皆以

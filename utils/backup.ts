@@ -75,7 +75,11 @@ import { loadImprovePins, saveImprovePins } from './improve-pins';
 // v17 在 full envelope 新增選填的 improvePins（工廠改修裝備釘選的 master id 清單，面板與
 // 情報總括共用）。表組合與 v16 相同；升版是為了讓舊版擴充明確拒絕，而不是在還原時默默
 // 丟掉釘選。v16 及更舊檔案照常匯入、不動本機既有釘選，亦不得夾帶 improvePins。
-export const BACKUP_SCHEMA_VERSION = 17 as const;
+//
+// v18 的 sorties 多了選填的 dropNew（打撈當下鎮守府有沒有這條艦線）。表組合與 v17 相同；
+// 升版是為了讓舊版擴充明確拒絕，而不是在 validateSortie() 逐欄重建時默默丟掉它。
+// v17 以前的檔案夾帶 dropNew 時拒絕；缺席的舊備份照常匯入。
+export const BACKUP_SCHEMA_VERSION = 18 as const;
 
 export type BackupKind = 'restore' | 'replays' | 'full' | 'legacy-full';
 type ExportedKind = Exclude<BackupKind, 'legacy-full'>;
@@ -414,6 +418,8 @@ function validateSortie(value: unknown, index: number, schemaVersion: number): S
             sub: integer(l.sub, `${where}.landing.sub`, 0),
         };
     }
+    if (row.dropNew !== undefined && schemaVersion < 18) invalid(`${where}.dropNew 只支援 schemaVersion 18 以上。`);
+    const dropNew = row.dropNew === undefined ? undefined : booleanValue(row.dropNew, `${where}.dropNew`);
     let clearedBy: SortieLogRow['clearedBy'];
     if (row.clearedBy !== undefined) {
         if (row.clearedBy !== 'battle' && row.clearedBy !== 'mapinfo') {
@@ -437,6 +443,7 @@ function validateSortie(value: unknown, index: number, schemaVersion: number): S
         drop,
         taiha: booleanValue(row.taiha, `${where}.taiha`),
         ...(row.dropMst === undefined ? {} : { dropMst: integer(row.dropMst, `${where}.dropMst`, 1) }),
+        ...(dropNew === undefined ? {} : { dropNew }),
         // 道具掉落三態：缺席維持缺席（不可考），[] 照樣保留（確認沒有掉落），重複 id 不去重。
         ...(row.useItemDrops === undefined ? {} : {
             useItemDrops: arrayAt(row.useItemDrops, `${where}.useItemDrops`)

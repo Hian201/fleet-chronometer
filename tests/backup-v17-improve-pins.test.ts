@@ -89,7 +89,7 @@ afterEach(async () => {
 });
 
 describe('v17 版本協商與格式驗證', () => {
-    it('目前備份版本為 17', () => expect(BACKUP_SCHEMA_VERSION).toBe(17));
+    it('目前備份版本不低於 17', () => expect(BACKUP_SCHEMA_VERSION).toBeGreaterThanOrEqual(17));
 
     it('v16 舊檔照常驗證與還原並保留本機釘選；夾帶 improvePins 一律拒絕', async () => {
         saveImprovePins([9, 2]);

@@ -1,6 +1,7 @@
 // 「新船／已持有」判定：面板打撈晶片（`GameState.ownsShip()` ＋ `battleInfo.dropIsNew`）
 // 與打撈紀錄分區的新船篩選（`newShipDropKeys()`）。兩者**必須是同一條判準**，故鎖在同一
-// 個檔案裡：比對鎮守府全艦娘（以基礎形態比對）之後，這一撈才讓它第一次成為成員才算新船。
+// 個檔案裡：打撈當下鎮守府沒有這條艦線（以基礎形態比對）就算新船，拆解、餵掉或轟沈後
+// 再撈到也算；同一次出擊撈到的船雖然回港才進名冊，第二艘起已不算新船。
 //
 // 兩件事要鎖住：
 //   1. **比對用基礎形態**：手上是改二時打撈到本體算已持有（同 baseShipId 的圖鑑視角）。
@@ -111,6 +112,27 @@ describe('battleInfo.dropIsNew', () => {
         expect(s.battleInfo!.dropIsNew).toBe(false);
     });
 
+    it('同一次出擊再撈到同一條艦線（含不同形態）→ 第二艘起不是新船', () => {
+        const s = stateWith([10]);
+        expect(fightThenResult(s, 1, '吹雪').dropIsNew).toBe(true);
+        expect(fightThenResult(s, 2, '吹雪改').dropIsNew).toBe(false);
+    });
+
+    it('拆解或轟沈後回港，名冊沒有這條艦線 → 再撈到算新船', () => {
+        const s = stateWith([1, 10]);
+        expect(fightThenResult(s, 1, '吹雪').dropIsNew).toBe(false);
+        s.applyEvent('api_port/port', port([{ api_id: 101, api_ship_id: 10 }]), undefined, 1_726_000_000_030);
+        expect(fightThenResult(s, 1, '吹雪').dropIsNew).toBe(true);
+    });
+
+    it('回港後清掉本次出擊的打撈：下次出擊照名冊判斷', () => {
+        const s = stateWith([10]);
+        expect(fightThenResult(s, 1, '吹雪').dropIsNew).toBe(true);
+        // 撈到的吹雪在回港前被拆掉：回港名冊沒有它，下次再撈到仍是新船。
+        s.applyEvent('api_port/port', port([{ api_id: 100, api_ship_id: 10 }]), undefined, 1_726_000_000_030);
+        expect(fightThenResult(s, 1, '吹雪').dropIsNew).toBe(true);
+    });
+
     it('回港後名冊多了這艘船，已判好的 dropIsNew 不被洗掉', () => {
         const s = stateWith([10]);
         const info = fightThenResult(s, 1, '吹雪');
@@ -126,7 +148,7 @@ describe('battleInfo.dropIsNew', () => {
 });
 
 // 打撈紀錄分區（鎮守府情報總括）的新船篩選。**判準要與上面的 dropIsNew 同一條**：
-// 比對鎮守府全艦娘（以基礎形態比對）後，這一撈才讓它第一次成為成員才算新船。
+// 結算時記下的 dropNew 直接照用；缺欄位的舊紀錄才以入手紀錄推算第一次入手的那一撈。
 describe('newShipDropKeys（打撈紀錄的新船篩選）', () => {
     const T = 1_726_000_000_000;
     // 測試用的基礎形態解析：吹雪線（1/2/3）→ 1，其餘原樣（同 GameState.baseShipId 的行為）。
@@ -140,6 +162,25 @@ describe('newShipDropKeys（打撈紀錄的新船篩選）', () => {
     });
     const owned = (over: Partial<ShipObtainedRow> & { id: number; mst: number }): ShipObtainedRow => ({
         obtainedTs: T + 100, source: 'auto', ...over,
+    });
+
+    it('有 dropNew 的列照用結算當下的判斷，不受入手紀錄影響', () => {
+        const rows = [
+            drop({ sortieKey: 1, ts: T + 10, dropMst: 1, dropNew: false }),
+            // 拆解後再撈到：入手紀錄推不出來，但結算當下已判為新船。
+            drop({ sortieKey: 2, ts: T + 200, dropMst: 1, dropNew: true }),
+        ];
+        const keys = newShipDropKeys(rows, [owned({ id: 500, mst: 1 })], baseOf);
+        expect([...keys]).toEqual([2]);
+    });
+
+    it('新舊列混合：缺 dropNew 的舊列仍用入手紀錄推算', () => {
+        const rows = [
+            drop({ sortieKey: 1, ts: T + 10, dropMst: 1 }),
+            drop({ sortieKey: 2, ts: T + 200, dropMst: 1, dropNew: true }),
+        ];
+        const keys = newShipDropKeys(rows, [owned({ id: 500, mst: 1 })], baseOf);
+        expect([...keys].sort()).toEqual([1, 2]);
     });
 
     it('自動觀測到入手的那一撈＝新船，同艦線後續的打撈都不是', () => {

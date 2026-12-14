@@ -120,8 +120,8 @@ pruning 等副作用，完成標 `done`。副作用逐步驟隔離（`utils/post
 冪等寫入。無 captureId 的歷史 `pending`／`processing` 列不自動重跑。
 
 **Projection boundary**：`EventProjector` 是 `sorties`／`factory`／`replays`／`expeditions`／`materialUse`／`sortieBills` 的入口，
-保存 `dropMst`、replay difficulty 與 replay／sortie 關聯；新船判定結合 `dropMst` 與 `shipObtained`，
-不由名稱反推。資源序列、任務觀測與排行榜紀錄（`senkaRankings`）不需要 GameState 上下文，而且價值在連續性（面板沒開的日子也要
+保存 `dropMst`、結算當下的新船結論 `dropNew`、replay difficulty 與 replay／sortie 關聯；新船不由名稱反推，
+缺 `dropNew` 的舊紀錄才結合 `dropMst` 與 `shipObtained` 推算。資源序列、任務觀測與排行榜紀錄（`senkaRankings`）不需要 GameState 上下文，而且價值在連續性（面板沒開的日子也要
 記），所以由 background 在 post-processing 落地。`senkaRankings` 同時接受 background 自動解碼與
 情報總括手動登錄兩個寫入者，兩邊的讀、比、寫與刪除一律包在 `db.transaction('rw', db.senkaRankings, ...)`
 內序列化，避免並發時較舊自動事件覆蓋較新的手動更正。

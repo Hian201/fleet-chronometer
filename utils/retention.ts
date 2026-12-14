@@ -63,7 +63,25 @@ function isPositiveSafeInteger(value: unknown): value is number {
     return Number.isSafeInteger(value) && (value as number) > 0;
 }
 
-// 「真正首次持有的新船」判定：每個 master ID 先取 api_id 最小的收藏紀錄（api_id 是艦實例的
+// 新船場：結算當下記下 dropNew 的列直接照用（與面板 Drop 晶片同一判準：打撈當下鎮守府沒有
+// 這條艦線）；缺 dropNew 的舊紀錄退回 firstOwnedDropKeys() 推算，只保護得到第一次入手那一場。
+export function newShipSortieKeys(
+    sorties: SortieLogRow[],
+    shipObtained: ShipObtainedRow[],
+): Set<number> {
+    const keys = new Set<number>();
+    const legacy: SortieLogRow[] = [];
+    for (const sortie of sorties) {
+        if (typeof sortie.dropNew !== 'boolean') legacy.push(sortie);
+        else if (sortie.dropNew && sortie.kind === 'battle' && isPositiveSafeInteger(sortie.sortieKey)) {
+            keys.add(sortie.sortieKey);
+        }
+    }
+    for (const key of firstOwnedDropKeys(legacy, shipObtained)) keys.add(key);
+    return keys;
+}
+
+// 舊紀錄的「真正首次持有的新船」推算：每個 master ID 先取 api_id 最小的收藏紀錄（api_id 是艦實例的
 // 入手順序），再要求該筆是 auto 且具可靠 raw event ID。最後只關聯 observation 前、相同
 // dropMst、event ID 最大的 battle-result。任何舊欄位缺失或 baseline/manual 證據都不猜測。
 export function firstOwnedDropKeys(
@@ -102,7 +120,7 @@ export function firstOwnedDropKeys(
 // 決定每一場的去留。
 //   replays        ── db.replays 全量
 //   sorties        ── db.sorties 全量（提供 boss/cleared/dropMst，join by sortieKey）
-//   shipObtained   ── db.shipObtained 全量（提供 master ID 的首次持有來源與 raw event 順序）
+//   shipObtained   ── db.shipObtained 全量（缺 dropNew 的舊紀錄靠它推算首次持有）
 //   unclearedMaps  ── 目前尚未通關的海域字串集合（如 '61-5'），來自當前 GameState.mapGauges；
 //                     不在此集合＝已通關或該圖已不在 mapinfo（活動結束）→ 過程場可老化
 //   now            ── 現在時間（ms），裁剪窗基準
@@ -115,7 +133,7 @@ export function planRetention(
     now: number,
 ): RetentionDecision[] {
     const agg = aggregateSorties(sorties);
-    const newShipKeys = cfg.protectNewShip ? firstOwnedDropKeys(sorties, shipObtained) : new Set<number>();
+    const newShipKeys = cfg.protectNewShip ? newShipSortieKeys(sorties, shipObtained) : new Set<number>();
     const windowStart = now - cfg.keepRecentDays * DAY_MS;
 
     // 先算保護原因；未受保護者收集起來，之後套「最近 N 天／保底 N 場」。
