@@ -6,9 +6,10 @@ import { diffLabel, isEventWorld } from '@/utils/sortie-detail';
 import { EventProjector, projectEventAndAdvance } from '@/utils/event-projector';
 import { advanceProjectionCursor, readProjectionCursor } from '@/utils/projection-cursor';
 import {
-    GameState, isBossNode,
+    GameState,
     type ShipView, type FleetView, type SortieInfoView,
 } from '@/utils/state';
+import { isBossNode } from '@/utils/boss-node';
 import { condTier, fleetCondRecoveryEta, fleetSupplyCapAt } from '@/utils/cond';
 import { readCondPhase } from '@/utils/cond-phase-store';
 import {

@@ -2,7 +2,8 @@
 // 資料只讀 GameState，不碰 DOM。
 import { esc } from '@/utils/html-escape';
 import { getLang, t } from '@/utils/ui-i18n';
-import { isBossNode, type GameState, type SortieInfoView } from '@/utils/state';
+import type { GameState, SortieInfoView } from '@/utils/state';
+import { isBossNode } from '@/utils/boss-node';
 import { nodeLabel } from '@/utils/map-node-letters';
 import { diffLabel, isEventWorld, mapLabel } from '@/utils/sortie-detail';
 import { NODE_KIND_KEYS, nodeKindKey } from '@/utils/map-node-kind';

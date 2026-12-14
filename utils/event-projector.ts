@@ -8,7 +8,8 @@ import { readMaterials } from './resource-capture';
 import {
     airSupplyCost, billShipFromApi, keepsMaterialsTracked, sortieBill, supportBill, supportPlanesLost, type BillShip, type SupportShip,
 } from './sortie-bill';
-import { GameState, isBossNode, type MapGaugeView } from './state';
+import { GameState, type MapGaugeView } from './state';
+import { isBossNode } from './boss-node';
 
 export type EventProjectorMode = 'persist' | 'state-only';
 

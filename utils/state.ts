@@ -17,7 +17,6 @@ import { FactoryTracker } from './factory-tracker';
 import { applyStart2 } from './master-data';
 import { positiveId, nonNegativeIntOrNull } from './positive-id';
 import { isBossNode } from './boss-node';
-export { isBossNode };
 import type { QuestCategory } from './quest-category';
 import type { QuestJudgement, QuestTier } from './quest-tracking';
 import type { FleetCheckItem, FleetCheckKind } from './quest-goals';
