@@ -834,6 +834,13 @@ const USEITEM_COST_PER_REQUEST: Readonly<Record<string, number>> = {
     'api_req_air_corps/cond_recovery': 102,             // 航空特別增量糧食
 };
 
+type Route = (s: GameState, path: string, api: any, req: Record<string, string> | undefined, ts: number) => void;
+
+/** 需要請求參數的路徑：缺 req 時不處理。 */
+function withReq(run: (s: GameState, path: string, api: any, req: Record<string, string>, ts: number) => void): Route {
+    return (s, path, api, req, ts) => { if (req) run(s, path, api, req, ts); };
+}
+
 export class GameState {
     /** 任務清單、進度與判定紀錄；外部讀取經下方的同名轉呼叫。 */
     readonly questTracker = new QuestTracker(this);
@@ -1547,204 +1554,80 @@ export class GameState {
         return true;
     }
 
+    /**
+     * 封包路徑 → 處理函式。精確路徑一律在這裡；戰鬥封包家族以字首／字尾判斷，
+     * 保留在 applyEvent 的明確判斷式。withReq 的路徑缺請求參數時不處理。
+     */
+    private static readonly ROUTES: Record<string, Route> = {
+        'api_start2/getData': (s, path, api, req, ts) => s.onStart2GetData(path, api, req, ts),
+        'api_get_member/require_info': (s, path, api, req, ts) => s.onGetMemberRequireInfo(path, api, req, ts),
+        'api_get_member/slot_item': (s, path, api, req, ts) => s.onGetMemberRequireInfo(path, api, req, ts),
+        'api_get_member/basic': (s, path, api, req, ts) => s.onGetMemberBasic(path, api, req, ts),
+        'api_get_member/record': (s, path, api, req, ts) => s.onGetMemberRecord(path, api, req, ts),
+        'api_get_member/material': (s, path, api, req, ts) => s.onGetMemberMaterial(path, api, req, ts),
+        'api_get_member/useitem': (s, path, api, req, ts) => s.observeUseItems(api),
+        'api_get_member/payitem': (s, path, api, req, ts) => s.observePayItems(api),
+        'api_get_member/mission': (s, path, api, req, ts) => s.observeMissionList(api, ts),
+        'api_get_member/ship_deck': (s, path, api, req, ts) => s.onGetMemberShipDeck(path, api, req, ts),
+        'api_get_member/ship3': (s, path, api, req, ts) => s.onGetMemberShipDeck(path, api, req, ts),
+        'api_get_member/ship2': (s, path, api, req, ts) => s.onGetMemberShipDeck(path, api, req, ts),
+        'api_get_member/ndock': (s, path, api, req, ts) => s.onGetMemberNdock(path, api, req, ts),
+        'api_get_member/kdock': (s, path, api, req, ts) => s.factoryTracker.onGetMemberKdock(path, api, req, ts),
+        'api_req_kousyou/getship': (s, path, api, req, ts) => s.onReqKousyouGetship(path, api, req, ts),
+        'api_req_kousyou/createship_speedchange': withReq((s, path, api, req, ts) => s.factoryTracker.onReqKousyouCreateshipSpeedchange(path, api, req, ts)),
+        'api_req_kousyou/createitem': (s, path, api, req, ts) => s.factoryTracker.onReqKousyouCreateitem(path, api, req, ts),
+        'api_req_member/itemuse': (s, path, api, req, ts) => s.factoryTracker.onReqMemberItemuse(path, api, req, ts),
+        'api_req_kousyou/remodel_slotlist': (s, path, api, req, ts) => s.factoryTracker.onReqKousyouRemodelSlotlist(api),
+        'api_req_kousyou/remodel_slotlist_detail': withReq((s, path, api, req, ts) => s.factoryTracker.onReqKousyouRemodelSlotlistDetail(api, req)),
+        'api_req_kousyou/remodel_slot': withReq((s, path, api, req, ts) => s.factoryTracker.onReqKousyouRemodelSlot(path, api, req, ts)),
+        'api_get_member/questlist': (s, path, api, req, ts) => s.questTracker.onGetMemberQuestlist(path, api, req, ts),
+        'api_get_member/practice': (s, path, api, req, ts) => s.onGetMemberPractice(path, api, req, ts),
+        'api_req_quest/clearitemget': withReq((s, path, api, req, ts) => s.questTracker.onReqQuestClearitemget(path, api, req, ts)),
+        'api_req_quest/stop': withReq((s, path, api, req, ts) => s.questTracker.onReqQuestClearitemget(path, api, req, ts)),
+        'api_port/port': (s, path, api, req, ts) => s.onPortPort(path, api, req, ts),
+        'api_req_map/select_eventmap_rank': withReq((s, path, api, req, ts) => s.onReqMapSelectEventmapRank(path, api, req, ts)),
+        'api_req_map/start': withReq((s, path, api, req, ts) => s.onReqMapStart(path, api, req, ts)),
+        'api_req_map/next': (s, path, api, req, ts) => s.onReqMapNext(path, api, req, ts),
+        'api_req_hensei/change': withReq((s, path, api, req, ts) => s.onReqHenseiChange(path, api, req, ts)),
+        'api_req_hensei/preset_select': withReq((s, path, api, req, ts) => s.onReqHenseiPresetSelect(path, api, req, ts)),
+        'api_req_hensei/combined': (s, path, api, req, ts) => s.onReqHenseiCombined(path, api, req, ts),
+        'api_req_kousyou/destroyship': withReq((s, path, api, req, ts) => s.onReqKousyouDestroyship(path, api, req, ts)),
+        'api_req_kousyou/destroyitem2': withReq((s, path, api, req, ts) => s.onReqKousyouDestroyitem2(path, api, req, ts)),
+        'api_req_kaisou/remodeling': (s, path, api, req, ts) => s.onReqKaisouRemodeling(path, api, req, ts),
+        'api_req_kaisou/powerup': withReq((s, path, api, req, ts) => s.onReqKaisouPowerup(path, api, req, ts)),
+        'api_req_kaisou/slot_exchange_index': withReq((s, path, api, req, ts) => s.onReqKaisouSlotExchangeIndex(path, api, req, ts)),
+        'api_req_kaisou/slot_deprive': (s, path, api, req, ts) => s.onReqKaisouSlotDeprive(path, api, req, ts),
+        'api_req_kaisou/slotset': withReq((s, path, api, req, ts) => s.onReqKaisouSlotset(path, api, req, ts)),
+        'api_req_kaisou/lock': withReq((s, path, api, req, ts) => s.onReqKaisouLock(path, api, req, ts)),
+        'api_req_kaisou/slotset_ex': withReq((s, path, api, req, ts) => s.onReqKaisouSlotsetEx(path, api, req, ts)),
+        'api_req_kaisou/unsetslot_all': withReq((s, path, api, req, ts) => s.onReqKaisouUnsetslotAll(path, api, req, ts)),
+        'api_req_mission/start': withReq((s, path, api, req, ts) => s.onReqMissionStart(path, api, req, ts)),
+        'api_req_mission/return_instruction': withReq((s, path, api, req, ts) => s.onReqMissionReturnInstruction(path, api, req, ts)),
+        'api_req_mission/result': (s, path, api, req, ts) => s.onReqMissionResult(path, api, req, ts),
+        'api_req_nyukyo/start': withReq((s, path, api, req, ts) => s.onReqNyukyoStart(path, api, req, ts)),
+        'api_req_hokyu/charge': (s, path, api, req, ts) => s.onReqHokyuCharge(path, api, req, ts),
+        'api_req_nyukyo/speedchange': withReq((s, path, api, req, ts) => s.onReqNyukyoSpeedchange(path, api, req, ts)),
+        'api_get_member/base_air_corps': (s, path, api, req, ts) => s.onGetMemberBaseAirCorps(path, api, req, ts),
+        'api_get_member/mapinfo': (s, path, api, req, ts) => s.onGetMemberMapinfo(path, api, req, ts),
+        'api_req_air_corps/set_plane': withReq((s, path, api, req, ts) => s.onReqAirCorpsSetPlane(path, api, req, ts)),
+        'api_req_air_corps/set_action': withReq((s, path, api, req, ts) => s.onReqAirCorpsSetAction(path, api, req, ts)),
+        'api_req_air_corps/supply': withReq((s, path, api, req, ts) => s.onReqAirCorpsSupply(path, api, req, ts)),
+        'api_req_air_corps/change_name': withReq((s, path, api, req, ts) => s.onReqAirCorpsChangeName(path, api, req, ts)),
+        'api_req_sortie/battleresult': (s, path, api, req, ts) => s.onReqSortieBattleresult(path, api, req, ts),
+        'api_req_combined_battle/battleresult': (s, path, api, req, ts) => s.onReqSortieBattleresult(path, api, req, ts),
+        'api_req_practice/battle_result': (s, path, api, req, ts) => s.onReqPracticeBattleResult(path, api, req, ts),
+    };
+
     // ts：該封包的擷取時間戳。replay 時必須帶入原始 event.ts，否則泊地修理計時器會被
     // 重播當下的時間污染；live 事件未帶時退回 Date.now()。
     applyEvent(path: string, api: any, req?: Record<string, string>, ts: number = Date.now()) {
         this.noteCondTouch(path, req);
         this.applyUseItemDelta(path, api, req);
-        if (path === 'api_start2/getData') {
-            this.onStart2GetData(path, api, req, ts);
-        } else if (path === 'api_get_member/require_info' || path === 'api_get_member/slot_item') {
-            this.onGetMemberRequireInfo(path, api, req, ts);
-        } else if (path === 'api_get_member/basic') {
-            // 提督基本資料：欄位與 api_port/port 的 api_basic 同名，但直接放在 api_data。
-            // 任務獎勵擴充艦娘／裝備保有上限後，遊戲在回港前就會以此封包送出新上限。
-            this.maxChara = api.api_max_chara ?? this.maxChara;
-            this.maxSlotitem = api.api_max_slotitem ?? this.maxSlotitem;
-            this.nickname = api.api_nickname ?? this.nickname;
-            this.hqLv = api.api_level ?? this.hqLv;
-            this.furnitureCoins = GameState.nonNegativeIntOrNull(api.api_fcoin) ?? this.furnitureCoins;
-        } else if (path === 'api_get_member/record') {
-            // 戰績畫面：api_ship／api_slotitem 是 [目前數量, 上限]，上限值與 api_max_chara／
-            // api_max_slotitem 相同（KC3Kai 與 EO 的型別定義一致）。上限格不是非負整數時保留原值。
-            const cap = (v: unknown) =>
-                Array.isArray(v) && v.length >= 2 && Number.isInteger(v[1]) && v[1] >= 0 ? v[1] as number : null;
-            this.maxChara = cap(api.api_ship) ?? this.maxChara;
-            this.maxSlotitem = cap(api.api_slotitem) ?? this.maxSlotitem;
-        } else if (path === 'api_get_member/material') {
-            // 改造、建造、任務領獎後遊戲會直接送最新八項餘額而不經母港。回應主體為 8 筆
-            // { api_id: 1–8, api_value } 陣列（KC3Kai Kcsapi.js、ElectronicObserver
-            // Data/MaterialData.cs、poi views/redux/info/resources.ts 三方一致）。
-            this.updateMaterials(Array.isArray(api) ? api : api?.api_material);
-        } else if (path === 'api_get_member/useitem') {
-            this.observeUseItems(api);
-        } else if (path === 'api_get_member/payitem') {
-            this.observePayItems(api);
-        } else if (path === 'api_get_member/mission') {
-            this.observeMissionList(api, ts);
-        } else if (path === 'api_get_member/ship_deck' || path === 'api_get_member/ship3'
-            || path === 'api_get_member/ship2') {
-            this.onGetMemberShipDeck(path, api, req, ts);
-        } else if (path === 'api_get_member/ndock') {
-            this.onGetMemberNdock(path, api, req, ts);
-        } else if (path === 'api_get_member/kdock') {
-            this.factoryTracker.onGetMemberKdock(path, api, req, ts);
-        } else if (path === 'api_req_kousyou/getship') {
-            // 建造完成領取：回應本身就帶更新後的 api_kdock（該渠回到 state 0）＋新船 api_ship＋
-            // 隨船裝備 api_slotitem，面板可立即反映，不用等下次 api_port/port 才刷新。已用真實封包驗證。
-            if (Array.isArray(api.api_kdock)) this.kdockData = api.api_kdock;
-            this.ingestShips(api.api_ship);
-            this.ingestSlotItems(api.api_slotitem);
-        } else if (path === 'api_req_kousyou/createship_speedchange' && req) {
-            this.factoryTracker.onReqKousyouCreateshipSpeedchange(path, api, req, ts);
-        } else if (path === 'api_req_kousyou/createitem') {
-            this.factoryTracker.onReqKousyouCreateitem(path, api, req, ts);
-        } else if (path === 'api_req_member/itemuse') {
-            this.factoryTracker.onReqMemberItemuse(path, api, req, ts);
-        } else if (path === 'api_req_kousyou/remodel_slotlist') {
-            this.factoryTracker.onReqKousyouRemodelSlotlist(api);
-        } else if (path === 'api_req_kousyou/remodel_slotlist_detail' && req) {
-            this.factoryTracker.onReqKousyouRemodelSlotlistDetail(api, req);
-        } else if (path === 'api_req_kousyou/remodel_slot' && req) {
-            this.factoryTracker.onReqKousyouRemodelSlot(path, api, req, ts);
-        } else if (path === 'api_get_member/questlist') {
-            this.questTracker.onGetMemberQuestlist(path, api, req, ts);
-        } else if (path === 'api_get_member/practice') {
-            // api_state 語意：KC3Kai src/pages/devtools/themes/natsuiro/natsuiro.js（PvPList），
-            // 0＝未交戰、1–6＝評價 E–S；samples/practice-list-after-battles.json 交叉比對。
-            // 提督名、等級、階級、旗艦、留言、勳章：samples/practice-list-after-battles.json；
-            // api_create_kind＝這份清單抽自哪一群（0 第一群、1 第二群、2 舊式全體）：KC3Kai
-            // natsuiro.js PvPList 讀它並以 kc3-translations terms.json PvpListCreateType0–2 顯示。
-            // api_enemy_flag、api_selected_kind 語意未證實，不讀。
-            const list = api?.api_list;
-            this.practiceList = Array.isArray(list) && list.length > 0
-                && list.every((e: any) => Number.isInteger(e?.api_state))
-                ? {
-                    opponents: list.map((e: any): PracticeOpponentView => ({
-                        name: typeof e.api_enemy_name === 'string' ? e.api_enemy_name : '',
-                        level: Number.isInteger(e.api_enemy_level) ? e.api_enemy_level : null,
-                        rank: typeof e.api_enemy_rank === 'string' ? e.api_enemy_rank : '',
-                        flagship: Number.isInteger(e.api_enemy_flag_ship) && e.api_enemy_flag_ship > 0 ? e.api_enemy_flag_ship : null,
-                        comment: typeof e.api_enemy_comment === 'string' ? e.api_enemy_comment : '',
-                        medals: Number.isInteger(e.api_medals) ? e.api_medals : 0,
-                        state: e.api_state as number,
-                        fought: false,
-                        localRank: null,
-                    })),
-                    createKind: Number.isInteger(api?.api_create_kind) ? api.api_create_kind : null,
-                    ts,
-                    battlesSince: 0,
-                }
-                : null;
-            this.practiceBattle = null;
-            this.practiceRealHp = null;
-            this.clearBattleHpDelta();
-        } else if ((path === 'api_req_quest/clearitemget' || path === 'api_req_quest/stop') && req) {
-            this.questTracker.onReqQuestClearitemget(path, api, req, ts);
-        } else if (path === 'api_port/port') {
-            this.onPortPort(path, api, req, ts);
-        } else if (path === 'api_req_map/select_eventmap_rank' && req) {
-            this.onReqMapSelectEventmapRank(path, api, req, ts);
-        } else if (path === 'api_req_map/start' && req) {
-            this.onReqMapStart(path, api, req, ts);
-        } else if (path === 'api_req_map/next') {
-            this.onReqMapNext(path, api, req, ts);
-        } else if (path === 'api_req_hensei/change' && req) {
-            this.onReqHenseiChange(path, api, req, ts);
-        } else if (path === 'api_req_hensei/preset_select' && req) {
-            const idx = Number(req.api_deck_id) - 1;
-            if (api && this.decks[idx]) this.decks[idx] = api;
-        } else if (path === 'api_req_hensei/combined') {
-            // 母港「連合艦隊」切換鈕：型別值在 req.api_combined_type（1=機動、3=輸送
-            // 兩個值都已用真封包交叉驗證，見 samples/hensei-combined-*.json），2=水上
-            // 用刪去法推得（僅 3 種型別，1/3 已確定，未直接驗證）。api_data.api_combined
-            // api_data.api_combined 恆為 1，是「連合已啟用」的通用成功旗標、不是型別值；
-            // 編制類型必須讀取 req.api_combined_type。
-            this.combinedFlag = Number(req?.api_combined_type ?? 0);
-        } else if (path === 'api_req_kousyou/destroyship' && req) {
-            this.onReqKousyouDestroyship(path, api, req, ts);
-        } else if (path === 'api_req_kousyou/destroyitem2' && req) {
-            this.onReqKousyouDestroyitem2(path, api, req, ts);
-        } else if (path === 'api_req_kaisou/remodeling') {
-            // 現代真封包樣本仍缺席，回應欄位不可拿來覆蓋完整艦／艦隊／裝備狀態；
-            // 只記下請求艦的改造前形態供面板看板顯示，後續 ship3／slot_item／material 會完成校正。
-            const shipId = GameState.positiveId(req?.api_id);
-            const fromMst = shipId == null ? null : GameState.positiveId(this.ships.get(shipId)?.api_ship_id);
-            if (shipId != null && fromMst != null) {
-                const toMst = this.master.get(fromMst)?.afterShipId ?? 0;
-                this.lastRemodel = { shipId, fromMst, toMst: toMst > 0 ? toMst : 0 };
-            }
-        } else if (path === 'api_req_kaisou/powerup' && req) {
-            this.onReqKaisouPowerup(path, api, req, ts);
-        } else if (path === 'api_req_kaisou/slot_exchange_index' && req) {
-            this.onReqKaisouSlotExchangeIndex(path, api, req, ts);
-        } else if (path === 'api_req_kaisou/slot_deprive') {
-            // KC3Kai src/library/modules/Kcsapi.js：跨艦移裝同時回傳裝入與卸下裝備的兩艘艦。
-            const setShip = api?.api_ship_data?.api_set_ship;
-            const unsetShip = api?.api_ship_data?.api_unset_ship;
-            if (Array.isArray(setShip?.api_slot) && Array.isArray(unsetShip?.api_slot)
-                && GameState.positiveId(setShip.api_id) !== GameState.positiveId(unsetShip.api_id)) {
-                this.ingestShips([setShip, unsetShip], { requireMaster: true });
-            }
-        } else if (path === 'api_req_kaisou/slotset' && req) {
-            this.onReqKaisouSlotset(path, api, req, ts);
-        } else if (path === 'api_req_kaisou/lock' && req) {
-            // 裝備鎖定切換：請求 api_slotitem_id、回應 api_locked（KC3Kai src/library/modules/Kcsapi.js、
-            // poi views/redux/info/equips.ts 交叉比對；本專案尚無樣本）。回應欄位不是 0／1 時不改。
-            const item = this.slotItems.get(Number(req.api_slotitem_id));
-            const locked = Number(api?.api_locked);
-            if (item && (locked === 0 || locked === 1)) item.locked = locked === 1;
-        } else if (path === 'api_req_kaisou/slotset_ex' && req) {
-            // 補強增設（ex slot）：無 api_slot_idx，只有 api_id + api_item_id（-1=卸下）。
-            // 已用真實封包驗證（req: api_id=215&api_item_id=71340，無 idx 欄位）。
-            const s = this.ships.get(Number(req.api_id));
-            const itemId = Number(req.api_item_id);
-            if (s && (itemId === -1 || GameState.positiveId(itemId) !== null))
-                this.ingestShips({ api_id: s.api_id, api_slot_ex: itemId });
-        } else if (path === 'api_req_kaisou/unsetslot_all' && req) {
-            // 全裝備解除：一鍵卸下該艦所有一般裝備欄（0-3 番），面板即時反映裝備 chip 清空。
-            // req 只帶 api_id（艦船 id）。補強增設（ex slot）為獨立槽位、此按鈕不影響（遊戲上需另行卸下），故保留。
-            const s = this.ships.get(Number(req.api_id));
-            if (s && Array.isArray(s.api_slot))
-                this.ingestShips({ api_id: s.api_id, api_slot: s.api_slot.map(() => -1) });
-        } else if (path === 'api_req_mission/start' && req) {
-            const deckIdx = Number(req.api_deck_id) - 1;
-            const deck = this.decks[deckIdx];
-            if (deck) deck.api_mission = [1, Number(req.api_mission_id), api.api_complatetime, 0];
-            this.lastMissionByDeck.set(deckIdx, Number(req.api_mission_id));
-            // 工作艦所在的艦隊出發遠征會重置全域修理計時器（wikiwiki「明石」）。
-            if (deck?.api_ship?.some((id: number) => id > 0 && isRepairShip(this.ships.get(id)?.api_ship_id))) this.repairAnchor = ts;
-        } else if (path === 'api_req_mission/return_instruction' && req) {
-            const deck = this.decks[Number(req.api_deck_id) - 1];
-            if (deck && api?.api_mission) deck.api_mission = api.api_mission;
-        } else if (path === 'api_req_mission/result') {
-            this.onReqMissionResult(path, api, req, ts);
-        } else if (path === 'api_req_nyukyo/start' && req) {
-            this.onReqNyukyoStart(path, api, req, ts);
-        } else if (path === 'api_req_hokyu/charge') {
-            this.onReqHokyuCharge(path, api, req, ts);
-        } else if (path === 'api_req_nyukyo/speedchange' && req) {
-            this.onReqNyukyoSpeedchange(path, api, req, ts);
-        } else if (path === 'api_get_member/base_air_corps') {
-            this.onGetMemberBaseAirCorps(path, api, req, ts);
-        } else if (path === 'api_get_member/mapinfo') {
-            this.onGetMemberMapinfo(path, api, req, ts);
-        } else if (path === 'api_req_air_corps/set_plane' && req) {
-            this.onReqAirCorpsSetPlane(path, api, req, ts);
-        } else if (path === 'api_req_air_corps/set_action' && req) {
-            this.onReqAirCorpsSetAction(path, api, req, ts);
-        } else if (path === 'api_req_air_corps/supply' && req) {
-            this.onReqAirCorpsSupply(path, api, req, ts);
-        } else if (path === 'api_req_air_corps/change_name' && req) {
-            // 同 set_plane／supply：一律經 resolveAirBaseKeys，別自己組鍵（api_base_id
-            // 可能逗號分隔、api_area_id 可能缺席）。改名只影響顯示，故解不出來時
-            // 降級成 debug 級別的紀錄即可，但仍不靜默。
-            const keys = this.resolveAirBaseKeys(req);
-            const ab = keys.length === 1 ? this.airBases.get(keys[0]!.key) : undefined;
-            if (ab) ab.api_name = req.api_name ?? ab.api_name;
-            else console.warn('[Fleet Chronometer] 基地航空隊改名無法套用，面板仍顯示舊名', { req, bases: keys });
-        } else if (
-            (path.startsWith('api_req_sortie/battle')
+        if (Object.hasOwn(GameState.ROUTES, path)) {
+            GameState.ROUTES[path]!(this, path, api, req, ts);
+            return;
+        }
+        if ((path.startsWith('api_req_sortie/battle')
                 || path === 'api_req_sortie/ld_shooting'   // 單艦隊雷達射擊點（連合艦隊版走 api_req_combined_battle/）
                 || path.includes('airbattle')   // api_req_sortie/(ld_)airbattle・api_req_combined_battle/(ld_)airbattle 航空戰/空襲節點
                 || path.startsWith('api_req_combined_battle/')
@@ -1756,16 +1639,162 @@ export class GameState {
             && api?.api_f_nowhps          // 只處理帶有戰鬥血量的封包（現行格式），避免 goback_port 等把 battleInfo 洗空
         ) {
             this.onReqSortieBattle(path, api, req, ts);
-        } else if (path === 'api_req_sortie/battleresult' || path === 'api_req_combined_battle/battleresult') {
-            this.onReqSortieBattleresult(path, api, req, ts);
         } else if (path.endsWith('/goback_port')) {
             this.onGobackPort(path, api, req, ts);
-        } else if (path === 'api_req_practice/battle_result') {
-            this.onReqPracticeBattleResult(path, api, req, ts);
         }
     }
 
     // ── applyEvent 各 path 分支的本體。只由 applyEvent 呼叫，參數與其相同。
+    private onGetMemberBasic(path: string, api: any, req: Record<string, string> | undefined, ts: number) {
+        // 提督基本資料：欄位與 api_port/port 的 api_basic 同名，但直接放在 api_data。
+        // 任務獎勵擴充艦娘／裝備保有上限後，遊戲在回港前就會以此封包送出新上限。
+        this.maxChara = api.api_max_chara ?? this.maxChara;
+        this.maxSlotitem = api.api_max_slotitem ?? this.maxSlotitem;
+        this.nickname = api.api_nickname ?? this.nickname;
+        this.hqLv = api.api_level ?? this.hqLv;
+        this.furnitureCoins = GameState.nonNegativeIntOrNull(api.api_fcoin) ?? this.furnitureCoins;
+    }
+
+    private onGetMemberRecord(path: string, api: any, req: Record<string, string> | undefined, ts: number) {
+        // 戰績畫面：api_ship／api_slotitem 是 [目前數量, 上限]，上限值與 api_max_chara／
+        // api_max_slotitem 相同（KC3Kai 與 EO 的型別定義一致）。上限格不是非負整數時保留原值。
+        const cap = (v: unknown) =>
+            Array.isArray(v) && v.length >= 2 && Number.isInteger(v[1]) && v[1] >= 0 ? v[1] as number : null;
+        this.maxChara = cap(api.api_ship) ?? this.maxChara;
+        this.maxSlotitem = cap(api.api_slotitem) ?? this.maxSlotitem;
+    }
+
+    private onGetMemberMaterial(path: string, api: any, req: Record<string, string> | undefined, ts: number) {
+        // 改造、建造、任務領獎後遊戲會直接送最新八項餘額而不經母港。回應主體為 8 筆
+        // { api_id: 1–8, api_value } 陣列（KC3Kai Kcsapi.js、ElectronicObserver
+        // Data/MaterialData.cs、poi views/redux/info/resources.ts 三方一致）。
+        this.updateMaterials(Array.isArray(api) ? api : api?.api_material);
+    }
+
+    private onReqKousyouGetship(path: string, api: any, req: Record<string, string> | undefined, ts: number) {
+        // 建造完成領取：回應本身就帶更新後的 api_kdock（該渠回到 state 0）＋新船 api_ship＋
+        // 隨船裝備 api_slotitem，面板可立即反映，不用等下次 api_port/port 才刷新。已用真實封包驗證。
+        if (Array.isArray(api.api_kdock)) this.kdockData = api.api_kdock;
+        this.ingestShips(api.api_ship);
+        this.ingestSlotItems(api.api_slotitem);
+    }
+
+    private onGetMemberPractice(path: string, api: any, req: Record<string, string> | undefined, ts: number) {
+        // api_state 語意：KC3Kai src/pages/devtools/themes/natsuiro/natsuiro.js（PvPList），
+        // 0＝未交戰、1–6＝評價 E–S；samples/practice-list-after-battles.json 交叉比對。
+        // 提督名、等級、階級、旗艦、留言、勳章：samples/practice-list-after-battles.json；
+        // api_create_kind＝這份清單抽自哪一群（0 第一群、1 第二群、2 舊式全體）：KC3Kai
+        // natsuiro.js PvPList 讀它並以 kc3-translations terms.json PvpListCreateType0–2 顯示。
+        // api_enemy_flag、api_selected_kind 語意未證實，不讀。
+        const list = api?.api_list;
+        this.practiceList = Array.isArray(list) && list.length > 0
+            && list.every((e: any) => Number.isInteger(e?.api_state))
+            ? {
+                opponents: list.map((e: any): PracticeOpponentView => ({
+                    name: typeof e.api_enemy_name === 'string' ? e.api_enemy_name : '',
+                    level: Number.isInteger(e.api_enemy_level) ? e.api_enemy_level : null,
+                    rank: typeof e.api_enemy_rank === 'string' ? e.api_enemy_rank : '',
+                    flagship: Number.isInteger(e.api_enemy_flag_ship) && e.api_enemy_flag_ship > 0 ? e.api_enemy_flag_ship : null,
+                    comment: typeof e.api_enemy_comment === 'string' ? e.api_enemy_comment : '',
+                    medals: Number.isInteger(e.api_medals) ? e.api_medals : 0,
+                    state: e.api_state as number,
+                    fought: false,
+                    localRank: null,
+                })),
+                createKind: Number.isInteger(api?.api_create_kind) ? api.api_create_kind : null,
+                ts,
+                battlesSince: 0,
+            }
+            : null;
+        this.practiceBattle = null;
+        this.practiceRealHp = null;
+        this.clearBattleHpDelta();
+    }
+
+    private onReqHenseiPresetSelect(path: string, api: any, req: Record<string, string>, ts: number) {
+        const idx = Number(req.api_deck_id) - 1;
+        if (api && this.decks[idx]) this.decks[idx] = api;
+    }
+
+    private onReqHenseiCombined(path: string, api: any, req: Record<string, string> | undefined, ts: number) {
+        // 母港「連合艦隊」切換鈕：型別值在 req.api_combined_type（1=機動、3=輸送
+        // 兩個值都已用真封包交叉驗證，見 samples/hensei-combined-*.json），2=水上
+        // 用刪去法推得（僅 3 種型別，1/3 已確定，未直接驗證）。api_data.api_combined
+        // api_data.api_combined 恆為 1，是「連合已啟用」的通用成功旗標、不是型別值；
+        // 編制類型必須讀取 req.api_combined_type。
+        this.combinedFlag = Number(req?.api_combined_type ?? 0);
+    }
+
+    private onReqKaisouRemodeling(path: string, api: any, req: Record<string, string> | undefined, ts: number) {
+        // 現代真封包樣本仍缺席，回應欄位不可拿來覆蓋完整艦／艦隊／裝備狀態；
+        // 只記下請求艦的改造前形態供面板看板顯示，後續 ship3／slot_item／material 會完成校正。
+        const shipId = GameState.positiveId(req?.api_id);
+        const fromMst = shipId == null ? null : GameState.positiveId(this.ships.get(shipId)?.api_ship_id);
+        if (shipId != null && fromMst != null) {
+            const toMst = this.master.get(fromMst)?.afterShipId ?? 0;
+            this.lastRemodel = { shipId, fromMst, toMst: toMst > 0 ? toMst : 0 };
+        }
+    }
+
+    private onReqKaisouSlotDeprive(path: string, api: any, req: Record<string, string> | undefined, ts: number) {
+        // KC3Kai src/library/modules/Kcsapi.js：跨艦移裝同時回傳裝入與卸下裝備的兩艘艦。
+        const setShip = api?.api_ship_data?.api_set_ship;
+        const unsetShip = api?.api_ship_data?.api_unset_ship;
+        if (Array.isArray(setShip?.api_slot) && Array.isArray(unsetShip?.api_slot)
+            && GameState.positiveId(setShip.api_id) !== GameState.positiveId(unsetShip.api_id)) {
+            this.ingestShips([setShip, unsetShip], { requireMaster: true });
+        }
+    }
+
+    private onReqKaisouLock(path: string, api: any, req: Record<string, string>, ts: number) {
+        // 裝備鎖定切換：請求 api_slotitem_id、回應 api_locked（KC3Kai src/library/modules/Kcsapi.js、
+        // poi views/redux/info/equips.ts 交叉比對；本專案尚無樣本）。回應欄位不是 0／1 時不改。
+        const item = this.slotItems.get(Number(req.api_slotitem_id));
+        const locked = Number(api?.api_locked);
+        if (item && (locked === 0 || locked === 1)) item.locked = locked === 1;
+    }
+
+    private onReqKaisouSlotsetEx(path: string, api: any, req: Record<string, string>, ts: number) {
+        // 補強增設（ex slot）：無 api_slot_idx，只有 api_id + api_item_id（-1=卸下）。
+        // 已用真實封包驗證（req: api_id=215&api_item_id=71340，無 idx 欄位）。
+        const s = this.ships.get(Number(req.api_id));
+        const itemId = Number(req.api_item_id);
+        if (s && (itemId === -1 || GameState.positiveId(itemId) !== null))
+            this.ingestShips({ api_id: s.api_id, api_slot_ex: itemId });
+    }
+
+    private onReqKaisouUnsetslotAll(path: string, api: any, req: Record<string, string>, ts: number) {
+        // 全裝備解除：一鍵卸下該艦所有一般裝備欄（0-3 番），面板即時反映裝備 chip 清空。
+        // req 只帶 api_id（艦船 id）。補強增設（ex slot）為獨立槽位、此按鈕不影響（遊戲上需另行卸下），故保留。
+        const s = this.ships.get(Number(req.api_id));
+        if (s && Array.isArray(s.api_slot))
+            this.ingestShips({ api_id: s.api_id, api_slot: s.api_slot.map(() => -1) });
+    }
+
+    private onReqMissionStart(path: string, api: any, req: Record<string, string>, ts: number) {
+        const deckIdx = Number(req.api_deck_id) - 1;
+        const deck = this.decks[deckIdx];
+        if (deck) deck.api_mission = [1, Number(req.api_mission_id), api.api_complatetime, 0];
+        this.lastMissionByDeck.set(deckIdx, Number(req.api_mission_id));
+        // 工作艦所在的艦隊出發遠征會重置全域修理計時器（wikiwiki「明石」）。
+        if (deck?.api_ship?.some((id: number) => id > 0 && isRepairShip(this.ships.get(id)?.api_ship_id))) this.repairAnchor = ts;
+    }
+
+    private onReqMissionReturnInstruction(path: string, api: any, req: Record<string, string>, ts: number) {
+        const deck = this.decks[Number(req.api_deck_id) - 1];
+        if (deck && api?.api_mission) deck.api_mission = api.api_mission;
+    }
+
+    private onReqAirCorpsChangeName(path: string, api: any, req: Record<string, string>, ts: number) {
+        // 同 set_plane／supply：一律經 resolveAirBaseKeys，別自己組鍵（api_base_id
+        // 可能逗號分隔、api_area_id 可能缺席）。改名只影響顯示，故解不出來時
+        // 降級成 debug 級別的紀錄即可，但仍不靜默。
+        const keys = this.resolveAirBaseKeys(req);
+        const ab = keys.length === 1 ? this.airBases.get(keys[0]!.key) : undefined;
+        if (ab) ab.api_name = req.api_name ?? ab.api_name;
+        else console.warn('[Fleet Chronometer] 基地航空隊改名無法套用，面板仍顯示舊名', { req, bases: keys });
+    }
+
     private onStart2GetData(path: string, api: any, req: Record<string, string> | undefined, ts: number) {
         this.baseShipIdCache.clear();   // 反解來源要重建了，舊答案一律作廢
         this.shipCountsAsCache.clear();
