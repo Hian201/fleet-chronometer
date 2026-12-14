@@ -342,12 +342,15 @@ describe('工廠的日程捷徑', () => {
         const { host } = mountDom('#/factory?sub=improve');
         const state = makeState([[RYUSEI_KAI, 6]]);
         const { improvePlanHtml, defaultOptions } = await import('../entrypoints/overview/sections/improve-plan');
-        const opts = { ...defaultOptions(Date.now()), scope: 'all' as const, query: '流星改' };
-        host.innerHTML = improvePlanHtml(state, Date.now(), [], opts, []);
-        const btn = host.querySelector<HTMLButtonElement>(`.ip-calc[data-calc="${RYUSEI_KAI}"]`)!;
-        expect(btn.closest('.ip-gear')).not.toBeNull();
-        expect(btn.getAttribute('aria-label')).toContain(state.gearName(RYUSEI_KAI));
-        expect(btn.hasAttribute('data-pin')).toBe(false);
+        // 不限曜日：預設只列當天日本時間可改修的裝備，流星改不是每天都有
+        const now = Date.UTC(2026, 11, 14);
+        const opts = { ...defaultOptions(now), day: 'all' as const, scope: 'all' as const, query: '流星改' };
+        host.innerHTML = improvePlanHtml(state, now, [], opts, []);
+        const btn = host.querySelector<HTMLButtonElement>(`.ip-calc[data-calc="${RYUSEI_KAI}"]`);
+        expect(btn).not.toBeNull();
+        expect(btn!.closest('.ip-gear')).not.toBeNull();
+        expect(btn!.getAttribute('aria-label')).toContain(state.gearName(RYUSEI_KAI));
+        expect(btn!.hasAttribute('data-pin')).toBe(false);
         expect(host.querySelector('thead tr')!.children).toHaveLength(8);
     });
 });

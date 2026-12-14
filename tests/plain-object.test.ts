@@ -1,4 +1,4 @@
-// utils/plain-object.ts：containsApiToken 以顯式堆疊走訪，不得因深層巢狀或循環參照出錯。
+// utils/plain-object.ts：containsApiToken 以顯式堆疊走訪，不得因深層巢狀、大型陣列或循環參照出錯。
 import { describe, expect, it } from 'vitest';
 import { containsApiToken } from '../utils/plain-object';
 
@@ -25,6 +25,13 @@ describe('containsApiToken', () => {
         expect(() => containsApiToken(build({ api_token: 'x' }))).not.toThrow();
         expect(containsApiToken(build({ api_token: 'x' }))).toBe(true);
         expect(containsApiToken(build({ ok: 1 }))).toBe(false);
+    });
+
+    it('20 萬元素的陣列不丟 RangeError，末尾的 api_token 仍找得到', () => {
+        const rows: unknown[] = Array.from({ length: 200_000 }, (_, i) => ({ id: i }));
+        expect(containsApiToken(rows)).toBe(false);
+        rows.push({ api_token: 'x' });
+        expect(containsApiToken(rows)).toBe(true);
     });
 
     it('循環參照不會無窮迴圈', () => {

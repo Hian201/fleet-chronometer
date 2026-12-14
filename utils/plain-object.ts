@@ -19,7 +19,8 @@ export function containsApiToken(value: unknown): boolean {
         if (current === null || typeof current !== 'object' || visited.has(current)) continue;
         visited.add(current);
         if (Array.isArray(current)) {
-            stack.push(...current);
+            // 逐一推入：展開成引數時，大型陣列（備份裡的整張表）會超出呼叫堆疊上限
+            for (const entry of current) stack.push(entry);
             continue;
         }
         if (!isPlainObject(current)) continue;
