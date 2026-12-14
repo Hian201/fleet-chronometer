@@ -12,22 +12,13 @@ const expedItemDisplayName = (itemType: number, rawName: string) => stateFormatt
 const expedItemFullName = (itemType: number, rawName: string) => stateFormatters.expedItemFullName(itemType, rawName);
 const getLang = () => stateFormatters.getLang();
 import { AREA_NAMES, areaName } from './map-names';
-import { parseQuestGoal, resolveQuestGoal, meetsRank, QUEST_ID_OVERRIDES, type QuestActionKind, type QuestGoal } from './quest-progress';
-import { questCatalogIdentity } from './quest-identity';
-import { yearlyResetMonthFromLabel } from './quest-cycle';
-import { questCategoryFromApi, type QuestCategory } from './quest-category';
-import {
-    compareWithServer, extractTextRule, isVerified, judgeTextBattle, needsRecheck, progressRange, questTier,
-    type BattleFacts, type QuestJudgement, type QuestTier, type ServerObservation, type TextRule,
-} from './quest-tracking';
-import {
-    evaluateFleetFilter, factoryGains, goalCount, goalTotal, judgeBattleGoals, judgeMissionGoals, judgePracticeGoals, judgeReachGoals,
-    questDay, questGoalFor,
-    simpleGoalFromDef, sinkingGains,
-    type FactoryFacts, type FleetCheckItem, type FleetCheckKind, type FleetFacts, type QuestGoalDef,
-} from './quest-goals';
-import { nodeLetter } from './map-node-letters';
-import { checkPrep, prepGateOpen, questPrepDef, type PrepCheck, type PrepFacts, type PrepFleet, type QuestPrepDef } from './quest-prep';
+import { QuestTracker } from './quest-tracker';
+import { isBossNode } from './boss-node';
+export { isBossNode };
+import type { QuestCategory } from './quest-category';
+import type { QuestJudgement, QuestTier } from './quest-tracking';
+import type { FleetCheckItem, FleetCheckKind } from './quest-goals';
+import type { PrepCheck, QuestPrepDef } from './quest-prep';
 import {
     COND_DOCK_FLOOR, COND_NATURAL_CAP, COND_PHASE_UNKNOWN, COND_STEP_GAIN, condPhaseConstraint, narrowCondPhase, type CondPhase,
 } from './cond';
@@ -370,15 +361,6 @@ export function battleResultUseItemDrops(api: any): number[] | undefined {
 }
 
 /**
- * Boss 節點判定比照 KC3Kai：有 `api_event_id` 時只認 5；只有舊封包沒有該欄位時，
- * 才回退既有的 `api_color_no=5` 事實，避免重播／舊資料被新規則洗掉。
- */
-export function isBossNode(node: SortieNode | undefined): boolean {
-    if (!node) return false;
-    return node.eventId !== undefined ? node.eventId === 5 : node.color === 5;
-}
-
-/**
  * 目前血條的有效 Boss。`bossCellNo` 缺席只用於舊封包相容；有明示目標時，其他同樣
  * `api_event_id=5` 的節點仍是 Boss 戰，但不能拿來更新這條 gauge 的 baseHp。
  */
@@ -696,20 +678,6 @@ export interface QuestTrackingDetail extends QuestTrackingView {
     /** 判定紀錄中出現的遠征 id → start2 的遠征名稱。 */
     missionNames: Record<number, string>;
 }
-/** 判定紀錄的保留上限；超過時只留最新的，避免長期受注的任務無限成長。 */
-const QUEST_JUDGEMENT_CAP = 100;
-const QUEST_SERVER_CAP = 30;
-interface QuestTrackRecord {
-    acceptedTs: number;
-    detail: string;
-    /** 條件表各子目標的計數；沒有可支援的條件表時為 null。 */
-    goalCounts: number[] | null;
-    /** 計數所屬的遊戲日（resetInterval 1 的任務換日歸零用）。 */
-    goalDay: number;
-    textRule: TextRule | null | undefined;
-    judgements: QuestJudgement[];
-    server: ServerObservation[];
-}
 export interface ExpedCheckRow { label: string; ok: boolean | null; cur?: string; note?: string }
 
 // ── 基地航空隊 ──
@@ -874,6 +842,11 @@ const USEITEM_COST_PER_REQUEST: Readonly<Record<string, number>> = {
 };
 
 export class GameState {
+    /** 任務清單、進度與判定紀錄；外部讀取經下方的同名轉呼叫。 */
+    readonly questTracker = new QuestTracker(this);
+    get quests() { return this.questTracker.quests; }
+    get questProgress() { return this.questTracker.questProgress; }
+    get questTracking() { return this.questTracker.questTracking; }
     nickname = '';
     hqLv = 1;
     /** 家具幣（api_basic.api_fcoin）；尚未收到時為 null。 */
@@ -1001,30 +974,21 @@ export class GameState {
     kdockCap = 0;   // 已解鎖建造渠數（api_port/port 的 api_count_kdock，非即時狀態）
     materials: number[] = [];
     maxChara = 0; maxSlotitem = 0;
-    // apiType＝questlist 的 api_type（1 每日、2 每週、3 每月、4 單發、5 其他），閒置檢查判斷換期用。
-    quests = new Map<number, { name: string; detail: string; done: boolean; category: QuestCategory; apiType?: number }>();
-    // state 1 是遊戲清單當下可接受的任務；與受注中／達成待領取分開保存，讓總括能誠實
-    // 區分「目前看得到但尚未接受」和「本機沒有看過」。
-    availableQuests = new Map<number, { name: string; detail: string; category: QuestCategory }>();
-    // 任務離開清單後仍保留已觀測的身分差異，避免領獎或放棄後重新套用舊目錄關係。
-    private questCatalogMismatches = new Map<number, { name: string; detail: string; category: QuestCategory }>();
-    // 任務本機進度追蹤：key＝api_no，只有 resolveQuestGoal() 解得出目標的任務才有條目。
-    // count 從「本機首次觀測到該任務」起算（baseline 誠實原則，見 quest-progress.ts）。
-    // area/bossOnly/minRank/missionIds 為選填過濾條件，沿用 QuestGoal 的欄位（見該檔說明）。
-    questProgress = new Map<number, QuestGoal & { count: number }>();
-    // 任務判定紀錄與伺服器對照（quest-tracking.ts）。與 questProgress 同樣只由保留的 raw events
-    // 重建、不另存 DB：raw event 裁剪後，較早的判定紀錄隨之消失，進度仍以伺服器回報為準。
-    questTracking = new Map<number, QuestTrackRecord>();
     // 出擊當下的艦隊 master id（連合時為第一艦隊），供任務判定旗艦／僚艦；出擊中編成不會變動。
-    private sortieFleetMasters: number[] | null = null;
+    /** @internal QuestTracker 使用 */
+    sortieFleetMasters: number[] | null = null;
     // 出擊當下的艦隊（0 起算）。戰鬥封包明示的 api_deck_id 與它不同時，出擊時記下的編成不能
     // 代表這場戰鬥：本次出擊剩下的判定一律視為艦隊不可考，帶編成條件的子目標不計入。
-    private sortieFleetDeckIdx = -1;
-    private sortieFleetMismatch = false;
+    /** @internal QuestTracker 使用 */
+    sortieFleetDeckIdx = -1;
+    /** @internal QuestTracker 使用 */
+    sortieFleetMismatch = false;
     // 演習艦隊的 master id 與艦隊編號（1 起算）；演習戰鬥封包的 api_deck_id（缺席時用請求的 api_deck_id）
     // 解不出或任一佔用槽位缺艦娘資料時為 null，帶編成條件的演習任務此時判為艦隊不可考。
-    private practiceFleetMasters: number[] | null = null;
-    private practiceFleetDeck: number | null = null;
+    /** @internal QuestTracker 使用 */
+    practiceFleetMasters: number[] | null = null;
+    /** @internal QuestTracker 使用 */
+    practiceFleetDeck: number | null = null;
     // 最近一次演習對手清單（api_state 0＝本輪未交戰、1–6＝E–S）。清單之後的開戰若對得上
     // 對手，就記在該對手的 fought／localRank；對不上的開戰計入 battlesSince。換輪判斷在 idle-check.ts。
     private practiceList: { opponents: PracticeOpponentView[]; createKind: number | null; ts: number; battlesSince: number } | null = null;
@@ -1038,21 +1002,6 @@ export class GameState {
     // 離開戰鬥（ship_deck/ship3/ship2、map/next、map/start、*/goback_port、port、practice）即清空。
     private battleHpStart = new Map<number, number>();
     private battleHpPhase: BattleHpPhase | null = null;
-    // clearitemget 是本機確實觀測到領取獎勵的證據。仍在 raw events 裡的領獎由 applyEvent
-    // 記入；已裁剪或只存在備份 derived table 的列經 ingestArchivedQuestClaim 補回。
-    questObservedCompletions = new Map<number, { count: number; lastTs: number }>();
-    // 最近一次「全部」或「單發」tab 看到的 api_no。這兩個 tab 才是該分類當下的完整清單，
-    // 可用來對「沒出現的單發任務」做缺席推論；遂行中／每日等子集 tab 不得寫入。
-    // null＝尚未觀測到這類完整清單，與空陣列（當時 0 件）不同。
-    questOnceCatalogNos: number[] | null = null;
-    // 曾經出現在任何 questlist tab 的任務（受注中／達成／可接受）。單發前置因此永久可推為完成；
-    // 已裁剪的觀測由 db.questSeen 經 ingestArchivedQuestSeen 補回（見 quest-seen.ts）。
-    questSeenNos = new Set<number>();
-    // 最近一次在清單看到的遊戲標題與說明；任務離開清單後任務導覽仍以封包原文顯示。
-    private questSeenText = new Map<number, { title: string; detail: string; ts: number }>();
-    // questlist 的 api_label_type 101–112＝年任換期月（見 quest-cycle.ts）。任務離開清單後保留，
-    // 下次出現時以新值覆寫；只由保留的 raw events 重建，裁剪後退回目錄的換期月。
-    private questYearlyResetMonths = new Map<number, number>();
     consumableGearIds = new Set<number>();
     airBases = new Map<string, any>();   // key: `${area_id}_${rid}`
     // `api_get_member/mapinfo.api_air_base_expanded_info[]`：以海域 area_id 為單位的
@@ -1435,8 +1384,9 @@ export class GameState {
     /**
      * 裝備實例的唯一共用入口。整批資料才允許 replace；編成／改裝等局部資料只合併，
      * 並且整批必須先通過「每筆都有正確 api_id＋api_slotitem_id」的檢查，避免半猜半寫。
+     * @internal QuestTracker 使用
      */
-    private ingestSlotItems(value: unknown, replace = false): boolean {
+    ingestSlotItems(value: unknown, replace = false): boolean {
         const list = GameState.recordList(value);
         if (!list || !list.every((it: any) => it && typeof it === 'object'
             && GameState.positiveId(it.api_id) != null
@@ -1684,7 +1634,7 @@ export class GameState {
         } else if (path === 'api_req_kousyou/remodel_slot' && req) {
             this.onReqKousyouRemodelSlot(path, api, req, ts);
         } else if (path === 'api_get_member/questlist') {
-            this.onGetMemberQuestlist(path, api, req, ts);
+            this.questTracker.onGetMemberQuestlist(path, api, req, ts);
         } else if (path === 'api_get_member/practice') {
             // api_state 語意：KC3Kai src/pages/devtools/themes/natsuiro/natsuiro.js（PvPList），
             // 0＝未交戰、1–6＝評價 E–S；samples/practice-list-after-battles.json 交叉比對。
@@ -1716,7 +1666,7 @@ export class GameState {
             this.practiceRealHp = null;
             this.clearBattleHpDelta();
         } else if ((path === 'api_req_quest/clearitemget' || path === 'api_req_quest/stop') && req) {
-            this.onReqQuestClearitemget(path, api, req, ts);
+            this.questTracker.onReqQuestClearitemget(path, api, req, ts);
         } else if (path === 'api_port/port') {
             this.onPortPort(path, api, req, ts);
         } else if (path === 'api_req_map/select_eventmap_rank' && req) {
@@ -2113,8 +2063,8 @@ export class GameState {
                     this.materials[i] = Math.max(0, this.materials[i] - v);
             });
             this.newBuilds.push({ kdockId: d.api_id, shipMst: d.api_created_ship_id, secretary: this.secretaryMst(), used });
-            this.bumpQuestProgress('build');
-            this.countQuestFactory({ event: 'create_ship', amount: 1 }, ts);
+            this.questTracker.bumpQuestProgress('build');
+            this.questTracker.countQuestFactory({ event: 'create_ship', amount: 1 }, ts);
         }
         this.kdockData = api;
     }
@@ -2168,8 +2118,8 @@ export class GameState {
         this.lastDevelop = { results, secretary: this.secretaryMst(), used };
         // 開發任務常註明「失敗もOK」，故不論成敗都算；三連開發算 3 次（poi quests-cross-slice.ts
         // 以 api_get_items 件數計、KC3Kai Kcsapi.js 逐件累加，兩者一致）。
-        this.bumpQuestProgress('development', results.length);
-        this.countQuestFactory({ event: 'create_item', amount: results.length }, ts);
+        this.questTracker.bumpQuestProgress('development', results.length);
+        this.questTracker.countQuestFactory({ event: 'create_item', amount: results.length }, ts);
     }
 
     private onReqKousyouRemodelSlotlist(api: any) {
@@ -2276,133 +2226,9 @@ export class GameState {
         };
         // 條件表的改修子目標不論成敗都算（poi quests-cross-slice.ts 與 KC3Kai Kcsapi.js 對 619／1166／1167
         // 皆不看 api_remodel_flag）；remodel 僅供文字推算的「改修 N 回」任務。
-        this.bumpQuestProgress('remodelAttempt');
-        if (remodelSuccess) this.bumpQuestProgress('remodel');
-        this.countQuestFactory({ event: 'remodel_item', amount: 1 }, ts);
-    }
-
-    private onGetMemberQuestlist(path: string, api: any, req: Record<string, string> | undefined, ts: number) {
-        // 2020-03-27 起 API 不再分頁：單一 tab 回傳該分類的**全部**任務（遊戲 UI 仍
-        // 可能分頁顯示）。api_tab_id：0=全て／1=デイリー／2=ウィークリー／3=マンスリー／
-        // 4=単発／5=他／9=遂行中（EO apilist／KC3Kai QuestManager.definePage）。
-        // 受注中／達成只在 tab 0 與 9 缺席時刪除；可接受任務只有 tab 0 才是完整集合，
-        // tab 9 本來就不含未受注列，缺席不得清掉「全部」剛看到的可接受任務。
-        // 單發缺席推論只採 tab 0／4：這兩個才是該範圍當下的完整清單。
-        const tabId = Number(req?.api_tab_id);
-        const syncActive = tabId === 0 || tabId === 9;
-        const syncAvailable = tabId === 0;
-        const catalogTab = tabId === 0 || tabId === 4;
-        const list = api.api_list;
-        const recordOnceCatalog = (nos: number[]) => {
-            this.questOnceCatalogNos = nos;
-        };
-        // api_list 為 null：該 tab 目前 0 件（EO：任務完遂時會變 null）。
-        // 子集 tab 的 null 不代表其他分類也空了。
-        if (list == null) {
-            if (syncActive) {
-                this.quests.clear();
-                this.questProgress.clear();
-                this.questTracking.clear();
-            }
-            if (syncAvailable) this.availableQuests.clear();
-            if (catalogTab) recordOnceCatalog([]);
-        } else if (Array.isArray(list)) {
-            const seen = new Set<number>();
-            for (const q of list) {
-                // 空欄是 -1（不是物件），不可當任務讀。
-                if (!q || typeof q !== 'object' || !(q.api_no > 0)) continue;
-                seen.add(q.api_no);
-                const identity = questCatalogIdentity(q.api_no, q.api_title, ts);
-                if (identity === 'mismatch') this.questCatalogMismatches.set(q.api_no, {
-                    name: q.api_title, detail: q.api_detail ?? '', category: questCategoryFromApi(q.api_category),
-                });
-                else if (identity === 'match') this.questCatalogMismatches.delete(q.api_no);
-                if (q.api_state === 1 || q.api_state === 2 || q.api_state === 3) {
-                    this.questSeenNos.add(q.api_no);
-                    if (typeof q.api_title === 'string' && q.api_title) {
-                        this.recordQuestSeenText(q.api_no, q.api_title, typeof q.api_detail === 'string' ? q.api_detail : '', ts);
-                    }
-                }
-                if (typeof q.api_label_type === 'number') {
-                    const resetMonth = yearlyResetMonthFromLabel(q.api_label_type);
-                    if (resetMonth !== null) this.questYearlyResetMonths.set(q.api_no, resetMonth);
-                    else this.questYearlyResetMonths.delete(q.api_no);
-                }
-                if (q.api_state === 2 || q.api_state === 3) {
-                    this.quests.set(q.api_no, {
-                        name: q.api_title,
-                        detail: q.api_detail ?? '',
-                        done: q.api_state === 3,
-                        category: questCategoryFromApi(q.api_category),
-                        ...(Number.isInteger(q.api_type) ? { apiType: q.api_type as number } : {}),
-                    });
-                    this.availableQuests.delete(q.api_no);
-                    // 進度只在「本機第一次看到這個任務編號」時初始化——重複的 questlist
-                    // 不得把已累積的計數洗回 0。
-                    const def = this.questGoal(q.api_no);
-                    if (!this.questProgress.has(q.api_no) && !def?.supported) {
-                        // 條件表有收錄但事件尚未支援時，不用文字推算次數：那類任務多帶編成或評價條件，
-                        // 文字推算會多算。只接受人工核對的目標或單純計數。營運重用編號的新任務
-                        // （標題與目錄不同）不套用以編號對應的人工目標，只剩文字推算。
-                        const reused = questCatalogIdentity(q.api_no, q.api_title, ts) === 'mismatch';
-                        const goal = def
-                            ? QUEST_ID_OVERRIDES[q.api_no] ?? simpleGoalFromDef(def)
-                            : reused
-                                ? parseQuestGoal(q.api_title ?? '', q.api_detail ?? '')
-                                : resolveQuestGoal(q.api_no, q.api_title ?? '', q.api_detail ?? '');
-                        if (goal) this.questProgress.set(q.api_no, { ...goal, count: 0 });
-                    }
-                    this.observeQuestServer(q.api_no, q.api_detail ?? '', q.api_progress_flag, q.api_state === 3, ts);
-                } else {
-                    // state 1=未受注：若已追蹤過（例如放棄後），從面板拿掉。
-                    this.quests.delete(q.api_no);
-                    this.questProgress.delete(q.api_no);
-                    this.questTracking.delete(q.api_no);
-                    this.availableQuests.set(q.api_no, {
-                        name: q.api_title ?? '', detail: q.api_detail ?? '',
-                        category: questCategoryFromApi(q.api_category),
-                    });
-                }
-            }
-            if (syncActive) {
-                for (const no of [...this.quests.keys()]) {
-                    if (seen.has(no)) continue;
-                    this.quests.delete(no);
-                    this.questProgress.delete(no);
-                    this.questTracking.delete(no);
-                }
-            }
-            if (syncAvailable) {
-                for (const no of [...this.availableQuests.keys()]) {
-                    if (!seen.has(no)) this.availableQuests.delete(no);
-                }
-            }
-            if (catalogTab) recordOnceCatalog([...seen].sort((a, b) => a - b));
-        }
-    }
-
-    private onReqQuestClearitemget(path: string, api: any, req: Record<string, string>, ts: number) {
-        // 達成後領取獎勵（clearitemget）或放棄任務（stop）：該任務即從清單消失。
-        // 即時刪除；完整 tab 的下一次 questlist 也會以缺席同步清掉（見上方）。
-        // 獎勵欄只在它真的帶「實例 api_id＋master api_slotitem_id」時才寫入。舊格式／
-        // 未驗證的 api_bounus.api_id 可能只是 master id，不能拿它當裝備實例鍵；保留原始
-        // 事件，等待後續 slot_item 或局部快照補齊，避免把兩件後期裝備誤合併成假實例。
-        this.ingestSlotItems(api?.api_slot_data);
-        this.ingestSlotItems(api?.api_slotitem);
-        this.ingestSlotItems(api?.api_slot_item);
-        const questId = Number(req.api_quest_id);
-        if (Number.isFinite(questId) && questId > 0) {
-            if (path === 'api_req_quest/clearitemget') {
-                const previous = this.questObservedCompletions.get(questId);
-                this.questObservedCompletions.set(questId, {
-                    count: (previous?.count ?? 0) + 1,
-                    lastTs: ts,
-                });
-            }
-            this.quests.delete(questId);
-            this.questProgress.delete(questId);
-            this.questTracking.delete(questId);
-        }
+        this.questTracker.bumpQuestProgress('remodelAttempt');
+        if (remodelSuccess) this.questTracker.bumpQuestProgress('remodel');
+        this.questTracker.countQuestFactory({ event: 'remodel_item', amount: 1 }, ts);
     }
 
     // 會讓 cond 出現自然回復以外增減的操作：記下涉及的艦，下次母港不拿它們推估相位。
@@ -2645,8 +2471,8 @@ export class GameState {
         }
         this.noteBossEntry(startNode);
         this.applyMaelstromIfAny(api, startNode.id);
-        this.bumpQuestProgress('sortie');
-        this.countQuestSally(ts);
+        this.questTracker.bumpQuestProgress('sortie');
+        this.questTracker.countQuestSally(ts);
     }
 
     private onReqMapNext(path: string, api: any, req: Record<string, string> | undefined, ts: number) {
@@ -2706,7 +2532,7 @@ export class GameState {
             // 的戰鬥分支），故這裡量到的正是「踏進這個節點時」的狀態。
             this.noteBossEntry(node);
             this.applyMaelstromIfAny(api, node.id);
-            this.judgeQuestReach(this.sortieInfo, node, ts);
+            this.questTracker.judgeQuestReach(this.sortieInfo, node, ts);
         }
     }
 
@@ -2756,8 +2582,8 @@ export class GameState {
         // 解体艦娘任務（見 quest-progress.ts QUEST_ID_OVERRIDES，例：任務609「軍縮条約対応！」）：
         // 一次請求可逗號分隔解體多艘，逐艘計數（非逐次請求計數）。
         if (ids.length > 0) {
-            this.bumpQuestProgress('shipScrap', ids.length);
-            this.countQuestFactory({ event: 'destroy_ship', amount: ids.length }, ts);
+            this.questTracker.bumpQuestProgress('shipScrap', ids.length);
+            this.questTracker.countQuestFactory({ event: 'destroy_ship', amount: ids.length }, ts);
         }
     }
 
@@ -2774,8 +2600,8 @@ export class GameState {
         // 任務613「資源の再利用」等「廃棄 N 回」以請求次數計，不論一次廢棄幾件
         // （poi 條件表的 times、KC3Kai Kcsapi.js 對 613 每次請求 +1，兩者一致）。
         if (gearIds.length > 0) {
-            this.bumpQuestProgress('gearScrap');
-            this.countQuestFactory({ event: 'destory_item', amount: 1, gears }, ts);
+            this.questTracker.bumpQuestProgress('gearScrap');
+            this.questTracker.countQuestFactory({ event: 'destory_item', amount: 1, gears }, ts);
         }
     }
 
@@ -2796,8 +2622,8 @@ export class GameState {
         // 任務只算 api_powerup_flag 為 1 的成功改修（poi quests-cross-slice.ts 與 KC3Kai Kcsapi.js 一致；
         // 本專案尚無失敗樣本）。
         if (Number(api?.api_powerup_flag) === 1) {
-            this.bumpQuestProgress('modernization');
-            this.countQuestFactory({ event: 'remodel_ship', amount: 1, materialTypes }, ts);
+            this.questTracker.bumpQuestProgress('modernization');
+            this.questTracker.countQuestFactory({ event: 'remodel_ship', amount: 1, materialTypes }, ts);
         }
     }
 
@@ -2865,16 +2691,16 @@ export class GameState {
         if (Number(api?.api_clear_result ?? 0) >= 1) {
             const deckId = Number(req?.api_deck_id ?? 0);
             const missionId = this.lastMissionByDeck.get(deckId - 1);
-            this.bumpQuestProgress('expedition', 1, { missionId });
-            this.judgeQuestMission(missionId, ts);
+            this.questTracker.bumpQuestProgress('expedition', 1, { missionId });
+            this.questTracker.judgeQuestMission(missionId, ts);
         }
     }
 
     private onReqNyukyoStart(path: string, api: any, req: Record<string, string>, ts: number) {
         // 入渠任務以實際送出的入渠請求計數；高速修復同樣走此端點，仍保留原始
         // 動作事實，不從本機猜測遊戲是否因修理時間而另作判斷。
-        this.bumpQuestProgress('dock');
-        this.countQuestFactory({ event: 'repair', amount: 1 }, ts);
+        this.questTracker.bumpQuestProgress('dock');
+        this.questTracker.countQuestFactory({ event: 'repair', amount: 1 }, ts);
         // nyukyo/start 的回應本身不含修理時間；修復到全快所需的毫秒數
         // 記在艦船物件上（api_ship[].api_ndock_time）。用它算完成時刻，
         // 面板即可即時顯示入渠倒數，不必回母港。
@@ -2901,8 +2727,8 @@ export class GameState {
     private onReqHokyuCharge(path: string, api: any, req: Record<string, string> | undefined, ts: number) {
         // 補給任務（例：「艦隊酒保祭り！受注中」的補給15回）每次 charge 請求
         // 算一次，不以實際補了幾艘或補了多少資源猜測次數。
-        this.bumpQuestProgress('supply');
-        this.countQuestFactory({ event: 'supply', amount: 1 }, ts);
+        this.questTracker.bumpQuestProgress('supply');
+        this.questTracker.countQuestFactory({ event: 'supply', amount: 1 }, ts);
         // 補給：即時更新艦船燃料/彈藥/艦載機，讓面板不必回母港就反應
         for (const s of api.api_ship ?? []) {
             const ship = this.ships.get(s.api_id);
@@ -3119,7 +2945,7 @@ export class GameState {
             // 演習「挑戰次數」在晝戰當下就算一次，不必等結果——夜戰接續是同一場
             // 演習的延續，不會重複觸發 api_req_practice/battle。
             if (path === 'api_req_practice/battle') {
-                this.bumpQuestProgress('practiceAttempt');
+                this.questTracker.bumpQuestProgress('practiceAttempt');
                 // 打完當輪最後一場通常不會再開清單；開戰即扣一場，下一份清單到達時以清單為準。
                 // 對手以敵旗艦對清單的 api_enemy_flag_ship：演習夜戰樣本 api_ship_ke[0]＝369 對清單對手 1，
                 // 結算樣本 api_ship_id[0] 亦對得上（samples/README.md）。同旗艦有兩位未交戰對手時不猜。
@@ -3366,9 +3192,9 @@ export class GameState {
             boss: map ? isBossNode(currentNode) : false,
             rank: api?.api_win_rank,
         };
-        this.judgeQuestBattle(map, api?.api_win_rank, ts);
-        this.bumpQuestProgress('battleEngage', 1, battleCtx);
-        this.bumpQuestProgress('battleWin', 1, battleCtx);
+        this.questTracker.judgeQuestBattle(map, api?.api_win_rank, ts);
+        this.questTracker.bumpQuestProgress('battleEngage', 1, battleCtx);
+        this.questTracker.bumpQuestProgress('battleWin', 1, battleCtx);
         // 結算畫面（顯示 rank+掉落）才一併套用本節點各戰累積的燃彈消耗，寫回 this.ships。
         for (const c of this.pendingConsumption) this.applyConsumption(c.fuelRate, c.bullRate, c.nightAmmoBoost, c.hasEscort);
         this.pendingConsumption = [];
@@ -3424,8 +3250,8 @@ export class GameState {
         if (practiceOpponent != null && this.practiceList && typeof api?.api_win_rank === 'string') {
             this.practiceList.opponents[practiceOpponent].localRank = api.api_win_rank;
         }
-        if (['S', 'A', 'B'].includes(api?.api_win_rank)) this.bumpQuestProgress('practiceWin');
-        this.judgeQuestPractice(api?.api_win_rank, ts);
+        if (['S', 'A', 'B'].includes(api?.api_win_rank)) this.questTracker.bumpQuestProgress('practiceWin');
+        this.questTracker.judgeQuestPractice(api?.api_win_rank, ts);
         this.practiceFleetMasters = null;
         this.practiceFleetDeck = null;
         // 演習不消耗實際燃彈（遊戲機制），故不呼叫 applyConsumption；但演習戰鬥分支
@@ -3435,26 +3261,6 @@ export class GameState {
         this.pendingConsumption = [];
         // 演習同樣不消耗艦載機，累積的損失一併丟棄（理由同上）。
         this.pendingPlaneLoss = [];
-    }
-
-    // 幫所有「正在追蹤且種類相符」的任務進度 +1（封頂於 target，避免超額顯示）。
-    // 一次動作可能同時符合多個任務（例：同天有兩個「遠征N回」任務），故一律全數命中。
-    // ctx 帶這次動作的上下文（海域/boss/rank/遠征任務id），只有任務本身設定了對應過濾條件
-    // （area/bossOnly/minRank/missionIds）才會用來篩選；沒設定的任務維持無條件累加，行為
-    // 與擴充過濾條件前完全相同。
-    private bumpQuestProgress(
-        kind: QuestActionKind,
-        amount = 1,
-        ctx?: { area?: number; boss?: boolean; rank?: string; missionId?: number },
-    ): void {
-        for (const p of this.questProgress.values()) {
-            if (p.kind !== kind || p.count >= p.target) continue;
-            if (p.area && (ctx?.area === undefined || !p.area.includes(ctx.area))) continue;
-            if (p.bossOnly && !ctx?.boss) continue;
-            if (p.missionIds && (ctx?.missionId === undefined || !p.missionIds.includes(ctx.missionId))) continue;
-            if (kind === 'battleWin' && !meetsRank(ctx?.rank, p.minRank ?? 'B')) continue;
-            p.count = Math.min(p.target, p.count + amount);
-        }
     }
 
     /**
@@ -3480,8 +3286,11 @@ export class GameState {
         return result;
     }
 
-    /** 艦隊（0 起算）目前編成的 master id，依編成順序。無任何已佔用槽位或任一槽位查不到有效艦娘資料時為 null。 */
-    private deckMasters(deckIdx: number): number[] | null {
+    /**
+     * 艦隊（0 起算）目前編成的 master id，依編成順序。無任何已佔用槽位或任一槽位查不到有效艦娘資料時為 null。
+     * @internal QuestTracker 使用
+     */
+    deckMasters(deckIdx: number): number[] | null {
         const occupied = ((this.decks[deckIdx]?.api_ship ?? []) as number[]).filter(id => id > 0);
         if (!occupied.length) return null;
         const masters: number[] = [];
@@ -3491,298 +3300,6 @@ export class GameState {
             masters.push(mst);
         }
         return masters;
-    }
-
-    /** 任務判定用的出擊艦隊；沒有出擊編成或戰鬥封包的艦隊與出擊時不同時為 null（艦隊不可考）。 */
-    private questSortieFleet(): number[] | null {
-        return this.sortieFleetMismatch || !this.sortieFleetMasters?.length ? null : this.sortieFleetMasters;
-    }
-
-    private fleetFacts(masters: readonly number[], deck?: number | null): FleetFacts {
-        return {
-            countsAs: masters.map(id => this.shipCountsAs(id)),
-            stype: masters.map(id => this.master.get(id)?.stype ?? -1),
-            ctype: masters.map(id => this.master.get(id)?.ctype ?? -1),
-            ...(deck !== undefined ? { deck } : {}),
-        };
-    }
-
-    /**
-     * 任務的進度條件（本機條件優先；標題與目錄不同的重用編號新任務不套用舊條件，見 questGoalFor）。
-     */
-    private questGoal(no: number): QuestGoalDef | null {
-        return questGoalFor(no, this.quests.get(no)?.name);
-    }
-
-    private trackRecord(no: number, detail: string, ts: number): QuestTrackRecord {
-        let record = this.questTracking.get(no);
-        if (!record) {
-            const def = this.questGoal(no);
-            record = {
-                acceptedTs: ts, detail,
-                goalCounts: def?.supported ? def.subgoals.map(sub => sub.init) : null,
-                goalDay: questDay(ts),
-                textRule: undefined, judgements: [], server: [],
-            };
-            this.questTracking.set(no, record);
-        }
-        return record;
-    }
-
-    /** 可支援的條件表；「本日中」任務（resetInterval 1）未達成且換日時計數歸回初值。 */
-    private activeGoal(no: number, record: QuestTrackRecord, ts: number, done = false): QuestGoalDef | null {
-        const def = this.questGoal(no);
-        if (!def?.supported || !record.goalCounts) return null;
-        const day = questDay(ts);
-        if (def.resetInterval === 1 && !done && day !== record.goalDay) record.goalCounts = def.subgoals.map(sub => sub.init);
-        if (!done) record.goalDay = day;
-        return def;
-    }
-
-    /** 讀取檢視用的當日計數（不更動 record）；每日歸零且未達成的任務在跨日後回傳初值。 */
-    private countsForView(def: QuestGoalDef | null, record: QuestTrackRecord | undefined, done: boolean, nowTs?: number): number[] | null {
-        if (!def?.supported || !record?.goalCounts) return null;
-        if (def.resetInterval === 1 && !done && nowTs !== undefined && questDay(nowTs) !== record.goalDay) {
-            return def.subgoals.map(sub => sub.init);
-        }
-        return record.goalCounts;
-    }
-
-    /** 讀取檢視用的伺服器對照摘要：每日歸零任務跨日後僅採同遊戲日觀測；昨日已達成未領時保留昨日觀測並標示等待今日回報。 */
-    private serverForView(
-        def: QuestGoalDef | null, record: QuestTrackRecord, done: boolean, nowTs?: number,
-    ): { latest: ServerObservation | null; recheck: boolean; waitingTodayServer: boolean } {
-        if (def?.resetInterval === 1 && nowTs !== undefined) {
-            const today = questDay(nowTs);
-            const todayObs = record.server.filter(obs => questDay(obs.ts) === today);
-            if (todayObs.length > 0) {
-                return { latest: todayObs.at(-1)!, recheck: needsRecheck(todayObs), waitingTodayServer: false };
-            }
-            const crossed = record.server.length > 0 || questDay(record.acceptedTs) !== today;
-            if (done) {
-                return { latest: record.server.at(-1) ?? null, recheck: false, waitingTodayServer: crossed };
-            }
-            return { latest: null, recheck: false, waitingTodayServer: crossed };
-        }
-        return {
-            latest: record.server.at(-1) ?? null,
-            recheck: needsRecheck(record.server),
-            waitingTodayServer: false,
-        };
-    }
-
-    /** 本機計數與目標：條件表優先，其次 questProgress；都沒有回傳 null。 */
-    private questLocal(
-        no: number, record: QuestTrackRecord | undefined, done = false, nowTs?: number,
-    ): { count: number; target: number; single: boolean } | null {
-        const def = this.questGoal(no);
-        const counts = this.countsForView(def, record, done, nowTs);
-        if (def?.supported && counts) {
-            return { count: goalCount(def, counts), target: goalTotal(def), single: def.subgoals.length === 1 };
-        }
-        const goal = this.questProgress.get(no);
-        return goal ? { count: goal.count, target: goal.target, single: true } : null;
-    }
-
-    // questlist 每次都會重送；只在伺服器回報、本機計數或（每日歸零任務）遊戲日有變化時才記一筆，避免洗版。
-    private observeQuestServer(no: number, detail: string, rawFlag: unknown, done: boolean, ts: number): void {
-        const record = this.trackRecord(no, detail, ts);
-        const def = this.activeGoal(no, record, ts, done);
-        const flagNum = Number(rawFlag);
-        const flag = Number.isSafeInteger(flagNum) && flagNum >= 0 && flagNum <= 2 ? flagNum : null;
-        const local = this.questLocal(no, record, done);
-        const previous = record.server.at(-1);
-        const sameDay = def?.resetInterval !== 1 || !previous || questDay(previous.ts) === questDay(ts);
-        if (previous && sameDay && previous.flag === flag && previous.done === done && previous.local === (local?.count ?? null)) return;
-        // 裝備準備類：計數已滿而伺服器未達成是正常的（尚待裝備、持有條件或伺服器確認），
-        // 採獨立 pendingPrep 狀態：不判多算，亦不構成 isVerified() 的驗證證據。
-        const prepExtra = this.questPrepHasExtra(no);
-        record.server.push({
-            ts, flag, done,
-            local: local?.count ?? null,
-            target: local?.target ?? null,
-            status: !local ? null
-                : prepExtra && !done && local.count >= local.target ? 'pendingPrep'
-                    : compareWithServer(local.count, local.target, flag, done, local.single && !prepExtra, no),
-        });
-        if (record.server.length > QUEST_SERVER_CAP) record.server.splice(0, record.server.length - QUEST_SERVER_CAP);
-    }
-
-    /** 文字級規則：只在沒有條件表與 questProgress 時才從說明文字抽，且需帶「出撃」。 */
-    private questTextRule(no: number, record: QuestTrackRecord): TextRule | null {
-        if (record.textRule !== undefined) return record.textRule;
-        if (this.questGoal(no) || this.questProgress.has(no) || !record.detail.includes('出撃') || !this.master.size) return null;
-        const mapNames = new Map<string, string>();
-        for (const info of this.masterMapInfo.values()) {
-            if (info.area > 0 && info.area < 10 && info.no > 0) mapNames.set(`${info.area}-${info.no}`, info.name);
-        }
-        const shipIdsByName = new Map<string, number[]>();
-        for (const [id, ship] of this.master) {
-            const list = shipIdsByName.get(ship.name);
-            if (list) list.push(id); else shipIdsByName.set(ship.name, [id]);
-        }
-        record.textRule = extractTextRule(record.detail, mapNames, shipIdsByName);
-        return record.textRule;
-    }
-
-    private pushJudgement(record: QuestTrackRecord, judgement: QuestJudgement): void {
-        record.judgements.push(judgement);
-        if (record.judgements.length > QUEST_JUDGEMENT_CAP) record.judgements.splice(0, record.judgements.length - QUEST_JUDGEMENT_CAP);
-    }
-
-    private addGoalCounts(def: QuestGoalDef, record: QuestTrackRecord, gains: Iterable<[number, number]>): boolean {
-        let changed = false;
-        for (const [index, amount] of gains) {
-            const sub = def.subgoals[index];
-            const current = record.goalCounts![index] ?? 0;
-            if (!sub || current >= sub.required) continue;
-            record.goalCounts![index] = Math.min(sub.required, current + amount);
-            changed = true;
-        }
-        return changed;
-    }
-
-    /** 出擊（map/start）：只有完全不帶篩選的 sally 子目標會計入（出擊封包沒有海域與艦隊事實）。 */
-    private countQuestSally(ts: number): void {
-        for (const [no, record] of this.questTracking) {
-            if (this.quests.get(no)?.done) continue;
-            const def = this.activeGoal(no, record, ts);
-            if (!def) continue;
-            const gains = def.subgoals.flatMap((sub, index) =>
-                sub.event === 'sally' && Object.keys(sub).every(key => ['key', 'event', 'required', 'init'].includes(key))
-                    ? [[index, 1] as [number, number]] : []);
-            this.addGoalCounts(def, record, gains);
-        }
-    }
-
-    /** 抵達節點（map/next）：reach_mapcell 子目標以進入節點的 edge 比對。 */
-    private judgeQuestReach(map: SortieInfoView, node: SortieNode, ts: number): void {
-        const maparea = map.mapArea * 10 + map.mapNo;
-        const mapKey = `${map.mapArea}-${map.mapNo}`;
-        const masters = this.questSortieFleet();
-        const deck = this.sortieFleetDeckIdx >= 0 ? this.sortieFleetDeckIdx + 1 : null;
-        const fleet = masters ? this.fleetFacts(masters, deck) : null;
-        for (const [no, record] of this.questTracking) {
-            if (this.quests.get(no)?.done) continue;
-            const def = this.activeGoal(no, record, ts);
-            if (!def) continue;
-            const result = judgeReachGoals(def, record.goalCounts!, maparea, Number(node.id), fleet);
-            if (!result) continue;
-            this.addGoalCounts(def, record, result.counted.map(index => [index, 1] as [number, number]));
-            this.pushJudgement(record, {
-                ts, map: mapKey, nodeLetter: nodeLetter(mapKey, Number(node.id)), boss: isBossNode(node), rank: '',
-                flagship: masters?.[0] ?? null, counted: result.counted.length > 0, reach: true, reason: result.reason,
-            });
-        }
-    }
-
-    /** 演習結算：只看條件表的演習子目標（questProgress 的演習計數仍由 bumpQuestProgress 處理）。 */
-    private judgeQuestPractice(rank: string | undefined, ts: number): void {
-        const fleet = this.practiceFleetMasters?.length
-            ? this.fleetFacts(this.practiceFleetMasters, this.practiceFleetDeck) : null;
-        for (const [no, record] of this.questTracking) {
-            if (this.quests.get(no)?.done) continue;
-            const def = this.activeGoal(no, record, ts);
-            if (!def) continue;
-            const result = judgePracticeGoals(def, record.goalCounts!, rank, fleet);
-            if (!result) continue;
-            this.addGoalCounts(def, record, result.counted.map(index => [index, 1] as [number, number]));
-            this.pushJudgement(record, {
-                ts, map: '', nodeLetter: null, boss: false, rank: rank ?? '',
-                flagship: this.practiceFleetMasters?.[0] ?? null, counted: result.counted.length > 0,
-                practice: true, reason: result.reason,
-            });
-        }
-    }
-
-    /** 工廠、補給入渠與近代化改修：只累加條件表的對應子目標，不記判定紀錄（沒有海域與評價可對照）。 */
-    private countQuestFactory(facts: FactoryFacts, ts: number): void {
-        let prepFacts: PrepFacts | null = null;
-        for (const [no, record] of this.questTracking) {
-            if (this.quests.get(no)?.done) continue;
-            const def = this.activeGoal(no, record, ts);
-            if (!def) continue;
-            // 機種轉換類：秘書艦與裝備要在廢棄當下就成立，否則遊戲不計入。
-            const prep = facts.event === 'destory_item' ? this.questPrep(no) : null;
-            if (prep?.gate && !prepGateOpen(prep, prepFacts ??= this.prepFacts())) continue;
-            this.addGoalCounts(def, record, factoryGains(def, facts));
-        }
-    }
-
-    /** 任務達成條件；營運重用編號（即時標題與目錄不同）時不套用。 */
-    private questPrep(no: number): QuestPrepDef | null {
-        return questCatalogIdentity(no, this.quests.get(no)?.name) === 'mismatch' ? null : questPrepDef(no);
-    }
-
-    /** 達成條件不只廢棄計數（還要編成、裝備或持有）：伺服器在條件齊備前不會回報達成。 */
-    private questPrepHasExtra(no: number): boolean {
-        const prep = this.questPrep(no);
-        return !!prep && !!(prep.reqs?.length || prep.slots || prep.hold || prep.res || prep.items);
-    }
-
-    private prepFleet(deckIdx: number): PrepFleet {
-        const ships = ((this.decks[deckIdx]?.api_ship ?? []) as number[])
-            .filter(id => id > 0).map(id => this.ships.get(id)).filter((ship): ship is any => !!ship);
-        const masters = ships.map(ship => Number(ship.api_ship_id));
-        return {
-            countsAs: masters.map(id => this.shipCountsAs(id)),
-            stype: masters.map(id => this.master.get(id)?.stype ?? -1),
-            ctype: masters.map(id => this.master.get(id)?.ctype ?? -1),
-            lv: ships.map(ship => Number(ship.api_lv) || 0),
-            soku: ships.map(ship => Number(ship.api_soku) || 0),
-        };
-    }
-
-    /** 任務達成條件用的目前鎮守府狀態。未裝備＝不在任何艦上、也不在基地航空隊。 */
-    private prepFacts(): PrepFacts {
-        const equipped = new Set<number>();
-        for (const ship of this.ships.values()) {
-            for (const id of [...(ship.api_slot ?? []), ship.api_slot_ex]) if (Number(id) > 0) equipped.add(Number(id));
-        }
-        for (const base of this.airBases.values()) {
-            for (const plane of base?.api_plane_info ?? []) if (Number(plane?.api_slotid) > 0) equipped.add(Number(plane.api_slotid));
-        }
-        const flagship = this.ships.get(Number(this.decks[0]?.api_ship?.[0]));
-        const exId = Number(flagship?.api_slot_ex);
-        const exItem = exId > 0 ? this.slotItems.get(exId) : undefined;
-        const secretaryExSlot: PrepFacts['secretaryExSlot'] = !(exId > 0) ? null
-            : exItem ? { mst: exItem.mst, level: exItem.level, alv: exItem.alv, locked: exItem.locked } : 'unknown';
-        return {
-            fleets: [0, 1, 2, 3].map(index => this.prepFleet(index)),
-            secretarySlots: ((flagship?.api_slot ?? []) as number[]).map(id => {
-                const item = Number(id) > 0 ? this.slotItems.get(Number(id)) : undefined;
-                return item ? { mst: item.mst, level: item.level, alv: item.alv, locked: item.locked } : null;
-            }),
-            secretaryExSlot,
-            freeGears: this.slotItemInventoryKnown
-                ? [...this.slotItems].filter(([id]) => !equipped.has(id)).map(([, item]) => ({ mst: item.mst, level: item.level, alv: item.alv, locked: item.locked }))
-                : null,
-            materials: this.materials.length >= 8 ? this.materials : null,
-            useItems: this.useItemCounts,
-            furnitureCoins: this.furnitureCoins,
-            mapCleared: id => this.mapGauges.get(id)?.cleared ?? null,
-        };
-    }
-
-    private questPrepView(no: number, record: QuestTrackRecord, done = false, nowTs?: number): QuestPrepView | null {
-        const prep = this.questPrep(no);
-        if (!prep) return null;
-        const result = checkPrep(prep, this.prepFacts());
-        // 廢棄／演習計數也要滿才算條件齊備（使用同一份當日計數）。
-        const local = this.questLocal(no, record, done, nowTs);
-        const scrapDone = !local || local.count >= local.target;
-        const ready = result.ready === false || !scrapDone ? false : result.ready;
-        const ships: Record<number, string> = {};
-        const classes: Record<number, string> = {};
-        const gears: Record<number, string> = {};
-        for (const check of result.checks) {
-            for (const id of check.ids) {
-                if (['flag', 'second', 'ships'].includes(check.kind)) ships[id] ??= localizeShip(id, this.master.get(id)?.name);
-                else if (['flagClass', 'classes', 'classesMax'].includes(check.kind)) classes[id] ??= this.classRepresentative(id);
-                else if (check.kind === 'slot' || check.kind === 'hold') gears[id] ??= localizeGear(id, this.masterGears.get(id)?.name);
-            }
-        }
-        return { kind: prep.kind, ready, fleet: result.fleet, anyFleet: prep.fleet === 'any', gate: !!prep.gate, checks: result.checks, names: { ships, classes, gears } };
     }
 
     /** 該艦級中図鑑番号最小的艦娘（id < 1500 為艦娘，其餘為深海）。 */
@@ -3812,229 +3329,11 @@ export class GameState {
         return this.classRepresentativeEntry(ctype)?.[1] ?? null;
     }
 
-    /** 遠征成功：只看條件表的遠征子目標；不相關的遠征不記錄。 */
-    private judgeQuestMission(missionId: number | undefined, ts: number): void {
-        for (const [no, record] of this.questTracking) {
-            if (this.quests.get(no)?.done) continue;
-            const def = this.activeGoal(no, record, ts);
-            if (!def) continue;
-            const result = judgeMissionGoals(def, record.goalCounts!, missionId);
-            if (!result) continue;
-            this.addGoalCounts(def, record, result.counted.map(index => [index, 1] as [number, number]));
-            this.pushJudgement(record, {
-                ts, map: '', nodeLetter: null, boss: false, rank: '', flagship: null,
-                counted: result.counted.length > 0, ...(missionId === undefined ? {} : { mission: missionId }), reason: result.reason,
-            });
-        }
-    }
-
-    /** 本場結算後 HP 為 0 的敵艦艦種（主隊＋隨伴）。 */
-    private sunkEnemyTypes(): number[] {
-        const info = this.battleInfo;
-        const fleets = info?.resultFleets;
-        if (!info || !fleets) return [];
-        const pairs: [number | undefined, { hp: number } | undefined][] = [
-            ...fleets.enemyMain.map((ship, index) => [info.enemyIds?.[index], ship] as [number | undefined, { hp: number }]),
-            ...fleets.enemyEscort.map((ship, index) => [info.enemyIdsEscort?.[index], ship] as [number | undefined, { hp: number }]),
-        ];
-        return pairs.flatMap(([id, ship]) => id && ship && ship.hp <= 0 ? [this.master.get(id)?.stype ?? -1] : []);
-    }
-
-    /**
-     * 戰鬥結算：條件表、questProgress 的戰鬥類目標或文字級規則各自記錄判定。
-     * 沒有出擊資訊（map/start 已被裁剪）時海域與節點不可考：不限海域的子目標照常計入，限定者不計。
-     */
-    private judgeQuestBattle(map: SortieInfoView | null, rank: string | undefined, ts: number): void {
-        const mapKey = map ? `${map.mapArea}-${map.mapNo}` : '?';
-        const maparea = map ? map.mapArea * 10 + map.mapNo : NaN;
-        const node = map?.nodes[map.nodes.length - 1];
-        // 沒有出擊資訊時艦隊同樣不可考，不能用空艦隊去比對（禁止艦種、艦數上限會被當成符合）。
-        const masters = map ? this.questSortieFleet() : null;
-        const facts: BattleFacts = {
-            ts, map: mapKey,
-            nodeLetter: node ? nodeLetter(mapKey, Number(node.id)) : null,
-            boss: isBossNode(node),
-            rank,
-            fleet: masters,
-        };
-        const base = {
-            ts, map: mapKey, nodeLetter: facts.nodeLetter, boss: facts.boss,
-            rank: rank ?? '', flagship: masters?.[0] ?? null,
-        };
-        const sortieDeck = this.sortieFleetDeckIdx >= 0 ? this.sortieFleetDeckIdx + 1 : null;
-        const fleet = masters ? this.fleetFacts(masters, sortieDeck) : null;
-        const sunk = this.sunkEnemyTypes();
-        for (const [no, record] of this.questTracking) {
-            if (this.quests.get(no)?.done) continue;
-            const def = this.activeGoal(no, record, ts);
-            if (def) {
-                const result = judgeBattleGoals(def, record.goalCounts!, {
-                    maparea, mapcell: Number(node?.id), boss: facts.boss, rank, fleet,
-                });
-                const battleGain = this.addGoalCounts(def, record, (result?.counted ?? []).map(index => [index, 1] as [number, number]));
-                const sinkGain = this.addGoalCounts(def, record, sinkingGains(def, sunk));
-                if (result || sinkGain) {
-                    this.pushJudgement(record, { ...base, counted: battleGain || sinkGain, reason: battleGain || sinkGain ? null : result?.reason ?? null });
-                }
-                continue;
-            }
-            const goal = this.questProgress.get(no);
-            if (goal) {
-                if (goal.kind !== 'battleWin' && goal.kind !== 'battleEngage') continue;
-                if (goal.area && !goal.area.includes(maparea)) continue;
-                const reason = goal.bossOnly && !facts.boss ? 'notBoss' as const
-                    : goal.kind === 'battleWin' && !meetsRank(rank, goal.minRank ?? 'B') ? 'rank' as const
-                        : goal.count >= goal.target ? 'full' as const : null;
-                this.pushJudgement(record, { ...base, counted: reason === null, reason });
-                continue;
-            }
-            const text = this.questTextRule(no, record);
-            const judgement = text ? judgeTextBattle(text, facts) : null;
-            if (judgement) this.pushJudgement(record, judgement);
-        }
-    }
-
-    private goalViews(def: QuestGoalDef, counts: readonly number[]): QuestTargetView[] {
-        return def.subgoals.map((sub, index) => {
-            const maps = sub.maparea ? [...sub.maparea] : null;
-            // 節點字母只在單一海域時查得到（edge 編號各海域獨立）。
-            const letters = maps?.length === 1 && sub.mapcell
-                ? [...new Set(sub.mapcell.map(edge => nodeLetter(`${Math.floor(maps[0] / 10)}-${maps[0] % 10}`, edge) ?? `#${edge}`))]
-                : [];
-            return {
-                event: sub.event, maparea: maps, nodeLetters: letters,
-                shipType: sub.shipType ? [...sub.shipType] : null,
-                missions: sub.missionId ? sub.missionId.map(id => ({ id, name: this.masterMissions.get(id)?.name ?? `#${id}`, dispNo: this.masterMissions.get(id)?.dispNo ?? String(id) })) : null,
-                ...(sub.slotitemType2 ? { gearTypes: sub.slotitemType2.map(id => localizeEquipmentType(id, this.masterEquipTypes.get(id) || `#${id}`)) } : {}),
-                ...(sub.slotitemId ? { gears: sub.slotitemId.map(id => localizeGear(id, this.masterGears.get(id)?.name ?? `#${id}`)) } : {}),
-                ...(sub.materialShipType ? { material: { types: [...sub.materialShipType], min: sub.materialShipMinCount ?? 3 } } : {}),
-                count: Math.min(sub.required, counts[index] ?? 0), need: sub.required,
-            };
-        });
-    }
-
-    private questTrackingView(no: number, record: QuestTrackRecord, done = false, nowTs?: number): QuestTrackingView {
-        const def = this.questGoal(no);
-        const counts = this.countsForView(def, record, done, nowTs);
-        const local = this.questLocal(no, record, done, nowTs);
-        const { latest, recheck, waitingTodayServer } = this.serverForView(def, record, done, nowTs);
-        const prep = this.questPrepView(no, record, done, nowTs);
-        const text = local || prep ? null : this.questTextRule(no, record);
-        const hasDef = !!local || !!prep;
-        const tier = hasDef ? (isVerified(record.server) && !recheck ? 'verified' : 'unchecked')
-            : questTier(false, !!text, record.server);
-        return {
-            tier,
-            recheck,
-            range: local ? progressRange(local.count, local.target, latest ?? undefined, no) : null,
-            targets: def?.supported && counts && def.subgoals.length > 1 ? this.goalViews(def, counts) : null,
-            latestServer: latest,
-            ...(waitingTodayServer ? { waitingTodayServer: true } : {}),
-            lastJudgement: record.judgements.at(-1) ?? null,
-            candidates: record.judgements.filter(item => item.candidate).length,
-            hasLog: record.judgements.length > 0 || record.server.length > 0,
-            ...this.questFleetConditions(def?.supported && counts ? def : null),
-            prep,
-        };
-    }
-
-    /** 條件表的編成條件對照目前第一艦隊，連同條件用到的艦名與艦級代表艦名。 */
-    private questFleetConditions(def: QuestGoalDef | null): Pick<QuestTrackingView, 'fleetCheck' | 'fleetPlans' | 'conditionNames'> {
-        const masters = def ? this.deckMasters(0) : null;
-        const { fleetCheck, fleetPlans } = def && masters
-            ? this.goalFleetChecks(def, masters)
-            : { fleetCheck: [] as QuestConditionCheck[], fleetPlans: [] as QuestFleetPlanView[] };
-        const shipKinds: QuestConditionKind[] = ['flagshipId', 'secondshipId', 'escortshipId', 'escortshipIdAll'];
-        const allChecks: QuestConditionCheck[] = [
-            ...fleetCheck,
-            ...fleetPlans.flatMap(plan => [...plan.shared, ...plan.branches.flatMap(b => b.checks)]),
-        ];
-        const ships: Record<number, string> = {};
-        for (const check of allChecks) {
-            for (const id of [...check.hits, ...(shipKinds.includes(check.kind) ? check.ids : [])]) {
-                ships[id] ??= localizeShip(id, this.master.get(id)?.name);
-            }
-        }
-        const classes: Record<number, string> = {};
-        for (const check of allChecks) {
-            if (!check.kind.endsWith('class')) continue;
-            for (const ctype of check.ids) classes[ctype] = this.classRepresentative(ctype);
-        }
-        return {
-            fleetCheck,
-            ...(fleetPlans.length ? { fleetPlans } : {}),
-            conditionNames: { ships, classes },
-        };
-    }
-
-    /** 條件表的編成條件逐條對照艦隊（與戰鬥判定共用 evaluateFleetFilter）；保留多分支方案與子目標的關聯。 */
-    private goalFleetChecks(def: QuestGoalDef, masters: readonly number[]): {
-        fleetCheck: QuestConditionCheck[];
-        fleetPlans: QuestFleetPlanView[];
-    } {
-        const fleet = this.fleetFacts(masters, 1);
-        const rows = new Map<string, QuestConditionCheck>();
-        const plans = new Map<string, QuestFleetPlanView>();
-        const rowKey = (row: QuestConditionCheck) => JSON.stringify([row.kind, row.ids, row.min, row.ignoreFlagship, row.limit, row.exact, row.deck]);
-        for (const sub of def.subgoals) {
-            const evaluated = evaluateFleetFilter(sub, fleet, masters);
-            for (const row of evaluated.checks) rows.set(rowKey(row), row);
-            if (evaluated.branches?.length) {
-                const sig = JSON.stringify([
-                    evaluated.checks.map(rowKey),
-                    evaluated.branches.map(b => b.checks.map(rowKey)),
-                ]);
-                const existing = plans.get(sig);
-                if (existing) {
-                    existing.subgoalKeys.push(sub.key);
-                } else {
-                    plans.set(sig, {
-                        subgoalKeys: [sub.key],
-                        shared: evaluated.checks,
-                        branches: evaluated.branches.map(b => ({ ok: b.ok, checks: b.checks })),
-                        matched: evaluated.matchedBranch ?? null,
-                        closest: evaluated.closestBranch ?? 0,
-                    });
-                }
-            }
-        }
-        return { fleetCheck: [...rows.values()], fleetPlans: [...plans.values()] };
-    }
-
     /** 情報總括「進度紀錄」分頁用的完整紀錄；任務不在受注中時回傳 null。 */
     questTrackingDetail(no: number, nowTs?: number): QuestTrackingDetail | null {
-        const record = this.questTracking.get(no);
-        const quest = this.quests.get(no);
-        if (!record || !quest) return null;
-        const def = this.questGoal(no);
-        const counts = this.countsForView(def, record, quest.done, nowTs);
-        const supported = def?.supported && counts ? def : null;
-        const local = this.questLocal(no, record, quest.done, nowTs);
-        const view = this.questTrackingView(no, record, quest.done, nowTs);
-        const textRule = local ? null : this.questTextRule(no, record);
-        const shipNames: Record<number, string> = { ...view.conditionNames.ships };
-        for (const id of [...record.judgements.flatMap(item => item.flagship === null ? [] : [item.flagship]), ...(textRule?.flagship ?? [])]) {
-            shipNames[id] ??= localizeShip(id, this.master.get(id)?.name);
-        }
-        const missionNames: Record<number, string> = {};
-        for (const item of record.judgements) {
-            if (item.mission !== undefined) missionNames[item.mission] = this.masterMissions.get(item.mission)?.name ?? `#${item.mission}`;
-        }
-        return {
-            ...view,
-            no,
-            acceptedTs: record.acceptedTs,
-            count: local?.count ?? null,
-            target: local?.target ?? null,
-            judgements: [...record.judgements],
-            server: [...record.server],
-            goals: supported && counts ? this.goalViews(supported, counts) : null,
-            textRule,
-            shipNames,
-            classNames: view.conditionNames.classes,
-            missionNames,
-        };
+        return this.questTracker.questTrackingDetail(no, nowTs);
     }
+
 
     // 以回應帶的資材陣列更新庫存，回傳每項消耗差分（正值）。元素可能是數字或
     // {api_value} 物件（與 hokyu/charge 分支同容錯）；未帶該索引的項目沿用現值、差分記 0。
@@ -4699,69 +3998,40 @@ export class GameState {
     }
 
     quests_(nowTs?: number): QuestView[] {
-        return [...this.quests.entries()].map(([no, q]) => {
-            const record = this.questTracking.get(no);
-            const local = this.questLocal(no, record, q.done, nowTs);
-            return {
-                no, name: q.name, detail: q.detail, done: q.done, category: q.category,
-                progress: local ? { count: local.count, target: local.target } : null,
-                ...(record ? { tracking: this.questTrackingView(no, record, q.done, nowTs) } : {}),
-            };
-        });
+        return this.questTracker.quests_(nowTs);
     }
 
     /** 任務清單中目前可接受、但尚未受注的任務；與 quests_() 分開避免狀態混淆。 */
     availableQuests_(): QuestView[] {
-        return [...this.availableQuests.entries()].map(([no, q]) => ({
-            no,
-            name: q.name,
-            detail: q.detail,
-            done: false,
-            category: q.category,
-            progress: null,
-        }));
+        return this.questTracker.availableQuests_();
     }
 
     /** 本機確實觀測到領取獎勵的任務；回傳副本避免顯示層改動核心狀態。 */
     questObservedCompletions_(): ReadonlyMap<number, { count: number; lastTs: number }> {
-        return new Map(this.questObservedCompletions);
+        return this.questTracker.questObservedCompletions_();
     }
 
     /** 已裁剪或不在本次重播範圍的領獎列；同一 eventId 不得由呼叫端重複送入。 */
     ingestArchivedQuestClaim(questNo: number, ts: number): void {
-        if (!Number.isSafeInteger(questNo) || questNo < 1 || !Number.isFinite(ts) || ts < 0) return;
-        const previous = this.questObservedCompletions.get(questNo);
-        this.questObservedCompletions.set(questNo, {
-            count: (previous?.count ?? 0) + 1,
-            lastTs: Math.max(previous?.lastTs ?? 0, ts),
-        });
+        this.questTracker.ingestArchivedQuestClaim(questNo, ts);
     }
 
     /** 已裁剪或只存在備份的任務清單觀測；集合語意，重複送入無副作用。 */
     ingestArchivedQuestSeen(questNo: number, text?: { title?: string; detail?: string; ts?: number }): void {
-        if (!Number.isSafeInteger(questNo) || questNo < 1) return;
-        this.questSeenNos.add(questNo);
-        if (text?.title) this.recordQuestSeenText(questNo, text.title, text.detail ?? '', text.ts ?? 0);
-    }
-
-    private recordQuestSeenText(no: number, title: string, detail: string, ts: number): void {
-        const previous = this.questSeenText.get(no);
-        if (!previous || ts >= previous.ts) this.questSeenText.set(no, { title, detail, ts });
+        this.questTracker.ingestArchivedQuestSeen(questNo, text);
     }
 
     /** 最近一次在任務清單看到的遊戲標題、說明與觀測時間。 */
     questSeenText_(no: number): { title: string; detail: string; ts: number } | undefined {
-        const text = this.questSeenText.get(no);
-        return text && { ...text };
+        return this.questTracker.questSeenText_(no);
     }
 
-    /** 本機曾觀測到出現在任務清單的任務編號。 */
     questCatalogMismatches_() {
-        return [...this.questCatalogMismatches].map(([no, quest]) => ({ no, ...quest }));
+        return this.questTracker.questCatalogMismatches_();
     }
 
     questSeenNos_(): ReadonlySet<number> {
-        return new Set(this.questSeenNos);
+        return this.questTracker.questSeenNos_();
     }
 
     /** 最近一次演習對手清單；尚未觀測到時為 null。 */
@@ -4776,7 +4046,7 @@ export class GameState {
 
     /** 遊戲在任務清單標示的年任換期月（api_no → 1–12）。 */
     questYearlyResetMonths_(): ReadonlyMap<number, number> {
-        return new Map(this.questYearlyResetMonths);
+        return this.questTracker.questYearlyResetMonths_();
     }
 
     /**
@@ -4784,7 +4054,7 @@ export class GameState {
      * null＝還沒看過這類 tab，不能把缺席當成完成。
      */
     questOnceCatalogNos_(): readonly number[] | null {
-        return this.questOnceCatalogNos === null ? null : [...this.questOnceCatalogNos];
+        return this.questTracker.questOnceCatalogNos_();
     }
 
     // ── 遠征需求檢查 ──────────────────────────────
