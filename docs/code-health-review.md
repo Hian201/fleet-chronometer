@@ -26,7 +26,7 @@
 | `M-05` | 活動配船板快速切換海域時，共用閉包變數交錯寫入 | 🟠 中 | 2 | 世代 token，跨 `await` 後核對再寫入 |
 | `M-07` | `markLatestBossCleared()` 全表掃描 `sorties` | 🟡 低 | 3 | 改用既有 `ts` 索引 |
 | `M-08` | `alarms.onAlarm` 的非同步工作沒有 `.catch()` | 🟡 低 | 3 | 補 `.catch()`；不改「寧可漏發也不重發」 |
-| `L-02` | 每次回港讀取整張收藏表 | 🟡 低 | 3 選做 | 已量測，不施作 |
+| `L-02` | 每次回港讀取整張入手紀錄表 | 🟡 低 | 3 選做 | 改為只留港內艦與艦線第一筆，表不再增長（§4.1） |
 | `L-03` | 重播保留統計反覆載入三張完整表 | 🟡 低 | 2 | 與 M-02 一起處理：合併重複查詢 |
 | `M-06` | 截圖等訊息未核對呼叫來源 | ⚪ 不施作 | — | 見 §4.3 |
 | `L-04` | `state.ts`、`panel/main.ts` 行數過長 | ⚪ 不施作 | — | 不為縮短檔案而拆分；修改功能時順手抽出純函式 |
@@ -166,7 +166,7 @@ bridge 收到 `persist-failed` 時視同傳送失敗，沿用同一個 envelope 
 
 - **M-07**：`utils/event-projector.ts:610-613` 的 `markLatestBossCleared()` 改用 `.where('ts').aboveOrEqual(seenTs)` 縮小範圍（`db.sorties` 已有 `ts` 索引，`utils/db.ts:883`），測試替身補上對應方法。`captureResources()` 的 `seen`、`clear` 有先後相依，又沒有量測證明它是瓶頸，維持原樣。
 - **M-08**：`entrypoints/background.ts:357-363` 的 `void (async () => …)()` 補 `.catch()` 記錄錯誤。程式明寫「先記錄再通知：寧可漏發也不重發」，這是刻意的取捨，不新增失敗狀態，也不改 `db.notified` 結構。
-- **L-02（不施作）**：`utils/ship-obtained.ts:23-44` 每次回港讀整張表。2026-12-14 量測：開發者帳號備份有 2348 筆，近半年每月新增約 350 筆。以同結構資料在 IndexedDB 量讀取時間（15 次取中位數）：
+- **L-02**：`utils/ship-obtained.ts` 每次回港讀整張表。2026-12-14 量測：開發者帳號備份有 2348 筆，近半年每月新增約 350 筆。以同結構資料在 IndexedDB 量讀取時間（15 次取中位數）：
 
   | 筆數 | 整表 `getAll` | 只讀主鍵 | 只查港內 437 艘 |
   |---:|---:|---:|---:|
@@ -204,7 +204,7 @@ bridge 收到 `persist-failed` 時視同傳送失敗，沿用同一個 envelope 
 | 0 | L-01、M-01 | 2026-12-14 完成，commit `c26ddd5` |
 | 1 | H-01、H-02、H-03（§2.1～§2.5），以及被略過步驟的玩家提示（§2.2，預覽 `tools/preview/panel-notice.ts`） | 2026-12-14 完成，commit `d45e4b3`；開發者已確認面板即時更新 |
 | 2 | M-04、M-03、M-02＋L-03、H-04、M-05 | 2026-12-14 完成，commit `d45e4b3` |
-| 3 | M-07、M-08 | 2026-12-14 完成，commit `d45e4b3`；L-02 量測後不施作（§4） |
+| 3 | M-07、M-08、L-02 | 2026-12-14 完成，commit `d45e4b3`；L-02 改以清理入手紀錄解決，commit `0b49e5a` |
 
 Batch 1 動到 `utils/background-ingestion-lifecycle.ts`、`utils/ingestion-persistence.ts`、`entrypoints/background.ts`、`entrypoints/bridge.content.ts`、`utils/runtime-message.ts`、`utils/event-pruning.ts`，並同步更新：
 
