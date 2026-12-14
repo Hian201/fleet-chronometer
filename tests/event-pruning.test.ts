@@ -14,6 +14,11 @@ function createDb() {
     return database;
 }
 
+// pruneRawEventsBefore 由呼叫端傳入 cutoff，本身沒有數量門檻；background 的 SAFETY_KEEP_RAW＝500
+// 在這裡按 1/10 縮小，邊界關係不變，避免灌數千筆進 fake-indexeddb 讓測試在高負載下逾時。
+const SCALED_EVENT_COUNT = 501;
+const SCALED_KEEP_RAW = 50;
+
 function event(id: number, path = 'api_test/event', postProcessState?: ApiEventRow['postProcessState']): ApiEventRow {
     return { id, ts: 1_726_000_000_000 + id, path, api: { id }, req: {}, postProcessState };
 }
@@ -184,42 +189,42 @@ describe('投影 cursor 安全事件裁剪', () => {
 
     it('safety cutoff 大於 cursor 時保留所有未投影事件', async () => {
         const database = createDb();
-        const events = Array.from({ length: 5_001 }, (_, index) => event(index + 1));
+        const events = Array.from({ length: SCALED_EVENT_COUNT }, (_, index) => event(index + 1));
         await seedEvents(database, events);
-        await setProjection(database, 4_400);
-        // 沿用既有 safety 規則：倒數第 SAFETY_KEEP_RAW 筆作為 exclusive cutoff。
-        const safetyCutoff = events.slice().reverse()[500].id!;
+        await setProjection(database, 440);
+        // 比照 background 的 safety 規則：倒數第 SCALED_KEEP_RAW 筆作為 exclusive cutoff（451）。
+        const safetyCutoff = events.slice().reverse()[SCALED_KEEP_RAW].id!;
 
         await pruneRawEventsBefore(database, safetyCutoff);
 
         const remaining = await eventIds(database);
         expect(remaining).not.toContain(1);
-        expect(remaining).not.toContain(4_400);
-        expect(remaining).toContain(4_401);
-        expect(remaining).toContain(4_500);
-        expect(remaining).toContain(4_501);
-        expect(remaining).toContain(5_001);
-    }, 20_000);
+        expect(remaining).not.toContain(440);
+        expect(remaining).toContain(441);
+        expect(remaining).toContain(450);
+        expect(remaining).toContain(451);
+        expect(remaining).toContain(501);
+    });
 
     it('cursor 大於 safety cutoff 時依既有 safety 規則裁剪', async () => {
         const database = createDb();
-        const events = Array.from({ length: 5_001 }, (_, index) => event(index + 1));
+        const events = Array.from({ length: SCALED_EVENT_COUNT }, (_, index) => event(index + 1));
         // cutoff 前最近的 port 與 start2 仍須被保護，模擬既有基石規則。
         events[9] = event(10, 'api_start2/getData');
-        events[4_498] = event(4_499, 'api_port/port');
+        events[448] = event(449, 'api_port/port');
         await seedEvents(database, events);
-        await setProjection(database, 5_001);
-        const safetyCutoff = events.slice().reverse()[500].id!;
+        await setProjection(database, 501);
+        const safetyCutoff = events.slice().reverse()[SCALED_KEEP_RAW].id!;
 
         await pruneRawEventsBefore(database, safetyCutoff);
 
         const remaining = await eventIds(database);
         expect(remaining).toContain(10);
-        expect(remaining).toContain(4_499);
+        expect(remaining).toContain(449);
         expect(remaining).toContain(safetyCutoff);
-        expect(remaining).toContain(5_001);
+        expect(remaining).toContain(501);
         expect(remaining).not.toContain(1);
-    }, 20_000);
+    });
 
     it('wanted reference 即使已投影且在 cutoff 前也永遠保留', async () => {
         const database = createDb();
