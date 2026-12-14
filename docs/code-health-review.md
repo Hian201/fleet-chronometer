@@ -29,7 +29,7 @@
 | `L-02` | 每次回港讀取整張入手紀錄表 | 🟡 低 | 3 選做 | 改為只留港內艦與艦線第一筆，表不再增長（§4.1） |
 | `L-03` | 重播保留統計反覆載入三張完整表 | 🟡 低 | 2 | 與 M-02 一起處理：合併重複查詢 |
 | `M-06` | 截圖等訊息未核對呼叫來源 | ⚪ 不施作 | — | 見 §4.3 |
-| `L-04` | `state.ts`、`panel/main.ts` 行數過長 | ⚪ 不施作 | — | 不為縮短檔案而拆分；修改功能時順手抽出純函式 |
+| `L-04` | `state.ts`、`panel/main.ts` 行數過長，常改的區塊與穩定區塊混在一起 | 🟡 低 | 4 | 只拆常改又界線清楚的區塊，只搬移不改行為（§4.2） |
 
 ---
 
@@ -177,9 +177,39 @@ bridge 收到 `persist-failed` 時視同傳送失敗，沿用同一個 envelope 
 
   後續改為回港時只留港內艦（含重複艦）、每條艦線第一筆與手填列（見 `docs/engineering/roster.md`），開發者帳號的表由 2348 筆降到 437 筆，且不再隨遊玩時間增長，讀整張表的成本因此固定。
 
-### 4.2 L-04
+### 4.2 L-04　長檔案拆分
 
-`AGENTS.md` 規定不做與當前任務無關的整理或重構，因此不開單純拆分長檔案的任務。
+**判斷依據**　不以行數為準，而看「改動時要讀多少」：常改的區塊夾在幾千行裡，每次修改都要在整個檔案裡定位，界線不清也容易誤觸別的功能。2026-12-14 以 `git blame` 統計近三個月（2026-09-14 起）的修改：
+
+| 檔案／區塊 | 行數 | 近三月改過的行 | 相關 commit |
+|---|---:|---:|---:|
+| `utils/state.ts` 全檔 | 6238 | — | 53／252 |
+| 反應器：出擊戰鬥核心（`onPortPort`、`onReqMapStart`／`Next`、`onReqSortieBattle`、`…Battleresult`、`onGobackPort`、演習結算） | 606 | 240 | 22 |
+| 反應器：分派 `applyEvent`（if-else 鏈，夾 13 段內嵌處理） | 217 | 215 | 13 |
+| 反應器：工廠改修（`onGetMemberKdock`、`onReqKousyou*`、`onReqMemberItemuse`） | 201 | 119 | 7 |
+| 反應器：主檔 `onStart2GetData` | 188 | 55 | 10 |
+| 反應器：任務（`onGetMemberQuestlist`、`onReqQuestClearitemget`） | 125 | 74 | 9 |
+| 任務追蹤與任務檢視（`bumpQuestProgress`～`questTrackingDetail`、`quests_`～`questOnceCatalogNos_`） | 690 | 665 | 14 |
+| 唯讀檢視：艦隊計算、遠征檢查、基地航空隊、關卡量表 | 935 | 86 | 1～2 |
+| `entrypoints/panel/main.ts` 全檔 | 2871 | — | 47／252 |
+| `renderSortie`（單一函式） | 461 | 239 | 11 |
+
+**拆法**
+
+- **出擊期間欄位的重設收成一處**：`onPortPort` 與 `onReqMapStart` 各自重設同一批約 15 個出擊期間欄位，新增欄位時漏改一邊，上一次出擊的狀態就會殘留。收進 `resetSortieScope()`，兩處都呼叫。
+- **任務**：任務追蹤、任務檢視與兩個任務處理函式搬進 `utils/quest-tracker.ts` 的 `QuestTracker`，由 `GameState` 持有；它只寫任務自己的狀態，相依的私有成員多是任務與演習狀態本身，一起搬。外部呼叫的方法在 `GameState` 保留同名轉呼叫，呼叫端不改。
+- **主檔**：`onStart2GetData` 改為 `utils/master-data.ts` 的純函式 `parseStart2(api)`，回傳主檔表，`GameState` 只負責指派；可直接以 `samples/start2-master.json` 測試。
+- **工廠改修**：搬進獨立模組。它要經由 `GameState` 的方法改寫共用的裝備與資材，三塊裡風險最高。
+- **分派改路由表**：`applyEvent` 改為「路徑 → 處理函式」的表，內嵌處理各自成為有名字的處理函式放回所屬領域；戰鬥封包家族的判斷保留為一條明確判斷式。排在所有搬移之後，路由表只寫一次。
+- **面板戰況區**：`renderSortie` 依現有 `sortie-*.ts` 模組的慣例拆成數個模組。
+
+**不拆**
+
+- **出擊戰鬥核心**：這 606 行輪流改寫同一批出擊期間狀態，順序細節多，分散到多個檔案會更難掌握。先以 `resetSortieScope()` 收掉重複重設；把出擊期間欄位包成物件是大量機械式改動，目前不做。
+- **穩定的唯讀檢視**：近三月只改過一兩次，搬移只讓行數變少，效益低。
+- **面板資料流**（`consume`、`pump`）：面板收事件的核心路徑，拆開沒有好處。
+
+**施作規則**　每一步只搬移、不改行為，各自通過測試、型別檢查與正式 build，一步一個 commit。預估完成後反應器由 1826 行降到約 1100 行（核心 606 行），`state.ts` 約 4800 行，`panel/main.ts` 約 2400 行。
 
 ### 4.3 M-06
 
@@ -205,6 +235,7 @@ bridge 收到 `persist-failed` 時視同傳送失敗，沿用同一個 envelope 
 | 1 | H-01、H-02、H-03（§2.1～§2.5），以及被略過步驟的玩家提示（§2.2，預覽 `tools/preview/panel-notice.ts`） | 2026-12-14 完成，commit `d45e4b3`；開發者已確認面板即時更新 |
 | 2 | M-04、M-03、M-02＋L-03、H-04、M-05 | 2026-12-14 完成，commit `d45e4b3` |
 | 3 | M-07、M-08、L-02 | 2026-12-14 完成，commit `d45e4b3`；L-02 改以清理入手紀錄解決，commit `0b49e5a` |
+| 4 | L-04：0 `resetSortieScope()` → 1 任務 → 2 主檔 → 3 工廠改修 → 4 路由表；5 面板戰況區（不同檔案，可與前面並行） | 施作中 |
 
 Batch 1 動到 `utils/background-ingestion-lifecycle.ts`、`utils/ingestion-persistence.ts`、`entrypoints/background.ts`、`entrypoints/bridge.content.ts`、`utils/runtime-message.ts`、`utils/event-pruning.ts`，並同步更新：
 
