@@ -4,7 +4,9 @@ import { formationRects } from '../utils/formation-geometry';
 import { setLang, t } from '../utils/ui-i18n';
 
 const panelHtml = readFileSync(new URL('../entrypoints/panel/index.html', import.meta.url), 'utf8');
-const panelMain = readFileSync(new URL('../entrypoints/panel/main.ts', import.meta.url), 'utf8');
+// 出擊分區的字串組裝分散在 main.ts 與 sortie-*.ts；契約斷言對整組原始碼比對。
+const panelMain = ['main', 'sortie-battle', 'sortie-glyphs', 'sortie-header', 'sortie-night', 'sortie-system']
+    .map(name => readFileSync(new URL(`../entrypoints/panel/${name}.ts`, import.meta.url), 'utf8')).join('\n');
 const panelDrop = readFileSync(new URL('../entrypoints/panel/sortie-drop.ts', import.meta.url), 'utf8');
 const preview = readFileSync(new URL('../tools/preview/panel-sortie.ts', import.meta.url), 'utf8');
 const agents = readFileSync(new URL('../AGENTS.md', import.meta.url), 'utf8');
@@ -110,12 +112,12 @@ describe('出擊面板的固定資訊密度', () => {
     });
 
     it('夜戰裝備列在尚未進入夜戰時仍顯示為未發動狀態', () => {
-        expect(panelMain).toContain('const nightHtml = `<div class="s-night-effects"');
+        expect(panelMain).toContain('return `<div class="s-night-effects"');
         expect(panelMain).not.toContain('const nightHtml = info.midnightFlag ?');
     });
 
     it('友軍 hover 以逐艦換行清單呈現，不用斜線串接', () => {
-        expect(panelMain).toContain('const friendlyFleetShipNames = friendlyFleet?.map(id => resolveShipOrFallback(id, id)).filter(Boolean) ?? [];');
+        expect(panelMain).toContain('const friendlyFleetShipNames = friendlyFleet?.map(id => resolveShipOrFallback(state, id, id)).filter(Boolean) ?? [];');
         expect(panelMain).toContain("name && name !== '?' ? name : (fallbackId > 0 ? `#${fallbackId}` : '?')");
         expect(panelMain).toContain('friendlyFleetShipNames.join(\'\\n\')');
         expect(panelMain).toContain('class="s-friendly-hover s-tac-card" role="region"');
