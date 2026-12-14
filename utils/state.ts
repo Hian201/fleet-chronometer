@@ -2484,8 +2484,6 @@ export class GameState {
             const mid = d.api_mission?.[1] ?? 0;
             if (mid > 0) this.lastMissionByDeck.set(i, mid);
         });
-        this.pendingConsumption = [];
-        this.pendingPlaneLoss = [];
         this.ndockData = api.api_ndock;
         this.kdockCap = api.api_count_kdock ?? this.kdockCap;
         this.materials = (api.api_material ?? []).map((m: any) => m.api_value);
@@ -2496,23 +2494,10 @@ export class GameState {
         this.furnitureCoins = GameState.nonNegativeIntOrNull(api.api_basic?.api_fcoin) ?? this.furnitureCoins;
         this.combinedFlag = api.api_combined_flag ?? 0;
         this.currentSortieFleetId = 0;
-        this.battleInfo = null;
         this.sortieInfo = null;
-        this.sortieDropBases.clear();
-        this.practiceBattle = null;
-        this.practiceRealHp = null;
-        this.clearBattleHpDelta();
-        this.lastDayBattle = null;
-        this.lastDayDamecons = null;
-        this.battleMissingDayStart = false;
-        // 回港＝出擊結束，退避狀態隨之解除（退避艦本來就已經先回到母港）。
-        this.escapedShipIds.clear();
-        this.pendingEscape = null;
-        this.goddessRestored.clear();
-        this.damaconUsed.clear();
-        // 母港封包帶的是搭載數實數（api_onslot，上面 api_ship 已整批覆蓋），
-        // 途中的估算到此校正完畢，估算標記隨之解除。
-        this.planeLossEstimated.clear();
+        // 回港＝出擊結束：退避艦本來就已先回到母港；母港封包帶的是搭載數實數（api_onslot，
+        // 上面 api_ship 已整批覆蓋），途中的估算到此校正完畢。
+        this.resetSortieScope();
         // 熟練度也在「回港這一刻」結算（全滅→歸零／部分損耗→標過時）。必須排在
         // api_ship 已寫入 this.ships 之後，比較的才是帰投時的實數。
         this.settlePlaneProficiency();
@@ -2577,11 +2562,9 @@ export class GameState {
         }
     }
 
-    private onReqMapStart(path: string, api: any, req: Record<string, string>, ts: number) {
-        this.currentSortieFleetId = Number(req.api_deck_id) - 1;
-        // 出擊中：不在母港，給糧不結算（見 sortieAwayDecks）；泊地修理計時照跑（見 repairAnchor）。
-        this.markFleetAway(this.currentSortieFleetId);
-        if (this.combinedFlag > 0 && this.currentSortieFleetId === 0) this.markFleetAway(1);
+    // 出擊期間的狀態（戰況、損耗與消耗的暫存、退避、損管、女神、打撈艦線、演習戰況）。
+    // 回港與出擊開始都要清空，集中在這裡，新增出擊期間欄位時只改一處。
+    private resetSortieScope() {
         this.battleInfo = null;
         this.sortieDropBases.clear();
         this.practiceBattle = null;
@@ -2597,6 +2580,14 @@ export class GameState {
         this.escapedShipIds.clear();
         this.pendingEscape = null;
         this.planeLossEstimated.clear();
+    }
+
+    private onReqMapStart(path: string, api: any, req: Record<string, string>, ts: number) {
+        this.currentSortieFleetId = Number(req.api_deck_id) - 1;
+        // 出擊中：不在母港，給糧不結算（見 sortieAwayDecks）；泊地修理計時照跑（見 repairAnchor）。
+        this.markFleetAway(this.currentSortieFleetId);
+        if (this.combinedFlag > 0 && this.currentSortieFleetId === 0) this.markFleetAway(1);
+        this.resetSortieScope();
         // 熟練度是回港時依「出撃時 vs 帰投時の残数」結算的，故出擊當下要先拍一份
         // 搭載數實數留著比（見 settlePlaneProficiency）。
         this.snapshotSortieOnslot();
