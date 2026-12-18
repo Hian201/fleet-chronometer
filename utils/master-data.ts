@@ -61,6 +61,8 @@ export function applyStart2(t: MasterTables, api: any): void {
             // 與遊戲畫面次序一致）。0／缺視為不可考。
             sortId: Number(s.api_sort_id) > 0 ? Number(s.api_sort_id) : undefined,
             ...(s.api_yomi === 'elite' || s.api_yomi === 'flagship' ? { enemyTier: s.api_yomi } : {}),
+            // 護衛空母：輕空母（stype 7）且主檔具基礎對潛值（api_tais[0] > 0），與 EO／logbook-kai 一致。
+            ...(s.api_stype === 7 && Array.isArray(s.api_tais) && Number(s.api_tais[0]) > 0 ? { isEscortCarrier: true } : {}),
             taik0: Number(s.api_taik?.[0]) || 0,
             // samples/slot_to_port.json 427 艘（含結婚艦）皆符合
             // api_lucky[0]＝api_luck[0]＋api_kyouka[4]、api_lucky[1]＝api_luck[1]，

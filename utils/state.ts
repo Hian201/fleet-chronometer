@@ -48,6 +48,7 @@ interface ExpedEntry {
     drum_ship_count: number;
     drum_count: number;
     required_shiptypes: { shiptype: number[]; count: number }[];
+    escort_fleet?: 'dd4';
     required_extra?: { asw?: number; aa?: number; los?: number; firepower?: number };
     big_success?: string | null;
     /** true＝出擊條件已核對（ElectronicObserver `MissionClearCondition.cs`），但
@@ -876,6 +877,8 @@ export class GameState {
         // 深海棲艦的階級（api_yomi 為 'elite'／'flagship' 時；samples/start2-master.json 驗證值域，
         // 其餘為 '-' 或空字串，不存）。中日文艦名不含階級，顯示時要另外補上。
         enemyTier?: 'elite' | 'flagship';
+        // 護衛空母旗標：輕空母（stype 7）且主檔帶基礎對潛值（api_tais[0] > 0），供遠征條件判定。
+        isEscortCarrier?: boolean;
     }>();
     // 改造形態 → 基礎形態的反解來源（皆由 api_start2/getData 建立，見 baseShipId()）：
     //   upgradeOriginal：api_mst_shipupgrade 的 api_id → api_original_ship_id，**主要解法**
@@ -3825,6 +3828,24 @@ export class GameState {
             rows.push({
                 label: t('exped.reqShipTypesCount', { types: rq.shiptype.map(stypeName).join('/'), n: rq.count }),
                 ok: n >= rq.count, cur: t('unit.ships', { n }),
+            });
+        }
+        if (data.escort_fleet === 'dd4') {
+            const cl = ships.filter((s: any) => stypeOf(s) === 3).length;
+            const dd = ships.filter((s: any) => stypeOf(s) === 2).length;
+            const de = ships.filter((s: any) => stypeOf(s) === 1).length;
+            const ct = ships.filter((s: any) => stypeOf(s) === 21).length;
+            const cve = ships.filter((s: any) => this.master.get(s.api_ship_id)?.isEscortCarrier).length;
+            // 依 ElectronicObserver MissionClearCondition.cs CheckEscortFleetDD4() 與社群驗證。
+            const ok = (cve >= 1 && (dd >= 2 || de >= 2))
+                || (cl >= 1 && dd + de >= 4)
+                || (cl >= 1 && de >= 2)
+                || (dd >= 1 && de >= 3)
+                || (ct >= 1 && de >= 2);
+            rows.push({
+                label: t('exped.reqEscortFleetDD4'),
+                ok,
+                note: t('exped.reqEscortFleetDD4Note'),
             });
         }
         if (data.drum_count || data.drum_ship_count) {

@@ -1648,21 +1648,8 @@ const data = [
     "ship_count": 6,
     "drum_ship_count": 0,
     "drum_count": 0,
-    "required_shiptypes": [
-      {
-        "shiptype": [
-          1,
-          2
-        ],
-        "count": 4
-      },
-      {
-        "shiptype": [
-          3
-        ],
-        "count": 1
-      }
-    ],
+    "required_shiptypes": [],
+    "escort_fleet": "dd4",
     "required_extra": {
       "firepower": 500,
       "aa": 280,

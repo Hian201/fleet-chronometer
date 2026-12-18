@@ -30,6 +30,8 @@
   -艦これ- 攻略 Wiki*」）的詳細一覧表，事實性數值（遊戲內建機制數字，非著作權標的），
   與 `samples/start2-master.json` 的 `api_win_item1/2`／`api_win_mat_level`（封包事實）
   逐筆交叉比對一致；`reward_items` 的道具種類同樣直接取自封包 `api_win_item1/2`。
+  id 43 之護衛艦隊 OR 條件與護衛空母判定（`api_tais`）另與 logbook-kai（https://github.com/sanaehirotaka/logbook-kai ，
+  MIT License）`MissionCondition.java` 及 `logbook/mission/7/43.json` 交叉比對後以 clean-room 實作。
   id 301／302（活動支援遠征）之出擊條件與零收益皆為封包事實，未使用外部資料。
 
 ## 1b. 遠征資源加成（大発動艇系裝備）機制數值

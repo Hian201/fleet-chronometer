@@ -1048,7 +1048,7 @@ function renderExped() {
         <div class="check-row ${row.ok === null ? '' : row.ok ? 'ok' : 'ng'}" role="listitem">
             <span class="mark" aria-hidden="true">${row.ok === null ? '—' : row.ok ? '✓' : '✕'}</span>
             <span class="sr-only">${esc(row.ok === null ? row.note ?? '' : t(row.ok ? 'exped.conditionMet' : 'exped.conditionNotMet'))}</span>
-            <span class="grow" title="${esc(row.label)}">${esc(row.label)}</span>
+            <span class="grow" title="${esc(row.note ?? row.label)}">${esc(row.label)}</span>
             ${row.cur ? `<span class="num${row.ok === false ? ' ng' : ''}"${row.note ? ` title="${esc(row.note)}"` : ''}>${esc(row.cur)}</span>` : ''}
         </div>`;
     const renderTier = (label: string, tierRows: typeof rows, includeNotice = false) => {

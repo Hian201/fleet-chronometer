@@ -63,11 +63,14 @@ ElectronicObserver（MIT）`Data/MissionClearCondition.cs`，轉換規則見下�
 **條件資料的翻譯規則**（把 EO 的 C# 判定式轉成本專案 `required_shiptypes` 陣列）：
 - `CheckShipCountByType(type, n)` → `{shiptype:[id], count:n}`；`CheckSmallShipCount(n)`
   （駆逐+海防）→ `{shiptype:[1,2], count:n}`（沿用既有 id100 等的既定寫法）。
-- `CheckEscortFleet()`／`CheckEscortFleetDD3()`／`CheckEscortFleetDD4()` 是 OR 條件
+- `CheckEscortFleet()`／`CheckEscortFleetDD3()` 是 OR 條件
   （軽巡+駆逐/海防N ‖ 護衛空母+... ‖ 駆逐+海防3 ‖ 練巡+海防2），本專案 schema 只能
-  表達 AND，**沿用既有 id4/5/9（DD2）、id102（DD3）已經在用的簡化寫法**：只取最常見的
-  「軽巡1 +（駆逐+海防）N」分支，即 `[{shiptype:[1,2],count:N},{shiptype:[3],count:1}]`。
-  這是 schema 無法表達 OR 時的一致簡化規則。
+  表達 AND，id 4/5/9（DD2）、id 42（DD2）、id 102/104/105（DD3）、id 103（DD2）仍維持只取最常見的
+  「軽巡1 +（駆逐+海防）N」分支簡化寫法，即 `[{shiptype:[1,2],count:N},{shiptype:[3],count:1}]`。
+- id 43（ミ船団護衛(二号船団)）改採 `escort_fleet: 'dd4'` 表達 `CheckEscortFleetDD4()` 完整五條 OR 分支
+  （護衛空母1＋[駆逐2或海防2] ‖ 軽巡1＋[駆逐+海防]4 ‖ 軽巡1＋海防2 ‖ 駆逐1＋海防3 ‖ 練巡1＋海防2），
+  避免漏掉護衛空母旗艦等合法編成；護衛空母依主檔 `api_stype === 7 && api_tais[0] > 0` 辨識（與 EO
+  `IsEscortAircraftCarrier` 及 logbook-kai `MissionCondition.java` 一致）。
 - `CheckFlagshipType(x)` → `flagship_shiptype`；`CheckEquippedShipCount`／
   `CheckEquipmentCount`（TransportContainer＝輸送用ドラム缶）→ `drum_ship_count`／
   `drum_count`（與既有 id21/37/38 的既定對應逐筆核對一致）。
