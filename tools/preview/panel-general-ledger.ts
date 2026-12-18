@@ -31,9 +31,9 @@ const materials = [
 ] as const;
 const operations = {
     exped: [
-        { slot: '2', id: 2, name: '長距離練習航海', time: '2:10:04' },
-        { slot: '3', id: 5, name: '海上護衛任務', time: '0:42:18' },
-        { slot: '4', id: 301, name: '前衛支援任務', time: '0:12:00' },
+        { slot: '2', id: 2, dispNo: '02', name: '長距離練習航海', time: '2:10:04' },
+        { slot: '3', id: 5, dispNo: '05', name: '海上護衛任務', time: '0:42:18' },
+        { slot: '4', id: 301, dispNo: 'S1', name: '前衛支援任務', time: '0:12:00' },
     ],
     dock: [
         { slot: '1', name: '長門改二', time: '0:04:22' },
@@ -124,6 +124,12 @@ function render(lang: PreviewLang, theme: 'dark' | 'light') {
             const locked = item.time === 'locked';
             const name = locked ? l.locked : 'id' in item ? expedDisplayName(item.id, item.name) : item.name;
             const time = item.time === 'done' ? l.done : locked ? '' : item.time;
+            if (kind === 'exped' && 'dispNo' in item) {
+                return '<div class="ledger-op exped"><span class="slot" title="' + esc(t('fleet.default', { n: item.slot })) +
+                    '">' + item.slot + '</span><span class="mission"><span class="code">' + esc(item.dispNo) +
+                    '</span><span class="name" title="' + esc(name) + '">' + esc(name) +
+                    '</span></span><span class="time">' + time + '</span></div>';
+            }
             return '<div class="ledger-op' + (item.time === 'done' ? ' done' : '') + (locked ? ' locked' : '') +
                 '"><span class="slot">' + item.slot + '</span><span class="name" title="' + esc(name) +
                 '">' + esc(name) + '</span><span class="time">' + time + '</span></div>';

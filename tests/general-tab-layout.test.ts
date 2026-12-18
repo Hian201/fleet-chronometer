@@ -69,6 +69,15 @@ describe('一般分頁', () => {
         expect(general).toContain('state.kdockData.length');
     });
 
+    it('遠征列左側為中性艦隊鍵帽，右側遠征編號與名稱成組並以欄距區隔', () => {
+        expect(general).toContain('<div class="ledger-op exped"><span class="slot"');
+        expect(general).toContain('<span class="mission"><span class="code">${esc(mm.dispNo)}</span>');
+        expect(css).toMatch(/\.ledger-op\.exped\{[^}]*column-gap:12\.1px/);
+        expect(css).toMatch(/\.ledger-op\.exped \.slot\{[^}]*border:1px solid var\(--line\)/);
+        expect(css).toMatch(/\.ledger-op\.exped \.mission\{[^}]*column-gap:5\.5px/);
+        expect(css).toMatch(/\.ledger-op\.exped \.code\{[^}]*font-variant-numeric:tabular-nums/);
+    });
+
     it('泊地分組只在有艦隊泊地修理或給糧時出現，每隊一列、修理與給糧各一欄', () => {
         expect(panelHtml).toContain('id="operation-anchor" hidden');
         expect(panelHtml).toContain('id="anchorage"');

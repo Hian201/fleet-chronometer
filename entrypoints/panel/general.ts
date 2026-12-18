@@ -539,7 +539,7 @@ export function mountGeneral(state: GameState, countdown: (time: number) => stri
         byId('anchorage').innerHTML = upkeep.length ? upkeepHtml(upkeep) : '';
         byId('missions').innerHTML = missions.map(mm => {
             const name = expedDisplayName(mm.missionId, mm.name);
-            return `<div class="ledger-op"><span class="slot">${esc(mm.fleet)}</span><span class="name" title="${esc(name)}">${esc(name)}</span><span class="time" data-countdown-at="${esc(String(mm.completeAt))}">${countdown(mm.completeAt)}</span></div>`;
+            return `<div class="ledger-op exped"><span class="slot" title="${esc(t('fleet.default', { n: mm.fleet }))}">${esc(mm.fleet)}</span><span class="mission"><span class="code">${esc(mm.dispNo)}</span><span class="name" title="${esc(name)}">${esc(name)}</span></span><span class="time" data-countdown-at="${esc(String(mm.completeAt))}">${countdown(mm.completeAt)}</span></div>`;
         }).join('') || `<div class="g-empty">${esc(t('common.empty'))}</div>`;
         byId('ndocks').innerHTML = slots.length ? slots.map(slot => {
             if (slot.state < 0) return `<div class="ledger-op locked"><span class="slot">${slot.id}</span><span class="name">${esc(l.locked)}</span><span class="time"></span></div>`;
