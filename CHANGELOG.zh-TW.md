@@ -2,7 +2,9 @@
 
 每次在 Chrome 線上應用程式商店發布的變更。版本送審期間，變更累積在 **Unreleased**；過審後該節改成版本號。英文版 `CHANGELOG.md` 為準，本檔與日文版 `CHANGELOG.ja.md` 同步翻譯。
 
-## [Unreleased] — 1.1.1.4
+## [Unreleased] — 1.1.1.5
+
+## [1.1.1.4] — 商店審核中
 
 ### 重點
 
