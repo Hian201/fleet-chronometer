@@ -1508,10 +1508,15 @@ export class GameState {
     }
 
     /** 指定裝備、改修星等達 minStar 以上的持有件數；unlockedOnly 只算未鎖定的。未收到裝備清單時為 null。 */
-    slotItemCount(mst: number, minStar = 0, unlockedOnly = false): number | null {
+    /** freeOnly：只算未鎖定、也沒裝在艦上（含補強增設）的件數。 */
+    slotItemCount(mst: number, minStar = 0, freeOnly = false): number | null {
         if (!this.slotItemInventoryKnown) return null;
-        return [...this.slotItems.values()]
-            .filter(item => item.mst === mst && item.level >= minStar && !(unlockedOnly && item.locked)).length;
+        const equipped = new Set<number>();
+        if (freeOnly)
+            for (const ship of this.ships.values())
+                for (const id of [...(ship.api_slot ?? []), ship.api_slot_ex]) if (id > 0) equipped.add(id);
+        return [...this.slotItems.entries()]
+            .filter(([id, item]) => item.mst === mst && item.level >= minStar && !(freeOnly && (item.locked || equipped.has(id)))).length;
     }
 
     slotItemCountByJapaneseName(name: string): number | null {

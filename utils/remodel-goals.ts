@@ -172,8 +172,8 @@ export interface GoalGearLine {
     available: number | null;
     short: number | null;
     estimated: true;
-    /** 數量夠，但扣掉鎖定的裝備就不夠（遊戲須先解除鎖定才能改造）。 */
-    locked?: true;
+    /** 數量夠，但扣掉鎖定或裝在艦上的裝備就不夠（遊戲同樣算入持有數，但要先解除鎖定或卸下才能改造）。 */
+    inUse?: true;
 }
 
 export interface GoalGearTotalLine {
@@ -183,8 +183,8 @@ export interface GoalGearTotalLine {
     stock: number | null;
     short: number | null;
     estimated: true;
-    /** 同 GoalGearLine.locked。 */
-    locked?: true;
+    /** 同 GoalGearLine.inUse。 */
+    inUse?: true;
 }
 
 export interface GoalPlan {
@@ -210,8 +210,8 @@ function expGapTo(level: number, ship: GoalShip): number | null {
 /**
  * 依 goals 的順序逐一分配庫存。先排的目標先拿，後面的目標看到的是剩餘量；
  * 不替玩家排優先順序，也不在目標之間平均分配。
- * 裝備另以 gearUnlockedStock 算未鎖定的件數：鎖定的裝備仍算持有，但遊戲要先解鎖才能改造
- * （wikiwiki「改造」），所以只標提醒、不算缺口。分配時先用未鎖定的。
+ * 裝備另以 gearFreeStock 算未鎖定、也沒裝在艦上的件數：遊戲改造畫面把鎖定與裝備中的都算進持有數，
+ * 只提醒可能鎖定或裝備中（wikiwiki「改造」、開發者實機確認），所以這裡也只標提醒、不算缺口。分配時先用空閒的。
  */
 export function planRemodelGoals(
     data: RemodelMasterData,
@@ -219,20 +219,20 @@ export function planRemodelGoals(
     ships: ReadonlyMap<number, GoalShip>,
     stock: RemodelStock,
     gearStock?: (gearMst: number, minStar: number) => number | null,
-    gearUnlockedStock?: (gearMst: number, minStar: number) => number | null,
+    gearFreeStock?: (gearMst: number, minStar: number) => number | null,
 ): { plans: GoalPlan[]; totals: GoalTotalLine[]; gearTotals: GoalGearTotalLine[] } {
     const remaining = new Map<RemodelCostKey, number>();
     const totalNeed = new Map<RemodelCostKey, number>();
     // 捷徑：同裝備不同星等門檻分開計庫存，高星裝備同時滿足低星需求時可能重複計算；需要跨星等分配時改以實例清單配對。
     const gearRemaining = new Map<string, number | null>();
     const gearTotalNeed = new Map<string, { gearMst: number; minStar: number; need: number }>();
-    const gearUnlockedRemaining = new Map<string, number | null>();
+    const gearFreeRemaining = new Map<string, number | null>();
     const finite = (n: number | null | undefined) => (typeof n === 'number' && Number.isFinite(n) ? n : null);
     const gearStockOf = (gearMst: number, minStar: number): number | null => {
         const key = `${gearMst}:${minStar}`;
         if (!gearRemaining.has(key)) {
             gearRemaining.set(key, finite(gearStock?.(gearMst, minStar)));
-            gearUnlockedRemaining.set(key, finite(gearUnlockedStock?.(gearMst, minStar)));
+            gearFreeRemaining.set(key, finite(gearFreeStock?.(gearMst, minStar)));
         }
         return gearRemaining.get(key)!;
     };
@@ -278,13 +278,13 @@ export function planRemodelGoals(
             if (totalEntry) totalEntry.need += req.need;
             else gearTotalNeed.set(key, { ...req });
             const available = gearStockOf(req.gearMst, req.minStar);
-            const unlocked = gearUnlockedRemaining.get(key) ?? null;
+            const free = gearFreeRemaining.get(key) ?? null;
             if (available !== null) gearRemaining.set(key, Math.max(0, available - req.need));
-            if (unlocked !== null) gearUnlockedRemaining.set(key, Math.max(0, unlocked - req.need));
+            if (free !== null) gearFreeRemaining.set(key, Math.max(0, free - req.need));
             const short = available === null ? null : Math.max(0, req.need - available);
             gears.push({
                 gearMst: req.gearMst, minStar: req.minStar, need: req.need, available, short, estimated: true,
-                ...(short === 0 && unlocked !== null && unlocked < req.need ? { locked: true as const } : {}),
+                ...(short === 0 && free !== null && free < req.need ? { inUse: true as const } : {}),
             });
         }
         return {
@@ -301,11 +301,11 @@ export function planRemodelGoals(
     });
     const gearTotals: GoalGearTotalLine[] = [...gearTotalNeed.values()].map(req => {
         const known = finite(gearStock?.(req.gearMst, req.minStar));
-        const unlocked = finite(gearUnlockedStock?.(req.gearMst, req.minStar));
+        const free = finite(gearFreeStock?.(req.gearMst, req.minStar));
         const short = known === null ? null : Math.max(0, req.need - known);
         return {
             gearMst: req.gearMst, minStar: req.minStar, need: req.need, stock: known, short, estimated: true,
-            ...(short === 0 && unlocked !== null && unlocked < req.need ? { locked: true as const } : {}),
+            ...(short === 0 && free !== null && free < req.need ? { inUse: true as const } : {}),
         };
     });
     return { plans, totals, gearTotals };
@@ -316,7 +316,7 @@ export interface RemodelStockSource {
     materialCount(apiId: number): number | null;
     useItemCount(id: number): number | null;
     slotItemCountByJapaneseName(name: string): number | null;
-    slotItemCount?(mst: number, minStar?: number, unlockedOnly?: boolean): number | null;
+    slotItemCount?(mst: number, minStar?: number, freeOnly?: boolean): number | null;
 }
 
 /** 新型高温高圧缶是裝備，持有數以日文原名查（同 utils/item-catalog.ts 的 slotitem 來源）。 */

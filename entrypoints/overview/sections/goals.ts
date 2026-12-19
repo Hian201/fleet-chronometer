@@ -115,7 +115,7 @@ const lineRow = (state: GameState, line: GoalCostLine, withEta: boolean, eta: Ar
     `<tr>${itemCell(state, line)}<td class="gl-num">${esc(fmtNum(line.need))}</td><td class="gl-num">${numOrUnknown(line.available)}</td><td class="gl-num">${shortHtml(line.short)}</td>${withEta ? `<td class="gl-num gl-eta-cell">${etaCellHtml(eta)}</td>` : ''}</tr>`;
 
 // 數量夠但含鎖定裝備：缺口欄改放「需解鎖」，遊戲要先解鎖才能改造。
-const gearShortHtml = (line: { short: number | null; locked?: true }) => line.locked
+const gearShortHtml = (line: { short: number | null; inUse?: true }) => line.inUse
     ? `<span class="gl-lock" title="${esc(t('ov.glLockedTitle'))}">${esc(t('ov.glLocked'))}</span>` : shortHtml(line.short);
 
 const gearRow = (state: GameState, line: GoalGearLine, withEta: boolean) =>

@@ -37,8 +37,8 @@ state.materialCount = (id: number) => FAKE_MATERIAL[id] ?? realMaterial(id);
 // 熟練見張員★max 持有 1 件但鎖定，川内改二的列應顯示「需解鎖」。
 const FAKE_GEAR_STOCK: Record<string, number> = { '28:4': 1, '266:4': 1, '129:10': 1 };
 const FAKE_GEAR_UNLOCKED: Record<string, number> = { '28:4': 1, '266:4': 1, '129:10': 0 };
-state.slotItemCount = (mst: number, minStar = 0, unlockedOnly = false) =>
-    (unlockedOnly ? FAKE_GEAR_UNLOCKED : FAKE_GEAR_STOCK)[`${mst}:${minStar}`] ?? 0;
+state.slotItemCount = (mst: number, minStar = 0, freeOnly = false) =>
+    (freeOnly ? FAKE_GEAR_UNLOCKED : FAKE_GEAR_STOCK)[`${mst}:${minStar}`] ?? 0;
 
 // 目標（實例 id 取自 slot_to_port.json）：
 //   稲木改 Lv81 → 稲木改二：等級已達、道具夠 → 可改造

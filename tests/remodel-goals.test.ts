@@ -164,7 +164,7 @@ describe('planRemodelGoals', () => {
         expect(unknown.plans[0].gears[0]).toMatchObject({ available: null, short: null });
     });
 
-    it('數量夠但含鎖定裝備時標 locked、不算缺口；分配先用未鎖定的', () => {
+    it('數量夠但含鎖定或裝備中的裝備時標 inUse、不算缺口；分配先用空閒的', () => {
         const gearShips = new Map<number, GoalShip>([
             [10, { id: 10, masterId: 354, lv: 80, exp: SHIP_EXP_TOTAL[80] }], // 嵐改 → 嵐改襲 (28★4×1, 266★4×2)
             [11, { id: 11, masterId: 355, lv: 80, exp: SHIP_EXP_TOTAL[80] }], // 萩風改 → 萩風改偵 (28★4×1, 27★8×1)
@@ -178,20 +178,20 @@ describe('planRemodelGoals', () => {
             (mst, minStar) => unlocked.get(`${mst}:${minStar}`) ?? null);
         expect(plans[0].gears).toEqual([
             { gearMst: 28, minStar: 4, need: 1, available: 2, short: 0, estimated: true },
-            { gearMst: 266, minStar: 4, need: 2, available: 2, short: 0, estimated: true, locked: true },
+            { gearMst: 266, minStar: 4, need: 2, available: 2, short: 0, estimated: true, inUse: true },
         ]);
         // 嵐改先拿走唯一未鎖定的 22号，萩風改分到的是鎖定那件。
         expect(plans[1].gears).toEqual([
-            { gearMst: 28, minStar: 4, need: 1, available: 1, short: 0, estimated: true, locked: true },
+            { gearMst: 28, minStar: 4, need: 1, available: 1, short: 0, estimated: true, inUse: true },
             { gearMst: 27, minStar: 8, need: 1, available: 1, short: 0, estimated: true },
         ]);
-        expect(gearTotals.map(line => [line.gearMst, line.short, line.locked ?? false])).toEqual([
+        expect(gearTotals.map(line => [line.gearMst, line.short, line.inUse ?? false])).toEqual([
             [28, 0, true], [266, 0, true], [27, 0, false],
         ]);
         // 數量本身不夠時只算缺口，不另標鎖定。
         const lacking = planRemodelGoals(state, [goals[0]], gearShips, {}, () => 1, () => 0);
         expect(lacking.plans[0].gears.find(line => line.gearMst === 266)).toMatchObject({ need: 2, available: 1, short: 1 });
-        expect(lacking.plans[0].gears.find(line => line.gearMst === 266)?.locked).toBeUndefined();
+        expect(lacking.plans[0].gears.find(line => line.gearMst === 266)?.inUse).toBeUndefined();
     });
 
     it('slotItemCount 依星等門檻計數；未取得裝備清單時回傳 null', () => {
@@ -208,12 +208,15 @@ describe('planRemodelGoals', () => {
         expect(s.slotItemCount(266, 4)).toBe(2);
         expect(s.slotItemCount(266, 10)).toBe(1);
         expect(s.slotItemCount(28, 4)).toBe(1);
-        // ★5 以上也符合 ★+4 門檻（wikiwiki「★+4以上」）；unlockedOnly 排除鎖定。
+        // ★5 以上也符合 ★+4 門檻（wikiwiki「★+4以上」）；freeOnly 排除鎖定與裝在艦上（含補強增設）的。
         s.applyEvent('api_get_member/slot_item', [
             { api_id: 1, api_slotitem_id: 266, api_level: 5, api_locked: 1 },
             { api_id: 2, api_slotitem_id: 266, api_level: 4, api_locked: 0 },
+            { api_id: 3, api_slotitem_id: 266, api_level: 4, api_locked: 0 },
+            { api_id: 4, api_slotitem_id: 266, api_level: 4, api_locked: 0 },
         ]);
-        expect(s.slotItemCount(266, 4)).toBe(2);
+        s.ships.set(10, { api_id: 10, api_slot: [3, -1], api_slot_ex: 4 });
+        expect(s.slotItemCount(266, 4)).toBe(4);
         expect(s.slotItemCount(266, 4, true)).toBe(1);
     });
 });
