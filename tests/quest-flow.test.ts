@@ -716,10 +716,10 @@ describe('任務導覽與本機狀態', () => {
         expect(r963.conditionUnknown).toBe(true);
         expect(r964.prerequisites).toEqual([963]);
         expect(r964.prerequisites).not.toContain(962);
-        expect(r965.prerequisites).toEqual([314]);
+        expect(r965.prerequisites).toEqual([314, 964]);
+        expect(r965.operator).toBe('all');
         expect(r965.prerequisites).not.toContain(962);
         expect(r965.prerequisites).not.toContain(963);
-        expect(r965.conditionUnknown).toBe(true);
 
         const now2026 = Date.parse('2026-12-19T12:00:00+09:00');
         // 1. 去年舊標題：963 被判為重用編號後，指向它的 964 亦隔離為不可考，不因舊領獎紀錄而解鎖
