@@ -17,6 +17,7 @@ Changes for each Chrome Web Store release. While a version is in store review, i
 - Goals now lists equipment consumed by remodels (with minimum improvement stars, stock checks, priority allocation across goals, and a notice when enough are owned but some are locked), and adds a ship-type filter to the candidate table.
 - Panel fleet rows (both single and combined fleets) now show per-slot equipment restrictions in the slot's hover tooltip.
 - Panel fleet rows now read hangar expansion slot capacities (`api_onslot_max` and `api_req_kaisou/hangar_expand`) so full capacity, damage highlighting, and empty slot counts stay accurate, and show the added count (`+N`) in hover tooltips.
+- Normal Map Routes now include the Xmas 2026 limited-time drops (boss nodes of 1-1 to 1-4 and 3-3), searchable by ship name.
 
 ## [1.1.1.3] - 2026-12-05
 

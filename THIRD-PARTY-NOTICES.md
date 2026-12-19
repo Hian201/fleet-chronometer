@@ -191,7 +191,7 @@
   「到王編成參考」的制空需求）、戰鬥種類、基本經驗值、基地航空隊行動半徑、較難撈到與期間限定的掉落艦、會出現的深海棲艦
   種類（常規導航的艦名搜尋），以及各海域資源點可撿到的道具種類。
 - **來源**：wikiwiki.jp/kancolle 各海域頁（`<大區>/<海域>`）的「敵編成」表（出現場所、EXP、出現艦船、敵制空値、半径欄）、
-  「ドロップ」表（紅字與藍字標示的艦名）與海域概要的「主な出現アイテム」，取得日 2026-12-05。
+  「ドロップ」表（紅字與藍字標示的艦名）與海域概要的「主な出現アイテム」，取得日 2026-12-05（1-1～1-4、3-3 於 2026-12-19 重抓）；海域頁尚未收錄的 Xmas 2026 期間限定掉落，另依同站期間限定邂逅整理表（【Xmas2026】，開發者提供截圖，2026-12-19）的節點與艦名寫在產生器 `SUPPLEMENTAL_LIMITED`。
 - **性質**：只取遊戲事實（節點字母、數值、戰鬥種類用詞、掉落艦名與出現的深海棲艦名換成的艦船 id、道具種類）；
   各編成的艦數、順序、陣形與文字不取用。
   優勢／確保線依同站「航空戦」的門檻（敵 ×1.5、×3）由本專案計算，產生器 `tools/route-nodes/` 逐格核對表上的
@@ -707,8 +707,12 @@ TERMS AND CONDITIONS FOR COPYING, DISTRIBUTION AND MODIFICATION
 - **性質**：遊戲 API 欄位的事實性語意；本專案自行以 TypeScript 撰寫，未複製任何原始碼。
 - **參照來源**：KC3Kai `src/library/objects/Node.js`（戰鬥結算處理：`api_get_useitem` 存在時取
   `api_useitem_id`，缺席視為沒有道具掉落）—— https://github.com/KC3Kai/KC3Kai （MIT License），
-  2026-11-19 核對 master。
-- **限制**：本專案尚無含道具掉落的真實封包；取得後補進 `samples/` 交叉比對，不一致時以樣本為準。
+  2026-11-19 核對 master；ElectronicObserver `ElectronicObserver/Data/Battle/BattleResultData.cs`
+  （`DroppedItemID`：`api_get_flag[0]` 非 0 時讀 `api_get_useitem.api_useitem_id`）——
+  https://github.com/ElectronicObserverEN/ElectronicObserver （MIT License），2026-12-19 核對 master。
+- **樣本**：沒有道具的情形以 `samples/6-5-battleresult-clear.json`、`6-5-battleresult-before-clear.json`、
+  `5-6-1-battleresult-landing.json` 核對（`api_get_flag[0]` 為 0、無 `api_get_useitem`）；有道具的情形以上述兩個
+  專案交叉確認，日後若有真實樣本與之不一致，以樣本為準。
   EO 通關附帶的 `api_get_exmap_useitem_id`（見 `samples/6-5-battleresult-clear.json`，值為 `"57"`）另於 `utils/state.ts` 依 poi `views/redux/info/useitems.ts`（https://github.com/poooi/poi ，MIT License）以非 0 累加道具庫存，不收進一般道具掉落統計。
 
 ---

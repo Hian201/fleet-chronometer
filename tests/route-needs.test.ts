@@ -39,6 +39,15 @@ describe('制空線', () => {
         expect(ROUTE_NODES['6-5'].M.radius).toBe(5);
     });
 
+    it('Xmas 2026 期間限定掉落：補充表寫入各 Boss 點，艦名搜尋找得到', () => {
+        expect(ROUTE_NODES['1-1'].C.limited).toContain(528); // 早波
+        expect(ROUTE_NODES['1-2'].E.limited).toEqual(expect.arrayContaining([480, 162])); // 狭霧、神威
+        expect(ROUTE_NODES['1-3'].J.limited).toEqual(expect.arrayContaining([186, 922])); // 時津風、稲木
+        expect(ROUTE_NODES['1-4'].L.limited).toEqual(expect.arrayContaining([924, 962, 898])); // Nevada、Mogador、第二十二号海防艦
+        expect(ROUTE_NODES['3-3'].M.limited).toContain(999); // Eidsvold
+        expect(findDrops('Nevada').find(match => match.id === 924)?.hits).toContainEqual({ map: '1-4', node: 'L', limited: true });
+    });
+
     it('節點取各編成最高的敵制空值；沒有敵機的點為 null', () => {
         expect(nodeAir('5-4', 'P')).toMatchObject({ enemy: 93, superiority: 140, supremacy: 279 });
         expect(nodeAir('5-4', 'A')).toBeNull();

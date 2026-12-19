@@ -352,7 +352,9 @@ export function sortieNodeOf(api: any): SortieNode {
  * - `api_useitem_id` 是正整數 → `[id]`
  * - 欄位存在但格式無法識別 → `undefined`（不可考，不偽裝成沒有掉落）
  * 讀法依 KC3Kai `src/library/objects/Node.js` 的戰鬥結算處理：欄位存在取 `api_useitem_id`，
- * 缺席視為沒有道具，每場只取一個 id。本專案尚無含道具掉落的真封包樣本，取得後應補進 samples/。
+ * 缺席視為沒有道具，每場只取一個 id；ElectronicObserver `ElectronicObserver/Data/Battle/BattleResultData.cs`
+ * （`DroppedItemID`：`api_get_flag[0]` 非 0 時讀 `api_get_useitem.api_useitem_id`）同義。
+ * 沒有道具的情形有真封包：samples/6-5-battleresult-clear.json 等三份結算 `api_get_flag[0]` 為 0 且無此欄位。
  * `api_get_exmap_useitem_id` 是 EO 通關附帶的固定獎勵（如勳章 57，見 samples/6-5-battleresult-clear.json，
  * 對照 poi `views/redux/info/useitems.ts` 以非 0 累加庫存），不收進一般道具掉落統計。
  */

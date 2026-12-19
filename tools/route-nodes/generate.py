@@ -277,6 +277,29 @@ def extract_drops(map_key: str, page: str, nodes: dict, names: dict[str, int], p
                 bucket.extend(i for i in ids if i not in bucket)
 
 
+# 海域頁「ドロップ」表尚未收錄、但 wikiwiki 期間限定邂逅整理已列明節點的限定掉落（艦名以空白分隔）。
+# 【Xmas2026】期間限定邂逅（2026/12/18～，開發者提供的 wikiwiki 截圖，2026-12-19）：
+# - 整理表寫「1-2-L(ボス)」，但 1-2 只有 A～E、Boss 是 E（海域頁敵編成「E：ボス」），依（ボス）對到 E。
+# - 西方海域（Béarn）尚未列節點，不收。
+# 海域頁收錄後重跑會與表內藍字合併去重；活動結束、海域頁撤下後一併刪除這裡的條目。
+SUPPLEMENTAL_LIMITED: dict[str, dict[str, str]] = {
+    '1-1': {'C': '早波'},
+    '1-2': {'E': '狭霧 江風 択捉 平戸 福江 神威'},
+    '1-3': {'J': '朝雲 山雲 時津風 谷風 早霜 清霜 松輪 稲木'},
+    '1-4': {'L': '矢矧 酒匂 鵜来 第二十二号海防艦 Nevada Mogador'},
+    '3-3': {'M': 'Eidsvold'},
+}
+
+
+def add_supplemental(map_key: str, nodes: dict, names: dict[str, int], problems: list[str]) -> None:
+    for node, text in SUPPLEMENTAL_LIMITED.get(map_key, {}).items():
+        ids, missing = split_names(text, names)
+        for name in missing:
+            problems.append(f'{map_key} {node}：補充限定掉落艦名對不到 id：{name}')
+        bucket = nodes.setdefault(node, {}).setdefault('limited', [])
+        bucket.extend(i for i in ids if i not in bucket)
+
+
 def extract_items(page: str) -> list[str]:
     start = page.find('主な出現アイテム')
     if start < 0:
@@ -301,6 +324,7 @@ def main() -> None:
         nodes: dict[str, dict] = {}
         extract_enemy(map_key, page, nodes, enemies, problems)
         extract_drops(map_key, page, nodes, names, problems)
+        add_supplemental(map_key, nodes, names, problems)
         items[map_key] = extract_items(page)
         # 節點字母必須存在於該圖（utils/map-spots.ts）
         block = re.search(rf"'{re.escape(map_key)}': \{{\s*spots: \{{(.*?)\}}", spots_src)
