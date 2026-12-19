@@ -4,22 +4,57 @@ Changes for each Chrome Web Store release. While a version is in store review, i
 
 ## [Unreleased] — 1.1.1.5
 
-## [1.1.1.4] — In store review
+## [1.1.1.4] - 2026-12-19
 
 ### Highlights
 
-- Traditional Chinese names of ships and equipment now use the standard character forms used in Taiwan (for example 戰鬭糧食 → 戰鬥糧食, 川内改 → 川內改).
-- Every equipment item now has a Traditional Chinese name. Names with kana are translated where there is an established term (SK 雷達); codes such as カ号 and チハ are written in romaji, as in English (Ka號觀測機, Chi-Ha).
-- Abyssal ships and Abyssal equipment show their Japanese names in Traditional Chinese.
+**Christmas 2026 update**
 - Added the 2026 Christmas limited sortie quests and the Tokitsukaze Kai Ni sortie quest, including titles, prerequisites, rewards, progress tracking (boss S-rank provisional), and localized text in Traditional Chinese, English, and Japanese.
 - Updated ship master names and remodel costs for the five new remodels (Tokitsukaze Kai Ni, I-58 Kai Shou, Arashi Kai Shuu, Hagikaze Kai Tei, Samidare Kai Ho) and filled in the missing remodel costs for the four November Kai Ni Tei / Kai Tei remodels (Yura, Sendai, Takanami, Aoba).
 - Restored the Improved Kanhon Type Turbine requirement display (×2) for Yamato Kai → Yamato Kai Ni after the master data stopped listing that field (Yamato Kai Ni Juu → Kai Ni remains 0).
 - Closed the 2026 Saury Festival season (`2026-12-18 11:00 JST`) and the eight ended limited-time quests (including Akizuki-class Exercise 2026); the Item Catch quest chain no longer highlights old quests as active or open after the season ends.
+- Choosing a season in Item Catch fills the date filter with that season's start and known end; "All time" clears it.
 - Updated Akashi's Improvement Arsenal schedule and costs: added three ★4-capped items (12.7cm Twin Gun Mount Model D Kai 3, Torpedo Squadron Skilled Lookouts, Type 0 Reconnaissance Seaplane Model 11B Kai (Night)) and helper entries for the four November Kai Ni Tei / Kai Tei remodels and I-58 Kai Shou; also marked Skilled Sonar Operator + Late Model Bow Torpedo (6 tubes) and 61cm Quadruple (Oxygen) Torpedo Mount Model 5 Kai 3 as ★4-capped and pending weekly schedule confirmation.
+- Normal Map Routes now include the Xmas 2026 limited-time drops (boss nodes of 1-1 to 1-4 and 3-3), searchable by ship name.
+
+**Akashi's Improvement Arsenal**
+- The factory section has a new Upgrade Cost sub-tab: pick a target item and star level to see the steps and how many materials, screws, development materials and base items you are still short, based on the gear and materials you have. The pickers have quick filters, start groups and a target-star confirmation, and a short consumable item can be switched to crafting it yourself (one level deep).
+- The Upgrade Schedule groups equipment by category and lets you pin items. Improvement caps show as ≤★N. The ship in Fleet 1's second slot is marked as the current helper in the panel and HQ Overview. Items whose copies are all at the cap sort to the end of their group, dimmed with a "Maxed" badge.
+
+**Goals**
 - Goals now lists equipment consumed by remodels (with minimum improvement stars, stock checks, priority allocation across goals, and a notice when enough are owned but some are locked or equipped), and adds a ship-type filter to the candidate table.
+
+**Resource ledgers and factory records**
+- Both resource ledgers count quest income from what you actually received (selected rewards included) and add an Items income column for item exchanges such as medals, present boxes and seasonal items. The special material ledger has a per-item breakdown and an en-route column, so resource-node pickups and map clear rewards no longer fall into Unattributed. Quest claims and exchanges before this version have no such record.
+- Development and improvement costs come from the recipe instead of the change in your balance, so a remodel, repair or natural regeneration just before no longer leaks into the record. The panel's factory board shows the latest remodel, and HQ Overview's factory section has a Remodels sub-tab. The development log shows each attempt's own cost and has an Edit mode to correct a recipe or delete a development.
+
+**Panel**
 - Panel fleet rows (both single and combined fleets) now show per-slot equipment restrictions in the slot's hover tooltip.
 - Panel fleet rows now read hangar expansion slot capacities (`api_onslot_max` and `api_req_kaisou/hangar_expand`) so full capacity, damage highlighting, and empty slot counts stay accurate, and show the added count (`+N`) in hover tooltips.
-- Normal Map Routes now include the Xmas 2026 limited-time drops (boss nodes of 1-1 to 1-4 and 3-3), searchable by ship name.
+- The General tab shows each fleet's expedition code next to its fleet number.
+- The Order tab's ship list has a loadout view: name, level and equipped gear for every ship carrying equipment.
+- The panel, popup and HQ Overview are laid out for 100% browser zoom, so text and controls are larger at the default zoom.
+
+**Drops**
+- A drop counts as new whenever no ship of the same base form is in your fleet at the battle result, so ships you scrapped, fed or lost count as new again, and a second drop of the same ship in one sortie does not. The panel drop chip, the drop and sortie log filters and replay retention all use this rule.
+
+**Chinese names**
+- Traditional Chinese names of ships and equipment now use the standard character forms used in Taiwan (for example 戰鬭糧食 → 戰鬥糧食, 川内改 → 川內改).
+- Every equipment item now has a Traditional Chinese name. Names with kana are translated where there is an established term (SK 雷達); codes such as カ号 and チハ are written in romaji, as in English (Ka號觀測機, Chi-Ha).
+- Abyssal ships and Abyssal equipment show their Japanese names in Traditional Chinese.
+
+**Other**
+- CSV download, copy and import in HQ Overview toolbars are merged into one CSV menu that opens under its button.
+- Expedition 43 recognizes escort carriers when checking the escort fleet composition.
+- If processing one game response fails, capture carries on with the next ones, and the panel shows a dismissable notice of what was skipped. The backup section reports restore, reload and viewer failures separately.
+- The drop, expedition and development logs load faster, and the sortie log no longer lays out every card at once when showing all.
+
+### Data compatibility
+
+- IndexedDB schema goes from v19 to v20: a new table for item exchanges, and quest claim rows keep the materials received and the rewards selected. Nothing is backfilled.
+- Full backups go from v15 to v18: item exchanges and quest payout details (v16), pinned improvement items (v17) and the new-drop verdict on sortie rows (v18). Older backups still restore; earlier versions of the extension reject the new files instead of silently dropping data.
+- Ship acquisition records are kept for ships still in your fleet, the first ship of each line and dates you entered yourself; records of ships you scrapped, fed or lost are removed at the next return to port.
+- No permission changes.
 
 ## [1.1.1.3] - 2026-12-05
 
