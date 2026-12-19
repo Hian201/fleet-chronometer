@@ -48,10 +48,10 @@ describe('可裝備篩選（逐艦覆蓋規則）', () => {
     });
 
     // 七個選項＝「能裝大發系」與「能裝內火艇」兩個布林的組合。
-    // 數字為全 1759 艦的實算值（2026-11-24 start2；與獨立的 Python 統計一致），七桶皆非空。
+    // 數字為全 1764 艦的實算值（2026-12-18 start2；七桶皆非空，較 2026-11-24 多 4 艘大發驅逐與 1 艘內火艇潛空）。
     it.each([
-        ['landingCraft', 104], ['naikatei', 204], ['both', 67],
-        ['landingOnly', 37], ['naikateiOnly', 137], ['either', 241], ['neither', 1518],
+        ['landingCraft', 108], ['naikatei', 205], ['both', 67],
+        ['landingOnly', 41], ['naikateiOnly', 138], ['either', 246], ['neither', 1518],
     ] as [EquipFilter, number][])('%s → %i 艘', (equip, expected) => {
         expect(countWith(equip)).toBe(expected);
     });

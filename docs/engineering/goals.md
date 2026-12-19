@@ -13,7 +13,7 @@
 | 所需等級 | `api_mst_ship.api_afterlv` | 封包事實 |
 | 彈藥、鋼材 | `api_mst_ship.api_afterbull`、`api_afterfuel` | 封包事實 |
 | 改裝設計圖、試製甲板彈射器、戰鬥詳報、新型航空兵裝資材、新型兵裝資材、海外艦最新技術、新型高溫高壓缶 | `api_mst_shipupgrade` | 封包事實 |
-| 開發資材、高速建造材、新型砲熕兵裝資材、改修資材、工廠資源 | `utils/remodel-cost-data.ts` | 推算 |
+| 開發資材、高速建造材、新型砲熕兵裝資材、改修資材、工廠資源、改造消耗裝備與最低星等 | `utils/remodel-cost-data.ts` | 推算 |
 
 - **`api_afterfuel` 是鋼材不是燃料**。`samples/start2-master.json` 核對：長門改→長門改二為
   `afterbull` 8800、`afterfuel` 9200，與改造畫面的彈藥 8800、鋼材 9200 一致。
@@ -21,7 +21,12 @@
   多個來源（可逆改裝），而一艘艦只有一個下一段；只收 `api_id` 與該艦 `api_aftershipid` 對得上
   的列。欄位語意以樣本對照 wikiwiki「改造」頁核對，逐欄對照見 `utils/state.ts` 的宣告處。
 - **新型高溫高壓缶是裝備**（`api_boiler_count`），庫存以日文原名查裝備持有數，其餘六種查道具
-  持有數（id 見 `REMODEL_USEITEM_ID`，名稱沿用 `utils/item-catalog.ts`）。
+  持有數（id 見 `REMODEL_USEITEM_ID`，名稱沿用 `utils/item-catalog.ts`）。**主檔缺鍵補值**：
+  2026-12-18 起 `api_mst_shipupgrade` 全數移除 `api_boiler_count` 鍵；2026-12-19 實機確認
+  `大和改(136) → 大和改二(911)` 仍需新型高溫高壓缶 ×2（`大和改二重(916) → 大和改二(911)` 為 0），
+  因此 `utils/master-data.ts` 僅在缺鍵時套用 `{ 136: 2 }`，主檔有鍵時一律以主檔為準。
+- **改造消耗裝備與星等**：補強改裝／偵改裝額外消耗的裝備（含最低改修星等 `★+N`／`★max`）列於目標卡片與多目標合計中，統一標示「推算」。星等是下限，★+N 以上都算（wikiwiki 各艦頁「★+4以上」）。庫存依 `GameState.slotItemCount(mst, minStar)` 以「未拆裝區分的持有實例數」統計（未取得裝備清單封包時顯示「不可考」），依目標順序逐一分配。鎖定的裝備仍算持有，但遊戲要先解除鎖定才能改造（wikiwiki「改造」頁），所以另以 `slotItemCount(mst, minStar, true)` 算未鎖定件數：數量夠、扣掉鎖定就不夠時，缺口欄顯示「需解鎖」而不是缺口，分配時先用未鎖定的；預計天數欄無歷史流量序列，缺口或不明時顯示「不可考」、足夠時留白。同裝備不同星等門檻分開計庫存，高星裝備同時符合低星門檻時可能重複計數（已知限制）。
+- **候選清單艦種篩選**：新增目標區的候選艦表格支援艦種下拉篩選（`goalCandidateStypes()`），同名艦種（id 8／9「戰艦」）沿用 `utils/stype-label.ts` 以群組多數航速消歧；從艦娘全覽深連結跳轉（`#/goals?ship=<id>`）時若目前篩選遮蔽該艦，會自動清除篩選後定位。
 - **推算類的數量寫死在遊戲 client 裡，master 沒有**。`tools/remodel-cost/generate.py` 從上游的
   逐艦表擷取數值，產出 `utils/remodel-cost-data.ts`；來源與授權見 `THIRD-PARTY-NOTICES.md` §9c。
   表內沒有的艦不代表確定為 0，所以這幾列一律標「推算」。新艦實裝後要重跑產生器。

@@ -28,6 +28,12 @@ export interface QuestReviewedRelation {
 }
 
 export const QUEST_REVIEWED_RELATIONS: Readonly<Record<number, QuestReviewedRelation>> = {
+    // 2026 Xmas 期間限定任務（重用 2025 編號 962～965）：依開發者備份／ぜかまし／wikiwiki 2026 實測建立，不沿用 2025 舊邊。
+    // 963 部分玩家回報另需日任 210／226，965 是否另需前段 Xmas 任務未確認，維持 incomplete: true 不推論已解鎖。
+    963: { prerequisites: [962], remarks: [210, 226], reviewed: '2026-12-19', incomplete: true },
+    964: { prerequisites: [963], remarks: [], reviewed: '2026-12-19' },
+    965: { prerequisites: [314], remarks: [], reviewed: '2026-12-19', incomplete: true },
+
     // C56 改装航空巡洋艦「最上」、進発せよ！ ← B14「西村艦隊」出撃せよ！＋C31 艦載機演習
     // - 舰娘百科任務表明列「B14／C31」（poi／kcQuests 同源同說）。
     // - wikiwiki 開放条件為「【検証中】() 及び ()」：尚未確認，不是「沒有前置」，也不支持其他說法。

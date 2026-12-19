@@ -24,7 +24,6 @@ const readJson = (rel: string) => JSON.parse(readFileSync(resolve(root, rel), 'u
 
 const state = new GameState();
 state.applyEvent('api_start2/getData', readJson('samples/start2-master.json'));
-state.applyEvent('api_port/port', readJson('samples/slot_to_port.json').api_data);
 
 // 預覽專用的假道具持有量：設計圖、戰鬥詳報、新型兵裝資材給一點，其餘維持 null（不可考）。
 // 只覆寫這個 GameState 實例的讀取方法，不寫任何檔案或 DB。
@@ -34,6 +33,12 @@ state.useItemCount = (id: number) => FAKE_USEITEM[id] ?? null;
 const FAKE_MATERIAL: Record<number, number> = { 2: 6000, 3: 9000, 5: 600, 7: 120, 8: 40 };
 const realMaterial = state.materialCount.bind(state);
 state.materialCount = (id: number) => FAKE_MATERIAL[id] ?? realMaterial(id);
+// 假裝備庫存：讓嵐改／川内改二同時呈現足夠、不足與「數量夠但含鎖定」的裝備消耗列（key 為 `mst:minStar`）。
+// 熟練見張員★max 持有 1 件但鎖定，川内改二的列應顯示「需解鎖」。
+const FAKE_GEAR_STOCK: Record<string, number> = { '28:4': 1, '266:4': 1, '129:10': 1 };
+const FAKE_GEAR_UNLOCKED: Record<string, number> = { '28:4': 1, '266:4': 1, '129:10': 0 };
+state.slotItemCount = (mst: number, minStar = 0, unlockedOnly = false) =>
+    (unlockedOnly ? FAKE_GEAR_UNLOCKED : FAKE_GEAR_STOCK)[`${mst}:${minStar}`] ?? 0;
 
 // 目標（實例 id 取自 slot_to_port.json）：
 //   稲木改 Lv81 → 稲木改二：等級已達、道具夠 → 可改造
@@ -41,18 +46,36 @@ state.materialCount = (id: number) => FAKE_MATERIAL[id] ?? realMaterial(id);
 //   北上改二 Lv75 → 北上改三：等級未達；高速建造材、工廠資源為推算
 //   飛龍改二 Lv80 → 飛龍改三：等級與多項道具都缺
 //   霧島 Lv1 → 霧島改二丙：三段改造，顯示完整路徑
+//   嵐改 Lv95 → 嵐改襲：補強改裝（開發資材、高速建造材、工廠資源）
+//   川内改二 Lv97 → 川内改二偵：偵改裝（開發資材、高速建造材、工廠資源）
+//   大和改（預覽補入）→ 大和改二：主檔缺 api_boiler_count 仍顯示新型高溫高壓缶 ×2
 //   999999：已不在名冊
+const portData = readJson('samples/slot_to_port.json').api_data;
+const previewPort = {
+    ...portData,
+    api_ship: [
+        ...portData.api_ship,
+        // 預覽專用虛擬實例（slot_to_port.json 內只有大和改二重，另補大和改以驗證缶 ×2 顯示）
+        { ...portData.api_ship.find((s: { api_id: number }) => s.api_id === 9734), api_id: 999001, api_ship_id: 136, api_lv: 90 },
+    ],
+};
+state.applyEvent('api_port/port', previewPort);
+
 const GOALS: RemodelGoal[] = [
     { shipId: 83513, targetMst: 0 },
     { shipId: 88066, targetMst: 0 },
     { shipId: 11018, targetMst: 0 },
     { shipId: 60891, targetMst: 0 },
     { shipId: 88342, targetMst: 0 },
+    { shipId: 5155, targetMst: 0 },
+    { shipId: 23, targetMst: 0 },
+    { shipId: 999001, targetMst: 911 },
     { shipId: 999999, targetMst: 0 },
 ];
 // 目標形態取該艦可達的最後一個形態，免得手寫 master id 寫錯
 const ships = new Map(state.ownedShips().map(ship => [ship.id, ship]));
 for (const goal of GOALS) {
+    if (goal.targetMst) continue;
     const ship = ships.get(goal.shipId);
     goal.targetMst = ship ? remodelTargets(state, ship.masterId).at(-1)! : 911;
 }

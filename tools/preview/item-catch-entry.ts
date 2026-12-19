@@ -1,12 +1,13 @@
 // item-catch 預覽的瀏覽器端入口：以正式 dropLogSection（含道具捕撈子頁）在記憶體 IndexedDB 上跑。
 // 資料：samples 的真實 master／port；出擊紀錄、道具掉落與持有數都是預覽專用的假資料。
-// 情境由網址參數選：?scene=default|empty|unknown|error，open=1 展開第一個大海域與海域，sub=ship 看艦娘打撈。
+// 情境由網址參數選：?scene=default|ended|empty|unknown|error，open=1 展開第一個大海域與海域，sub=ship 看艦娘打撈。
 import 'fake-indexeddb/auto';
 import { db, type SortieLogRow } from '../../utils/db';
 import { GameState } from '../../utils/state';
 import { setLang } from '../../utils/ui-i18n';
 import { latestSeason } from '../../utils/catch-season';
-const CATCH_SEASON_START = latestSeason().start;
+const CATCH_SEASON = latestSeason();
+const CATCH_SEASON_START = CATCH_SEASON.start;
 import { dropLogSection } from '../../entrypoints/overview/sections/drop-log';
 import type { SectionContext } from '../../entrypoints/overview/sections/types';
 import start2 from '../../samples/start2-master.json';
@@ -18,20 +19,23 @@ setLang(lang);
 document.documentElement.lang = lang;
 const params = new URLSearchParams(location.search);
 const scene = params.get('scene') ?? 'default';
+const hasData = scene === 'default' || scene === 'ended';
 const width = Number(params.get('w')) || 1146;
 
 const state = new GameState();
 state.applyEvent('api_start2/getData', start2);
 state.applyEvent('api_port/port', (port as { api_data: unknown }).api_data);
-if (scene === 'default') state.applyEvent('api_get_member/useitem', [{ api_id: 68, api_count: 37 }]);
+if (hasData) state.applyEvent('api_get_member/useitem', [{ api_id: 68, api_count: 37 }]);
 
 const H = 3_600_000;
-// 統計預設只算最新一季開始之後；把預覽的「現在」固定在開始後 16 天，
-// 假資料才落在期間內。400 小時前的匯入列刻意落在起點之前，用來確認會被排除。
-const NOW = CATCH_SEASON_START + 16 * 24 * H;
+// 統計預設只算最新一季開始之後；default 固定在開始後 16 天（季中），ended 固定在官方截止後 24 小時（季末）。
+// 400 小時前的匯入列刻意落在起點之前，用來確認會被排除。
+const NOW = scene === 'ended' && CATCH_SEASON.end !== null
+    ? CATCH_SEASON.end + 24 * H
+    : CATCH_SEASON_START + 16 * 24 * H;
 Date.now = () => NOW;
 // 任務鏈：本季領過 866、369；868 只有去年（重用編號）的領獎紀錄，必須不算完成。蒲燒勾掉一次。
-if (scene === 'default') {
+if (hasData) {
     state.ingestArchivedQuestClaim(866, NOW - 48 * H);
     state.ingestArchivedQuestClaim(369, NOW - 30 * H);
     state.ingestArchivedQuestClaim(868, CATCH_SEASON_START - 300 * 24 * H);
@@ -55,7 +59,7 @@ const add = (map: string, node: number, rank: string, ago: number, drops: number
     if (drops) row.useItemDrops = drops;
     rows.push(row);
 };
-if (scene === 'default') {
+if (hasData) {
     // 1-4：一趟兩個漁點（8=H、10=J）；3-3（7=G）／3-5（7=G）同大海域；5-4 從未捕獲；其他道具 69；舊紀錄不可考
     for (let i = 0; i < 18; i++) {
         const key = 1000 + i;
@@ -84,7 +88,7 @@ void (async () => {
         (db.sorties as unknown as { toArray: () => Promise<never> }).toArray = () => Promise.reject(new Error('preview: 模擬讀取失敗'));
     }
     try {
-        localStorage.setItem('kc-sortie-exclude-maps', JSON.stringify(scene === 'default' ? ['1-1', '1-5'] : []));
+        localStorage.setItem('kc-sortie-exclude-maps', JSON.stringify(hasData ? ['1-1', '1-5'] : []));
         localStorage.setItem('kc-sortie-exclude-catch', params.get('catch') === '1' ? '1' : '0');
         // 自訂換海域提醒：alert=1 設好「6 小時 2 條」並展開設定；alert=bad 是勾了但沒填
         if (params.get('alert') === '1') localStorage.setItem('kc-catch-alert', JSON.stringify({ enabled: true, itemId: 68, hours: 6, count: 2 }));

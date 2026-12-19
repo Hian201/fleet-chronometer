@@ -1,7 +1,7 @@
 // 本機條件（utils/quest-goal-local.ts）的套用順序與來源比對（utils/quest-goal-compare.ts）。
 import { describe, expect, it } from 'vitest';
 import { QUEST_GOAL_LOCAL } from '../utils/quest-goal-local';
-import { fleetReason, GOAL_FILTER_KEYS, localQuestGoalDef, parseGoalDef, questGoalDef, questGoalFor, type FleetFacts } from '../utils/quest-goals';
+import { fleetReason, GOAL_FILTER_KEYS, judgeBattleGoals, judgePracticeGoals, localQuestGoalDef, parseGoalDef, questDay, questGoalDef, questGoalFor, type FleetFacts } from '../utils/quest-goals';
 import { COMPARED_FIELDS, compareGoalDefs } from '../utils/quest-goal-compare';
 
 describe('本機條件的套用順序', () => {
@@ -208,5 +208,80 @@ describe('已查證的換日與指定艦資料修正', () => {
         });
         expect(badBranch.supported).toBe(false);
         expect(compareGoalDefs(a, badBranch).status).toBe('unsupported');
+    });
+});
+
+describe('2026-12-18 冬季演習與新出擊任務本機條件', () => {
+    const fleetOf = (ids: number[]): FleetFacts => ({
+        countsAs: ids.map(id => [id]),
+        stype: ids.map(() => 2),
+        ctype: ids.map(() => 0),
+    });
+
+    it('#314 冬季大演習：B 勝計入、C 敗不計、05:00 JST 換日', () => {
+        const def = localQuestGoalDef(314)!;
+        expect(def.resetInterval).toBe(1);
+        expect(judgePracticeGoals(def, [0], 'B', fleetOf([1]))?.counted).toEqual([0]);
+        expect(judgePracticeGoals(def, [0], 'C', fleetOf([1]))?.counted).toEqual([]);
+        expect(questDay(Date.parse('2026-12-19T04:59:59+09:00')))
+            .not.toBe(questDay(Date.parse('2026-12-19T05:00:00+09:00')));
+    });
+
+    it('#962：不限旗艦、名單 ≥ 4 艘；非 Boss S 勝與 Boss A 勝不計，1-2／1-3 各自累計', () => {
+        const def = localQuestGoalDef(962)!;
+        const ok = fleetOf([1, 455, 17, 456, 190]);
+        const short = fleetOf([455, 17, 456]);
+        expect(judgeBattleGoals(def, [0, 0], { maparea: 12, mapcell: 1, boss: true, rank: 'S', fleet: ok })?.counted).toEqual([0]);
+        expect(judgeBattleGoals(def, [0, 0], { maparea: 13, mapcell: 1, boss: true, rank: 'S', fleet: ok })?.counted).toEqual([1]);
+        expect(judgeBattleGoals(def, [0, 0], { maparea: 12, mapcell: 1, boss: true, rank: 'S', fleet: short })?.counted).toEqual([]);
+        expect(judgeBattleGoals(def, [0, 0], { maparea: 12, mapcell: 1, boss: false, rank: 'S', fleet: ok })?.counted).toEqual([]);
+        expect(judgeBattleGoals(def, [0, 0], { maparea: 12, mapcell: 1, boss: true, rank: 'A', fleet: ok })?.counted).toEqual([]);
+    });
+
+    it('#963／#964／#965：旗艦須在名單內且總數足夠；非 Boss S 勝與 Boss A 勝不計', () => {
+        // #963：矢矧改二(663)／利根改二(188) 符合，未改(138/71) 不計；旗艦不符或數量不足皆不計
+        const d963 = localQuestGoalDef(963)!;
+        expect(judgeBattleGoals(d963, [0, 0, 0], { maparea: 22, mapcell: 1, boss: true, rank: 'S', fleet: fleetOf([663, 188]) })?.counted).toEqual([0]);
+        expect(judgeBattleGoals(d963, [0, 0, 0], { maparea: 23, mapcell: 1, boss: true, rank: 'S', fleet: fleetOf([124, 125]) })?.counted).toEqual([1]);
+        expect(judgeBattleGoals(d963, [0, 0, 0], { maparea: 24, mapcell: 1, boss: true, rank: 'S', fleet: fleetOf([124, 125]) })?.counted).toEqual([2]);
+        expect(judgeBattleGoals(d963, [0, 0, 0], { maparea: 22, mapcell: 1, boss: true, rank: 'S', fleet: fleetOf([1, 124, 125]) })?.counted).toEqual([]);
+        expect(judgeBattleGoals(d963, [0, 0, 0], { maparea: 22, mapcell: 1, boss: true, rank: 'S', fleet: fleetOf([124, 1]) })?.counted).toEqual([]);
+        expect(judgeBattleGoals(d963, [0, 0, 0], { maparea: 22, mapcell: 1, boss: true, rank: 'S', fleet: fleetOf([138, 71]) })?.counted).toEqual([]);
+        expect(judgeBattleGoals(d963, [0, 0, 0], { maparea: 22, mapcell: 1, boss: false, rank: 'S', fleet: fleetOf([124, 125]) })?.counted).toEqual([]);
+        expect(judgeBattleGoals(d963, [0, 0, 0], { maparea: 22, mapcell: 1, boss: true, rank: 'A', fleet: fleetOf([124, 125]) })?.counted).toEqual([]);
+
+        // #964：含丁型海防艦(637/638/898)
+        const d964 = localQuestGoalDef(964)!;
+        expect(judgeBattleGoals(d964, [0, 0], { maparea: 15, mapcell: 1, boss: true, rank: 'S', fleet: fleetOf([637, 898]) })?.counted).toEqual([0]);
+        expect(judgeBattleGoals(d964, [0, 0], { maparea: 21, mapcell: 1, boss: true, rank: 'S', fleet: fleetOf([998, 638]) })?.counted).toEqual([1]);
+        expect(judgeBattleGoals(d964, [0, 0], { maparea: 15, mapcell: 1, boss: true, rank: 'S', fleet: fleetOf([1, 637, 638]) })?.counted).toEqual([]);
+        expect(judgeBattleGoals(d964, [0, 0], { maparea: 15, mapcell: 1, boss: true, rank: 'S', fleet: fleetOf([998, 1]) })?.counted).toEqual([]);
+        expect(judgeBattleGoals(d964, [0, 0], { maparea: 15, mapcell: 1, boss: false, rank: 'S', fleet: fleetOf([998, 638]) })?.counted).toEqual([]);
+        expect(judgeBattleGoals(d964, [0, 0], { maparea: 15, mapcell: 1, boss: true, rank: 'A', fleet: fleetOf([998, 638]) })?.counted).toEqual([]);
+
+        // #965：旗艦含至少 3 艘
+        const d965 = localQuestGoalDef(965)!;
+        expect(judgeBattleGoals(d965, [0, 0, 0], { maparea: 25, mapcell: 1, boss: true, rank: 'S', fleet: fleetOf([1055, 931, 925]) })?.counted).toEqual([0]);
+        expect(judgeBattleGoals(d965, [0, 0, 0], { maparea: 35, mapcell: 1, boss: true, rank: 'S', fleet: fleetOf([1055, 931, 925]) })?.counted).toEqual([1]);
+        expect(judgeBattleGoals(d965, [0, 0, 0], { maparea: 45, mapcell: 1, boss: true, rank: 'S', fleet: fleetOf([1055, 931, 925]) })?.counted).toEqual([2]);
+        expect(judgeBattleGoals(d965, [0, 0, 0], { maparea: 25, mapcell: 1, boss: true, rank: 'S', fleet: fleetOf([1, 1055, 931, 925]) })?.counted).toEqual([]);
+        expect(judgeBattleGoals(d965, [0, 0, 0], { maparea: 25, mapcell: 1, boss: true, rank: 'S', fleet: fleetOf([1055, 931, 1]) })?.counted).toEqual([]);
+        expect(judgeBattleGoals(d965, [0, 0, 0], { maparea: 25, mapcell: 1, boss: false, rank: 'S', fleet: fleetOf([1055, 931, 925]) })?.counted).toEqual([]);
+        expect(judgeBattleGoals(d965, [0, 0, 0], { maparea: 25, mapcell: 1, boss: true, rank: 'A', fleet: fleetOf([1055, 931, 925]) })?.counted).toEqual([]);
+    });
+
+    it('#1054：旗艦時津風改二(980)、二番艦天津風改二(951)或雪風改二(656)，移至三號位不計；五海域各自累計', () => {
+        const def = localQuestGoalDef(1054)!;
+        const ok1 = fleetOf([980, 951, 1]);
+        const ok2 = fleetOf([980, 656, 1]);
+        const slot3 = fleetOf([980, 1, 951]);
+        const areas = [14, 25, 53, 54, 74];
+        areas.forEach((maparea, idx) => {
+            expect(judgeBattleGoals(def, [0, 0, 0, 0, 0], { maparea, mapcell: 1, boss: true, rank: 'S', fleet: ok1 })?.counted).toEqual([idx]);
+            expect(judgeBattleGoals(def, [0, 0, 0, 0, 0], { maparea, mapcell: 1, boss: true, rank: 'S', fleet: ok2 })?.counted).toEqual([idx]);
+        });
+        expect(judgeBattleGoals(def, [0, 0, 0, 0, 0], { maparea: 14, mapcell: 1, boss: true, rank: 'S', fleet: slot3 })?.counted).toEqual([]);
+        expect(judgeBattleGoals(def, [0, 0, 0, 0, 0], { maparea: 14, mapcell: 1, boss: false, rank: 'S', fleet: ok1 })?.counted).toEqual([]);
+        expect(judgeBattleGoals(def, [0, 0, 0, 0, 0], { maparea: 14, mapcell: 1, boss: true, rank: 'A', fleet: ok1 })?.counted).toEqual([]);
     });
 });

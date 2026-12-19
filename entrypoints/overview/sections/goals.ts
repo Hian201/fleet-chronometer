@@ -11,11 +11,12 @@
 import type { OverviewSection, SectionContext } from './types';
 import type { GameState } from '@/utils/state';
 import { shipMatchesQuery } from '@/utils/name-search';
+import { buildStypeLabels } from '@/utils/stype-label';
 import { t } from '@/utils/ui-i18n';
 import { remodelCostName } from '@/utils/remodel-cost-label';
 import {
     goalsFromRows, goalsToRows, planRemodelGoals, remodelStep, remodelStockOf, remodelTargets,
-    type GoalCostLine, type GoalPlan, type GoalShip, type GoalTotalLine, type RemodelCostKey, type RemodelGoal,
+    type GoalCostLine, type GoalGearLine, type GoalGearTotalLine, type GoalPlan, type GoalShip, type GoalTotalLine, type RemodelCostKey, type RemodelGoal,
 } from '@/utils/remodel-goals';
 import { goalArrivals, observeFlow, FLOW_BLOCK_DAYS, FLOW_MAX_BLOCKS, type ArrivalLine, type GoalArrival, type ObservedFlow } from '@/utils/goal-arrival';
 import { normalizeSamples } from '@/utils/resource-log';
@@ -34,8 +35,9 @@ export function goalPlans(state: GameState, goals: readonly RemodelGoal[], eta: 
     const ships = new Map<number, GoalShip>(state.ownedShips()
         .map(ship => [ship.id, { id: ship.id, masterId: ship.masterId, lv: ship.lv, exp: ship.exp }]));
     const stock = remodelStockOf(state);
-    const { plans, totals } = planRemodelGoals(state, goals, ships, stock);
-    return { plans, totals, arrivals: goalArrivals(plans, stock, eta.flow) };
+    const { plans, totals, gearTotals } = planRemodelGoals(state, goals, ships, stock, (gearMst, minStar) => state.slotItemCount(gearMst, minStar),
+        (gearMst, minStar) => state.slotItemCount(gearMst, minStar, true));
+    return { plans, totals, gearTotals, arrivals: goalArrivals(plans, stock, eta.flow) };
 }
 
 /**
@@ -65,6 +67,14 @@ function itemCell(state: GameState, line: { key: RemodelCostKey; estimated: bool
     const est = line.estimated
         ? ` <span class="gl-est" title="${esc(t('ov.glEstTitle'))}">${esc(t('ov.glEst'))}</span>` : '';
     return `<td>${esc(goalCostName(state, line.key))}${est}</td>`;
+}
+
+const gearStarText = (minStar: number) => (minStar >= 10 ? ' ★max' : minStar > 0 ? ` ★+${minStar}` : '');
+
+function gearItemCell(state: GameState, line: { gearMst: number; minStar: number; estimated: boolean }) {
+    const est = line.estimated
+        ? ` <span class="gl-est" title="${esc(t('ov.glEstTitle'))}">${esc(t('ov.glEst'))}</span>` : '';
+    return `<td>${esc(state.gearName(line.gearMst))}${gearStarText(line.minStar)}${est}</td>`;
 }
 
 function costTableHtml(state: GameState, heads: string[], rows: string[]) {
@@ -104,12 +114,21 @@ function etaCellHtml(line: ArrivalLine | undefined): string {
 const lineRow = (state: GameState, line: GoalCostLine, withEta: boolean, eta: ArrivalLine | undefined) =>
     `<tr>${itemCell(state, line)}<td class="gl-num">${esc(fmtNum(line.need))}</td><td class="gl-num">${numOrUnknown(line.available)}</td><td class="gl-num">${shortHtml(line.short)}</td>${withEta ? `<td class="gl-num gl-eta-cell">${etaCellHtml(eta)}</td>` : ''}</tr>`;
 
+// 數量夠但含鎖定裝備：缺口欄改放「需解鎖」，遊戲要先解鎖才能改造。
+const gearShortHtml = (line: { short: number | null; locked?: true }) => line.locked
+    ? `<span class="gl-lock" title="${esc(t('ov.glLockedTitle'))}">${esc(t('ov.glLocked'))}</span>` : shortHtml(line.short);
+
+const gearRow = (state: GameState, line: GoalGearLine, withEta: boolean) =>
+    `<tr>${gearItemCell(state, line)}<td class="gl-num">${esc(fmtNum(line.need))}</td><td class="gl-num">${numOrUnknown(line.available)}</td><td class="gl-num">${gearShortHtml(line)}</td>${withEta ? `<td class="gl-num gl-eta-cell">${line.short === 0 ? '' : `<span class="gl-unknown" title="${esc(t('ov.glUntrackedTitle'))}">${esc(t('ov.glUnknown'))}</span>`}</td>` : ''}</tr>`;
+
 /**
  * 卡片上的資材湊齊日：所有缺口都推得出區間才寫「預計 A–B」；有不可考的項目或上界看不到時
  * 只寫「最快」，因為真正的日期只會更晚。等級不在內（沒有經驗的歷史序列）。
  */
-function etaSummaryHtml(arrival: GoalArrival | null, eta: GoalEta): string {
-    if (!arrival || arrival.lines.every(line => line.status === 'met')) return '';
+function etaSummaryHtml(arrival: GoalArrival | null, eta: GoalEta, hasGearShort = false): string {
+    if (!arrival || arrival.lines.every(line => line.status === 'met')) {
+        return hasGearShort ? `<div class="gl-eta">${esc(t('ov.glEtaUnknown'))}</div>` : '';
+    }
     // 只缺道具類（untracked）時與觀測長短無關，照下面寫不可考。
     if (!eta.flow && arrival.lines.some(line => line.status === 'no-data')) return `<div class="gl-eta">${esc(t('ov.glEtaNoFlow'))}</div>`;
     const title = eta.flow ? ` title="${esc(t('ov.glEtaTitle', { weeks: eta.flow.weeks }))}"` : '';
@@ -134,8 +153,13 @@ function etaSummaryHtml(arrival: GoalArrival | null, eta: GoalEta): string {
 const totalRow = (state: GameState, line: GoalTotalLine) =>
     `<tr>${itemCell(state, line)}<td class="gl-num">${esc(fmtNum(line.need))}</td><td class="gl-num">${numOrUnknown(line.stock)}</td><td class="gl-num">${shortHtml(line.short)}</td></tr>`;
 
+const gearTotalRow = (state: GameState, line: GoalGearTotalLine) =>
+    `<tr>${gearItemCell(state, line)}<td class="gl-num">${esc(fmtNum(line.need))}</td><td class="gl-num">${numOrUnknown(line.stock)}</td><td class="gl-num">${gearShortHtml(line)}</td></tr>`;
+
 const isReady = (plan: GoalPlan) =>
-    plan.status === 'active' && plan.level?.gap === 0 && plan.lines.every(line => line.short === 0);
+    plan.status === 'active' && plan.level?.gap === 0
+    && plan.lines.every(line => line.short === 0)
+    && plan.gears.every(line => line.short === 0);
 
 function moveButtons(shipId: number, index: number, count: number) {
     const button = (act: string, glyph: string, key: string, disabled = false) =>
@@ -165,11 +189,16 @@ function cardHtml(state: GameState, plan: GoalPlan, arrival: GoalArrival | null,
         : `<span class="dim">${esc(t('ov.glLevelMet'))}</span>`;
     const levelRow = `<div class="gl-level"><span>${esc(t('ov.glLevel', { have: level.have, need: level.need }))}</span>${levelText}</div>`;
     // 每一項都夠時不需要「預計天數」欄，整欄省略。
-    const etaLines = plan.lines.some(line => line.short !== 0) ? new Map(arrival?.lines.map(line => [line.key, line])) : null;
-    const table = plan.lines.length
-        ? costTableHtml(state, ['ov.glColItem', 'ov.glColNeed', 'ov.glColAvail', 'ov.glColShort', ...(etaLines ? ['ov.glColEta'] : [])],
-            plan.lines.map(line => lineRow(state, line, etaLines !== null, etaLines?.get(line.key)))) : '';
-    return `<article class="gl-card${ready ? ' gl-card-ready' : ''}" data-ship="${plan.goal.shipId}">${head}${path}${levelRow}${etaSummaryHtml(arrival, eta)}${table}</article>`;
+    const hasGearShort = plan.gears.some(line => line.short !== 0);
+    const etaLines = plan.lines.some(line => line.short !== 0) || hasGearShort
+        ? new Map(arrival?.lines.map(line => [line.key, line])) : null;
+    const rows = [
+        ...plan.lines.map(line => lineRow(state, line, etaLines !== null, etaLines?.get(line.key))),
+        ...plan.gears.map(line => gearRow(state, line, etaLines !== null)),
+    ];
+    const table = rows.length
+        ? costTableHtml(state, ['ov.glColItem', 'ov.glColNeed', 'ov.glColAvail', 'ov.glColShort', ...(etaLines ? ['ov.glColEta'] : [])], rows) : '';
+    return `<article class="gl-card${ready ? ' gl-card-ready' : ''}" data-ship="${plan.goal.shipId}">${head}${path}${levelRow}${etaSummaryHtml(arrival, eta, hasGearShort)}${table}</article>`;
 }
 
 /** 改造目標清單（卡片）；改造與備蓄都沒有時是一句提示。 */
@@ -179,10 +208,14 @@ export function goalListHtml(state: GameState, plans: readonly GoalPlan[], arriv
 }
 
 /** 合計：進行中的目標兩個以上才有意義，否則回空字串。 */
-export function goalTotalsHtml(state: GameState, plans: readonly GoalPlan[], totals: readonly GoalTotalLine[]): string {
-    if (plans.filter(plan => plan.status === 'active').length < 2 || !totals.length) return '';
+export function goalTotalsHtml(state: GameState, plans: readonly GoalPlan[], totals: readonly GoalTotalLine[], gearTotals: readonly GoalGearTotalLine[] = []): string {
+    if (plans.filter(plan => plan.status === 'active').length < 2 || (!totals.length && !gearTotals.length)) return '';
+    const rows = [
+        ...totals.map(line => totalRow(state, line)),
+        ...gearTotals.map(line => gearTotalRow(state, line)),
+    ];
     return `<h3 class="ov-subhead">${esc(t('ov.glTotals'))}</h3>${costTableHtml(state,
-        ['ov.glColItem', 'ov.glColNeedTotal', 'ov.glColStock', 'ov.glColShort'], totals.map(line => totalRow(state, line)))}`;
+        ['ov.glColItem', 'ov.glColNeedTotal', 'ov.glColStock', 'ov.glColShort'], rows)}`;
 }
 
 // ── 備蓄 ─────────────────────────────────────────────────────────────
@@ -247,18 +280,39 @@ function stockpileCardHtml(state: GameState, goals: readonly RemodelGoal[], stoc
     return `<article class="gl-card gl-stock-card"><div class="gl-head"><span class="gl-no"></span><span class="gl-kind">${esc(t('ov.gsKind'))}</span><span class="gl-target">${esc(t('ov.gsTarget'))}</span>${until}<span class="grow"></span><span class="gl-acts">${remove}</span></div><div class="gl-stock-body">${stockpileBodyHtml(state, goals, stockpile, eta)}</div></article>`;
 }
 
-/** 新增目標的候選表格：還能改造、尚未設目標的艦，依「離下一段改造多近」排序。 */
-export function goalCandidatesHtml(state: GameState, goals: readonly RemodelGoal[], query: string): string {
+function candidateShips(state: GameState, goals: readonly RemodelGoal[]) {
     const taken = new Set(goals.map(goal => goal.shipId));
-    const rows = state.ownedShips().flatMap(ship => {
+    return state.ownedShips().flatMap(ship => {
         if (taken.has(ship.id)) return [];
         const targets = remodelTargets(state, ship.masterId);
         const next = remodelStep(state, ship.masterId);
-        if (!targets.length || !next) return [];
-        const name = state.shipName(ship.masterId);
-        return shipMatchesQuery(ship.masterId, query, name) ? [{ ship, name, targets, next: next.level, gap: Math.max(0, next.level - ship.lv) }] : [];
+        return targets.length && next ? [{ ship, targets, next: next.level, gap: Math.max(0, next.level - ship.lv) }] : [];
+    });
+}
+
+/** 候選艦可用的艦種清單（同名艦種依 utils/stype-label.ts 消歧）。 */
+export function goalCandidateStypes(state: GameState, goals: readonly RemodelGoal[]): { id: number; label: string }[] {
+    const labels = new Map<number, string>();
+    buildStypeLabels(candidateShips(state, goals).map(({ ship }) => ({
+        stype: ship.stype, stypeId: ship.stypeId, soku: ship.soku,
+    })), labels);
+    return [...labels.entries()].sort((a, b) => a[0] - b[0]).map(([id, label]) => ({ id, label }));
+}
+
+function stypeOptionsHtml(state: GameState, goals: readonly RemodelGoal[], stypeId: number): string {
+    const items = goalCandidateStypes(state, goals);
+    return `<option value="0"${stypeId === 0 ? ' selected' : ''}>${esc(t('ov.glStypeAll'))}</option>${items.map(item =>
+        `<option value="${item.id}"${item.id === stypeId ? ' selected' : ''}>${esc(item.label)}</option>`).join('')}`;
+}
+
+/** 新增目標的候選表格：還能改造、尚未設目標的艦，依「離下一段改造多近」排序。 */
+export function goalCandidatesHtml(state: GameState, goals: readonly RemodelGoal[], query: string, stypeId = 0): string {
+    const rows = candidateShips(state, goals).flatMap(entry => {
+        if (stypeId !== 0 && entry.ship.stypeId !== stypeId) return [];
+        const name = state.shipName(entry.ship.masterId);
+        return shipMatchesQuery(entry.ship.masterId, query, name) ? [{ ...entry, name }] : [];
     }).sort((a, b) => a.gap - b.gap || b.ship.lv - a.ship.lv || a.ship.id - b.ship.id);
-    if (!rows.length) return `<div class="ov-empty">${esc(t(query.trim() ? 'ov.glNoMatch' : 'ov.glNoCandidates'))}</div>`;
+    if (!rows.length) return `<div class="ov-empty">${esc(t(query.trim() || stypeId !== 0 ? 'ov.glNoMatch' : 'ov.glNoCandidates'))}</div>`;
     const heads = ['ov.glColShip', 'ov.glColLv', 'ov.glColNext', 'ov.glColTarget', ''];
     return `<div class="vl-table-wrap gl-table-wrap gl-cand-wrap"><table class="vl-table gl-table"><thead><tr>${heads.map((head, i) =>
         `<th${i === 1 || i === 2 ? ' class="gl-num"' : ''}>${head ? esc(t(head)) : ''}</th>`).join('')}</tr></thead><tbody>${rows.map(row =>
@@ -268,18 +322,18 @@ export function goalCandidatesHtml(state: GameState, goals: readonly RemodelGoal
 }
 
 /** 整個分區的 HTML（含外殼與四塊內容）；遊戲資料未載入時只有一句說明。 */
-export function goalsHtml(state: GameState, goals: readonly RemodelGoal[], stockpile: StockpileGoal | null, query: string, eta: GoalEta): string {
+export function goalsHtml(state: GameState, goals: readonly RemodelGoal[], stockpile: StockpileGoal | null, query: string, eta: GoalEta, stypeId = 0): string {
     if (state.master.size === 0) return `<div class="ov-empty">${esc(t('ov.glNoMaster'))}</div>`;
-    const { plans, totals, arrivals } = goalPlans(state, goals, eta);
+    const { plans, totals, gearTotals, arrivals } = goalPlans(state, goals, eta);
     return `<div class="gl">
         <p class="ov-note dim">${esc(t('ov.glIntro'))}</p>
         <div class="gl-stock">${stockpile ? stockpileCardHtml(state, goals, stockpile, eta) : ''}</div>
         <div class="gl-list">${goalListHtml(state, plans, arrivals, eta, stockpile !== null)}</div>
-        <div class="gl-totals">${goalTotalsHtml(state, plans, totals)}</div>
+        <div class="gl-totals">${goalTotalsHtml(state, plans, totals, gearTotals)}</div>
         <details class="gl-add"${goals.length || stockpile ? '' : ' open'}><summary>${esc(t('ov.glAdd'))}</summary>
             <div class="ov-toolbar gl-add-bar gl-stock-add"${stockpile ? ' hidden' : ''}><span class="gl-add-label">${esc(t('ov.gsKind'))}</span><span class="dim">${esc(t('ov.gsTarget'))}</span><label class="gl-until">${esc(t('ov.gsUntilOptional'))}<input type="date" class="rs-search gl-new-until" max="9999-12-31" aria-label="${esc(t('ov.gsUntilOptional'))}"></label><button type="button" class="ov-btn gl-act" data-act="stock-add">${esc(t('ov.glAddBtn'))}</button></div>
-            <div class="ov-toolbar gl-add-bar"><span class="gl-add-label">${esc(t('ov.glRemodelAdd'))}</span><input class="rs-search gl-search" type="search" autocomplete="off" value="${esc(query)}" placeholder="${esc(t('ov.glSearch'))}" aria-label="${esc(t('ov.glSearch'))}"></div>
-            <div class="gl-cands">${goalCandidatesHtml(state, goals, query)}</div>
+            <div class="ov-toolbar gl-add-bar"><span class="gl-add-label">${esc(t('ov.glRemodelAdd'))}</span><input class="rs-search gl-search" type="search" autocomplete="off" value="${esc(query)}" placeholder="${esc(t('ov.glSearch'))}" aria-label="${esc(t('ov.glSearch'))}"><select class="rs-search gl-stype" aria-label="${esc(t('ov.glStypeFilter'))}">${stypeOptionsHtml(state, goals, stypeId)}</select></div>
+            <div class="gl-cands">${goalCandidatesHtml(state, goals, query, stypeId)}</div>
         </details>
     </div>`;
 }
@@ -315,6 +369,7 @@ export const goalsSection: OverviewSection = {
         // 推算起點用每次重繪的當下：持有量是即時的，流量則是進入分區時讀的那份。
         const eta = (): GoalEta => ({ flow, now: Date.now() });
         const search = () => el.querySelector<HTMLInputElement>('.gl-search')?.value ?? '';
+        const stype = () => Number(el.querySelector<HTMLSelectElement>('.gl-stype')?.value) || 0;
         // 外殼不存在（剛讀完 DB，或先前遊戲資料未載入）時整個重建；否則只換三塊內容。
         // 備蓄卡片：出現／消失時整張重建，其餘只換內容，期限輸入框才不會被打斷。
         const drawStock = (now: GoalEta) => {
@@ -328,8 +383,19 @@ export const goalsSection: OverviewSection = {
         // 候選表格內容沒變就不換（背景每筆封包都會重繪），玩家挑好還沒按「加入」的目標形態與焦點才不會被洗掉；
         // 內容變了時把各列已挑的形態帶回去。
         const drawCands = () => {
+            const stypeSelect = el.querySelector<HTMLSelectElement>('.gl-stype');
+            let stypeId = Number(stypeSelect?.value) || 0;
+            if (stypeSelect) {
+                const optionsHtml = stypeOptionsHtml(ctx.state, goals, stypeId);
+                if (stypeSelect.dataset.painted !== optionsHtml) {
+                    stypeSelect.innerHTML = optionsHtml;
+                    stypeSelect.dataset.painted = optionsHtml;
+                    if (![...stypeSelect.options].some(option => option.value === String(stypeId))) stypeId = 0;
+                    stypeSelect.value = String(stypeId);
+                }
+            }
             const box = el.querySelector<HTMLElement>('.gl-cands')!;
-            const html = goalCandidatesHtml(ctx.state, goals, search());
+            const html = goalCandidatesHtml(ctx.state, goals, search(), stypeId);
             if (box.dataset.painted === html) return;
             const picked = new Map([...box.querySelectorAll<HTMLSelectElement>('tr[data-ship] .gl-pick')]
                 .map(select => [select.closest('tr')!.dataset.ship, select.value]));
@@ -347,10 +413,10 @@ export const goalsSection: OverviewSection = {
             if (!el.querySelector('.gl')) el.innerHTML = goalsHtml(ctx.state, goals, stockpile, '', eta());
             else {
                 const now = eta();
-                const { plans, totals, arrivals } = goalPlans(ctx.state, goals, now);
+                const { plans, totals, gearTotals, arrivals } = goalPlans(ctx.state, goals, now);
                 drawStock(now);
                 el.querySelector('.gl-list')!.innerHTML = goalListHtml(ctx.state, plans, arrivals, now, stockpile !== null);
-                el.querySelector('.gl-totals')!.innerHTML = goalTotalsHtml(ctx.state, plans, totals);
+                el.querySelector('.gl-totals')!.innerHTML = goalTotalsHtml(ctx.state, plans, totals, gearTotals);
                 drawCands();
             }
             if (focusPending && ctx.state.master.size > 0) { focusPending = false; focusShipFromHash(); }
@@ -389,9 +455,10 @@ export const goalsSection: OverviewSection = {
             });
         };
         el.addEventListener('change', event => {
-            const input = event.target as HTMLInputElement;
-            if (!input.classList.contains('gl-until-input') || !stockpile) return;
-            updateStock({ until: untilOf(input.value) });
+            const target = event.target as HTMLInputElement | HTMLSelectElement;
+            if (target.classList.contains('gl-stype')) { drawCands(); return; }
+            if (!target.classList.contains('gl-until-input') || !stockpile) return;
+            updateStock({ until: untilOf(target.value) });
         });
         el.addEventListener('click', event => {
             const button = (event.target as HTMLElement).closest<HTMLButtonElement>('.gl-act');
@@ -437,7 +504,15 @@ export const goalsSection: OverviewSection = {
             };
             const card = el.querySelector<HTMLElement>(`.gl-card[data-ship="${shipId}"]`);
             if (card) { flash(card); return; }
-            const row = el.querySelector<HTMLElement>(`.gl-cands tr[data-ship="${shipId}"]`);
+            let row = el.querySelector<HTMLElement>(`.gl-cands tr[data-ship="${shipId}"]`);
+            if (!row && (stype() !== 0 || search().trim() !== '')) {
+                const searchInput = el.querySelector<HTMLInputElement>('.gl-search');
+                const stypeSelect = el.querySelector<HTMLSelectElement>('.gl-stype');
+                if (searchInput) searchInput.value = '';
+                if (stypeSelect) stypeSelect.value = '0';
+                drawCands();
+                row = el.querySelector<HTMLElement>(`.gl-cands tr[data-ship="${shipId}"]`);
+            }
             if (!row) return;
             el.querySelector<HTMLDetailsElement>('details.gl-add')!.open = true;
             flash(row);

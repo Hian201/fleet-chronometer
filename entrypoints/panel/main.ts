@@ -55,7 +55,7 @@ import { remodelItemEntries } from '@/utils/remodel-cost-label';
 import { bossHpReplaySpecificity, observedBossHp } from '@/utils/boss-hp';
 import { NODE_KIND_KEYS, nodeKindKey } from '@/utils/map-node-kind';
 import { mountOrder, renderOrder } from './order';
-import { alvU, blankChip, gearChip, impMark, slotCountTitle } from './gear-chips';
+import { alvU, blankChip, gearChip, impMark, slotCountTitle, slotExtraNote } from './gear-chips';
 import { mountGeneral } from './general';
 import { questDay } from '@/utils/quest-goals';
 import { mountFactoryTabs } from './factory-today';
@@ -899,7 +899,10 @@ function shipRow(s: ShipView, _maxSlots: number, marks?: { cls: string }, fleetN
     // 未裝備的槽位（該艦真實擁有、但 api_slot 為 -1 的槽）也畫出空 chip 佔位，使裝備數
     // 不同的艦仍以相同槽數對齊（例如 4 格全裝 vs 4 格裝 2 個，兩者裝備列同寬）。飛機槽
     // 即使沒裝備艦載機，容量數字（slotCapacity）依然要顯示，不能因為空著就整個消失。
-    const realChips = s.gears.map((g, i) => g ? gearChip(g) : blankChip('chip-empty', false, s.slotCapacity[i])).join('');
+    const realChips = s.gears.map((g, i) => {
+        const note = slotExtraNote(s.mst, i, s.slotCapacityPlus?.[i], g?.count != null);
+        return g ? gearChip(g, false, note) : blankChip('chip-empty', false, s.slotCapacity[i], note);
+    }).join('');
     // 打洞格（補強增設）不混在一般裝備流裡，改置於列尾、與狀態槽右緣對齊；未裝備時
     // 畫空格但與一般空裝備格區分（brass 虛線呼應已裝備的 .ex 樣式，見 CSS
     // .chip-empty.ex）；該艦根本無打洞能力時放隱形補位格，讓打洞格跨艦垂直對齊。
@@ -1085,17 +1088,20 @@ expedSel.addEventListener('change', () => {
 // 增設格滿改另顯示 ★，以便在五格一般裝備加增設格的最窄案例中辨識完整狀態。
 // 未裝備槽位也保留空圖示與搭載容量，讓可用空格一眼可辨。
 function compactGearRow(s: ShipView) {
-    const cgItem = (g: GearView, ex = false) => {
-        const title = `${esc(g.name)}${g.level ? ` ★${g.level}` : ''}${g.alv ? ` »${g.alv}` : ''}${esc(slotCountTitle(g))}`;
+    const cgItem = (g: GearView, ex = false, slotNote = '') => {
+        const title = `${esc(g.name)}${g.level ? ` ★${g.level}` : ''}${g.alv ? ` »${g.alv}` : ''}${esc(slotCountTitle(g))}${slotNote ? `\n${esc(slotNote)}` : ''}`;
         const ocCls = g.count == null || g.countMax == null ? '' : g.count <= 0 ? 'zero' : g.count < g.countMax ? 'hit' : '';
         const value = g.count != null ? g.count : ex && (g.level ?? 0) >= 10 ? '★' : '';
         return `<span class="cg-item ${g.cat}${ex ? ' ex' : ''}" title="${title}">${gearIconHtml(g.icon, g.short)}${value !== '' ? `<em class="${ocCls}">${value}</em>` : ''}</span>`;
     };
     // class 用 cg-empty（非裸 empty）：面板全域 `.empty,.dim` 有水平 padding，會讓空格
     // 撐寬並使裝備列換行；命名空間化可避免樣式碰撞。
-    const cgBlank = (capacity?: number, ex = false) =>
-        `<span class="cg-item cg-empty${ex ? ' ex' : ''}"><span class="g-icon-slot"></span>${capacity ? `<em>${capacity}</em>` : ''}</span>`;
-    const slots = s.gears.map((g, i) => g ? cgItem(g) : cgBlank(s.slotCapacity[i]));
+    const cgBlank = (capacity?: number, ex = false, slotNote = '') =>
+        `<span class="cg-item cg-empty${ex ? ' ex' : ''}"${slotNote ? ` title="${esc(slotNote)}"` : ''}><span class="g-icon-slot"></span>${capacity ? `<em>${capacity}</em>` : ''}</span>`;
+    const slots = s.gears.map((g, i) => {
+        const note = slotExtraNote(s.mst, i, s.slotCapacityPlus?.[i], g?.count != null);
+        return g ? cgItem(g, false, note) : cgBlank(s.slotCapacity[i], false, note);
+    });
     // 補強增設格獨立於一般槽位流之外、固定靠右對齊（同單隊檢視 shipRow 的 exChip
     // 排法）：一般槽位數因艦而異（2-5 格），但五格空母的搭載數也必須保持同一列，
     // 不能讓額外換行把該艦列撐高。用外層 flex（.c-gear）分兩塊：.c-gear-slots

@@ -75,7 +75,7 @@ type ExpeditionShipStat = typeof EXPEDITION_STAT_FIELDS[number][1];
 // 而先制對潛與開幕雷擊的判定正需要類別 id，故獨立一欄。master 未載入時為 0。
 // countEst：`count`（搭載數）是出擊途中的**估算值**而非封包實數（見
 // GameState.queuePlaneLoss／spreadPlaneLoss）。UI 必須據此標示，回港後即恢復為 false。
-export interface GearView { mst: number; name: string; short: string; cat: string; type: number; asw: number; icon: number; level: number; alv: number; count?: number; countMax?: number; countEst?: boolean }
+export interface GearView { mst: number; name: string; short: string; cat: string; type: number; asw: number; icon: number; level: number; alv: number; count?: number; countMax?: number; countPlus?: number; countEst?: boolean }
 export type BattleHpPhase = 'day' | 'night' | 'nightToDay';
 export interface ShipView {
     name: string;
@@ -135,6 +135,8 @@ export interface ShipView {
     // 容量數字——飛機槽的搭載狀態跟裡面裝什麼是分開的兩件事，跟 GearView.count（只在
     // 裝備本身是飛機時才有、代表即時搭載數）不同層次，故不能塞進 GearView，得獨立一份。
     slotCapacity: (number | undefined)[];
+    /** 格納庫增設增加的機數（與 gears 逐槽對齊）；任一槽有增設（>0）時才附帶。 */
+    slotCapacityPlus?: (number | undefined)[];
 }
 
 // 裝備自身的基礎素質（api_mst_slotitem 的同名欄位，全 741 顆皆有值、非可選欄位）。
@@ -1503,6 +1505,13 @@ export class GameState {
         return Number.isFinite(value) ? value : null;
     }
 
+    /** 指定裝備、改修星等達 minStar 以上的持有件數；unlockedOnly 只算未鎖定的。未收到裝備清單時為 null。 */
+    slotItemCount(mst: number, minStar = 0, unlockedOnly = false): number | null {
+        if (!this.slotItemInventoryKnown) return null;
+        return [...this.slotItems.values()]
+            .filter(item => item.mst === mst && item.level >= minStar && !(unlockedOnly && item.locked)).length;
+    }
+
     slotItemCountByJapaneseName(name: string): number | null {
         if (!this.slotItemInventoryKnown) return null;
         const masterIds = new Set([...this.masterGears.entries()]
@@ -1602,6 +1611,7 @@ export class GameState {
         'api_req_kaisou/slotset': withReq((s, path, api, req, ts) => s.onReqKaisouSlotset(path, api, req, ts)),
         'api_req_kaisou/lock': withReq((s, path, api, req, ts) => s.onReqKaisouLock(path, api, req, ts)),
         'api_req_kaisou/slotset_ex': withReq((s, path, api, req, ts) => s.onReqKaisouSlotsetEx(path, api, req, ts)),
+        'api_req_kaisou/hangar_expand': withReq((s, path, api, req, ts) => s.onReqKaisouHangarExpand(path, api, req, ts)),
         'api_req_kaisou/unsetslot_all': withReq((s, path, api, req, ts) => s.onReqKaisouUnsetslotAll(path, api, req, ts)),
         'api_req_mission/start': withReq((s, path, api, req, ts) => s.onReqMissionStart(path, api, req, ts)),
         'api_req_mission/return_instruction': withReq((s, path, api, req, ts) => s.onReqMissionReturnInstruction(path, api, req, ts)),
@@ -1763,6 +1773,30 @@ export class GameState {
         const itemId = Number(req.api_item_id);
         if (s && (itemId === -1 || GameState.positiveId(itemId) !== null))
             this.ingestShips({ api_id: s.api_id, api_slot_ex: itemId });
+    }
+
+    private onReqKaisouHangarExpand(path: string, api: any, req: Record<string, string>, ts: number) {
+        // 格納庫增設：回應帶更新後的 api_onslot_max（參照 KC3Kai src/library/modules/Kcsapi.js hangar_expand）。
+        // 航空戰艦與大和改二重的消耗表尚未齊全，這裡不手動扣減 useitem 105 或高速建造材，交由後續封包校準。
+        const shipId = GameState.positiveId(req.api_ship_id);
+        const s = shipId == null ? undefined : this.ships.get(shipId);
+        const nextMax = api?.api_onslot_max;
+        if (!s || !Array.isArray(nextMax)) return;
+        const mst = this.master.get(Number(s.api_ship_id));
+        const minLen = Math.max(1, mst?.slotNum ?? (Array.isArray(s.api_slot) ? s.api_slot.length : 0));
+        if (nextMax.length >= minLen && nextMax.every((v: unknown) => GameState.nonNegativeIntOrNull(v) != null)) {
+            this.ingestShips({ api_id: s.api_id, api_onslot_max: nextMax.map((v: unknown) => Number(v)) });
+        }
+    }
+
+    // 滿載機數優先採實例的 api_onslot_max（格納庫增設後會大於主檔 maxeq）；
+    // 只在 mstMax > 0 且 curMax >= mstMax 時採納，避免可逆改裝切到 0 機槽或不支援形態時誤報。
+    // 參照 KC3Kai src/library/objects/Ship.js slotCapacity() 與 noro6/kc-web src/classes/convert.ts。
+    private slotCapacityOf(s: any, mstMax: number | undefined, idx: number): { max: number | undefined; plus: number } {
+        if (mstMax == null) return { max: undefined, plus: 0 };
+        const raw = Array.isArray(s?.api_onslot_max) ? Number(s.api_onslot_max[idx]) : NaN;
+        if (mstMax > 0 && Number.isSafeInteger(raw) && raw >= mstMax) return { max: raw, plus: raw - mstMax };
+        return { max: mstMax, plus: 0 };
     }
 
     private onReqKaisouUnsetslotAll(path: string, api: any, req: Record<string, string>, ts: number) {
@@ -4280,6 +4314,7 @@ export class GameState {
                     // 超額的 padding，避免多畫出根本不存在的空槽位。
                     const rawSlots: number[] = s.api_slot ?? [];
                     const slots = mst?.slotNum != null ? rawSlots.slice(0, mst.slotNum) : rawSlots;
+                    const slotCaps = slots.map((_gid: number, idx: number) => this.slotCapacityOf(s, mst?.maxeq?.[idx], idx));
                     return [{
                         id,
                         name: this.shipName(s.api_ship_id),
@@ -4321,7 +4356,8 @@ export class GameState {
                                 const mg = it && this.masterGears.get(it.mst);
                                 if (mg && AIRCRAFT_CATS.has(mg.cat)) {
                                     gv.count = s.api_onslot?.[idx] ?? 0;
-                                    gv.countMax = mst?.maxeq?.[idx];
+                                    gv.countMax = slotCaps[idx]?.max;
+                                    if (slotCaps[idx]?.plus > 0) gv.countPlus = slotCaps[idx].plus;
                                     if (this.planeLossEstimated.has(id) && AIR_COMBAT_CATS.has(mg.cat)) gv.countEst = true;
                                 }
                             }
@@ -4335,7 +4371,10 @@ export class GameState {
                         // 逐槽對齊：該槽是飛機槽（mst.maxeq 有值）就帶容量，跟裡面實際裝了
                         // 什麼裝備無關（真的空著／裝了非飛機裝備都要顯示），讓「未裝備艦載機
                         // 的搭載格數」恆常可見。
-                        slotCapacity: slots.map((_gid: number, idx: number) => mst?.maxeq?.[idx]),
+                        slotCapacity: slotCaps.map(c => c.max),
+                        ...(slotCaps.some(c => c.plus > 0)
+                            ? { slotCapacityPlus: slotCaps.map(c => (c.plus > 0 ? c.plus : undefined)) }
+                            : {}),
                     }];
                 }),
         }));

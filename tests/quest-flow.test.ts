@@ -5,6 +5,8 @@ import {
     QUEST_CATALOG, QUEST_CATALOG_BY_NO,
 } from '../utils/quest-flow';
 import type { QuestDefinition } from '../utils/quest-flow';
+import { questFlowDetailHtml } from '../entrypoints/overview/sections/quest-flow';
+import { setLang, t } from '../utils/ui-i18n';
 
 describe('任務導覽資料目錄', () => {
     it('保留 api_no 作為核心身分，並以 Wiki ID 作為對照欄位', () => {
@@ -701,5 +703,70 @@ describe('任務導覽與本機狀態', () => {
         expect(model.byNo.get(235)?.status).toBe('inferred-complete');
         expect(model.byNo.get(236)?.status).toBe('inferred-complete');
         expect(model.byNo.get(237)?.status).toBe('inferred-complete');
+    });
+
+    it('2026 Xmas 任務不沿用 2025 舊邊，且跨年度舊標題／舊領獎／手動完成標記不解鎖今年任務', () => {
+        const r962 = questRelation(962);
+        const r963 = questRelation(963);
+        const r964 = questRelation(964);
+        const r965 = questRelation(965);
+        expect(r962.prerequisites).toEqual([]);
+        expect(r963.prerequisites).toEqual([962]);
+        expect(r963.remarks.map(e => e.no)).toEqual([210, 226]);
+        expect(r963.conditionUnknown).toBe(true);
+        expect(r964.prerequisites).toEqual([963]);
+        expect(r964.prerequisites).not.toContain(962);
+        expect(r965.prerequisites).toEqual([314]);
+        expect(r965.prerequisites).not.toContain(962);
+        expect(r965.prerequisites).not.toContain(963);
+        expect(r965.conditionUnknown).toBe(true);
+
+        const now2026 = Date.parse('2026-12-19T12:00:00+09:00');
+        // 1. 去年舊標題：963 被判為重用編號後，指向它的 964 亦隔離為不可考，不因舊領獎紀錄而解鎖
+        const oldTitleState = new GameState();
+        oldTitleState.applyEvent('api_get_member/questlist', {
+            api_list: [{ api_no: 963, api_state: 2, api_title: '【Xmas限定】聖夜の特務艦隊、南西諸島へ！', api_detail: '舊', api_category: 2 }],
+        }, { api_tab_id: '0' }, now2026);
+        oldTitleState.ingestArchivedQuestClaim(963, now2026 - 60_000);
+        const oldTitleModel = buildQuestFlow(oldTitleState, new Set(), now2026);
+        expect(oldTitleModel.byNo.get(963)?.observedCurrentPeriod).toBe(false);
+        expect(oldTitleModel.byNo.get(964)?.status).toBe('unknown');
+        expect(oldTitleModel.byNo.get(964)?.relation.confidence).toBe('checking');
+        expect(oldTitleModel.byNo.get(964)?.prerequisiteNos).toEqual([]);
+
+        // 2. 實裝日前的舊領獎時間
+        const oldClaimState = new GameState();
+        oldClaimState.ingestArchivedQuestClaim(963, Date.parse('2025-12-20T12:00:00+09:00'));
+        const oldClaimModel = buildQuestFlow(oldClaimState, new Set(), now2026);
+        expect(oldClaimModel.byNo.get(963)?.observedCurrentPeriod).toBe(false);
+        expect(oldClaimModel.byNo.get(964)?.status).toBe('locked');
+
+        // 今年實裝日後的領獎時間正常解鎖 964
+        const curClaimState = new GameState();
+        curClaimState.ingestArchivedQuestClaim(963, Date.parse('2026-12-18T22:00:00+09:00'));
+        const curClaimModel = buildQuestFlow(curClaimState, new Set(), now2026);
+        expect(curClaimModel.byNo.get(963)?.observedCurrentPeriod).toBe(true);
+        expect(curClaimModel.byNo.get(964)?.status).not.toBe('locked');
+
+        // 3. 僅有編號的 manualComplete 對期間限定任務不採計、不解鎖今年後續任務
+        const manualModel = buildQuestFlow(new GameState(), new Set([963]), now2026);
+        expect(manualModel.byNo.get(963)?.status).not.toBe('manual-complete');
+        expect(manualModel.byNo.get(964)?.status).toBe('locked');
+
+        // 介面按鈕與判定一致：期間限定未標記時停用並說明原因；既有舊標記仍允許清除但不顯示生效中的「使用者標記」；常設維持可標記
+        setLang('zh-TW');
+        const baseView = { tab: 'path' as const, doneOpen: false, graphDone: false, japaneseOriginalOpen: false, pinned: false, nowTs: now2026 };
+        const manualBtnOf = (html: string) => html.match(/<button[^>]*data-qf-manual="[^"]+"[^>]*>/)?.[0] ?? '';
+        const limitedUnmarked = questFlowDetailHtml(manualModel, manualModel.byNo.get(963)!, { ...baseView, manual: false });
+        expect(manualBtnOf(limitedUnmarked)).toContain('data-qf-manual="963"');
+        expect(manualBtnOf(limitedUnmarked)).toContain(' disabled>');
+        expect(manualBtnOf(limitedUnmarked)).toContain(t('ov.qfManualLimitedDisabled'));
+        const limitedMarked = questFlowDetailHtml(manualModel, manualModel.byNo.get(963)!, { ...baseView, manual: true });
+        expect(manualBtnOf(limitedMarked)).not.toContain(' disabled');
+        expect(limitedMarked).not.toContain(t('ov.qfManual'));
+        expect(limitedMarked).toContain(t('ov.qfManualUnmark'));
+        const permanentHtml = questFlowDetailHtml(manualModel, manualModel.byNo.get(1054)!, { ...baseView, manual: false });
+        expect(manualBtnOf(permanentHtml)).toContain('data-qf-manual="1054"');
+        expect(manualBtnOf(permanentHtml)).not.toContain(' disabled');
     });
 });

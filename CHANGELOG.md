@@ -9,6 +9,14 @@ Changes for each Chrome Web Store release. While a version is in store review, i
 - Traditional Chinese names of ships and equipment now use the standard character forms used in Taiwan (for example 戰鬭糧食 → 戰鬥糧食, 川内改 → 川內改).
 - Every equipment item now has a Traditional Chinese name. Names with kana are translated where there is an established term (SK 雷達); codes such as カ号 and チハ are written in romaji, as in English (Ka號觀測機, Chi-Ha).
 - Abyssal ships and Abyssal equipment show their Japanese names in Traditional Chinese.
+- Added the 2026 Christmas limited sortie quests and the Tokitsukaze Kai Ni sortie quest, including titles, prerequisites, rewards, progress tracking (boss S-rank provisional), and localized text in Traditional Chinese, English, and Japanese.
+- Updated ship master names and remodel costs for the five new remodels (Tokitsukaze Kai Ni, I-58 Kai Shou, Arashi Kai Shuu, Hagikaze Kai Tei, Samidare Kai Ho) and filled in the missing remodel costs for the four November Kai Ni Tei / Kai Tei remodels (Yura, Sendai, Takanami, Aoba).
+- Restored the Improved Kanhon Type Turbine requirement display (×2) for Yamato Kai → Yamato Kai Ni after the master data stopped listing that field (Yamato Kai Ni Juu → Kai Ni remains 0).
+- Closed the 2026 Saury Festival season (`2026-12-18 11:00 JST`) and the eight ended limited-time quests (including Akizuki-class Exercise 2026); the Item Catch quest chain no longer highlights old quests as active or open after the season ends.
+- Updated Akashi's Improvement Arsenal schedule and costs: added three ★4-capped items (12.7cm Twin Gun Mount Model D Kai 3, Torpedo Squadron Skilled Lookouts, Type 0 Reconnaissance Seaplane Model 11B Kai (Night)) and helper entries for the four November Kai Ni Tei / Kai Tei remodels and I-58 Kai Shou; also marked Skilled Sonar Operator + Late Model Bow Torpedo (6 tubes) and 61cm Quadruple (Oxygen) Torpedo Mount Model 5 Kai 3 as ★4-capped and pending weekly schedule confirmation.
+- Goals now lists equipment consumed by remodels (with minimum improvement stars, stock checks, and priority allocation across goals), and adds a ship-type filter to the candidate table.
+- Panel fleet rows (both single and combined fleets) now show per-slot equipment restrictions in the slot's hover tooltip.
+- Panel fleet rows now read hangar expansion slot capacities (`api_onslot_max` and `api_req_kaisou/hangar_expand`) so full capacity, damage highlighting, and empty slot counts stay accurate, and show the added count (`+N`) in hover tooltips.
 
 ## [1.1.1.3] - 2026-12-05
 

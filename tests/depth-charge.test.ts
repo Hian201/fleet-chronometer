@@ -44,7 +44,8 @@ describe('depthChargeSeasonActive', () => {
         expect(depthChargeSeasonActive({ ...base, now, held: null, lastCatchTs: now - 10 * H })).toBe(true);
         expect(depthChargeSeasonActive({ ...base, now, held: null, lastCatchTs: now - 80 * H })).toBe(false);
     });
-    it('過了公布的結束時刻就不顯示', () => {
+    it('過了或抵達公布的結束時刻就不顯示（即使仍有庫存）', () => {
+        expect(depthChargeSeasonActive({ ...base, now: start + 4 * H, end: start + 4 * H, held: 3 })).toBe(false);
         expect(depthChargeSeasonActive({ ...base, now: start + 5 * H, end: start + 4 * H, held: 3 })).toBe(false);
     });
 });

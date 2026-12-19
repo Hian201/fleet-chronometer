@@ -163,43 +163,116 @@ export const QUEST_GOAL_LOCAL: Readonly<Record<number, LocalQuestGoal>> = {
             'battle_boss_win_rank_s@56Z': { maparea: [56], mapcell: [43], flagshipId: [1034], escortshipIdAll: [[[69, 124, 70, 138, 674, 485, 528], 2]], required: 2, init: 0 },
         },
     },
-    // 2026 秋刀魚塩焼き演習（11/24 實裝，週任；重用往年 369；866 完成後開放），來源條件表尚未收錄。結束後刪除這筆。
-    // 時雨改二（145）透過 shipCountsAs 自動涵蓋時雨改三（961）。
-    369: {
-        title: '【鎮守府秋刀魚祭り】秋刀魚塩焼き演習！',
-        basis: ['任務說明原文（KC3Kai kc3-translations 041c065311，2026-11-25）', 'ぜかまし攻略（2026sannma-ensyuu，2026-11-24）', 'samples/start2-master.json（第七駆逐隊：朧 93、曙 15、漣 94、潮 16；夕立改二 144、時雨改二 145、秋月 421、初月 423、敷波 14、磯風 167、祥鳳 74、大泊 995、平安丸 944、Béarn 1055、Vautour 1053、Mogador 962）', '編成：名單中 4 艘以上；本日中 A 勝利以上 4 次'],
-        written: '2026-11-25',
+    // 2026 Xmas 期間限定出擊任務（12/18 實裝，重用 2025 編號 962～965）：poi 尚未收錄，最低勝利等級尚未最終證實，
+    // 依開發者 2026-12-19 拍板統一暫採 S 勝（battle_boss_win_rank_s）；待 poi questgoal.json 或實測校正。
+    962: {
+        title: '【Xmas限定】Xmas健康偵察隊、抜錨です！',
+        basis: [
+            '任務說明原文（S1 備份封包，2026-12-18）',
+            'KC3Kai kc3-translations data/en/quests.json（2026-12-19；暫採 S 勝，最低勝利等級待驗證）',
+            'samples/start2-master.json（萩風 455、陽炎 17、親潮 456、初風 190、潮 16、曙 15、夕雲 133、早波 528、浜波 484、瑞穂 451、平安丸 944、日枝丸 1065、迅鯨 634、長鯨 635、霰 48、狭霧 480）',
+        ],
+        written: '2026-12-19',
         goal: {
-            resetInterval: 1,
-            practice_win_a: {
-                escortshipId: [[[93, 15, 94, 16, 144, 145, 421, 423, 14, 167, 74, 995, 944, 1055, 1053, 962], 4]],
-                required: 4,
-                init: 0,
-            },
+            fuzzy: true,
+            ...Object.fromEntries([12, 13].map(area => [
+                `battle_boss_win_rank_s@${area}`,
+                {
+                    maparea: [area],
+                    escortshipId: [[[455, 17, 456, 190, 16, 15, 133, 528, 484, 451, 944, 1065, 634, 635, 48, 480], 4]],
+                    required: 4,
+                    init: 0,
+                },
+            ])),
         },
     },
-    // 2026 秋月型演習任務（11/11 實裝，週任；重用 2025 年的 381），來源條件表尚未收錄。結束後刪除這筆。
-    381: {
-        title: '【期間限定任務】秋月型演習任務2026',
-        basis: ['任務說明原文（wikiwiki 任務頁留言 2026-11-11）', '開發者提供的任務條件與獎勵', 'samples/start2-master.json（秋月型 ctype 54：秋月 421、照月 422、初月 423、涼月 532、冬月 533、花月 1041；秋雲 132、秋霜 625、秋津洲 445）', '編成：名單中 3 艘以上；本日中 A 勝利以上 3 次'],
-        written: '2026-11-11',
-        goal: { resetInterval: 1, practice_win_a: { escortshipId: [[[421, 422, 423, 532, 533, 1041, 132, 625, 445], 3]], required: 3, init: 0 } },
-    },
-    // 2026 秋刀魚祭準備演習（11/11 實裝，週任；218 完成後開放，可能另有未確認條件），來源條件表尚未收錄。結束後刪除這筆。
-    // 「旗艦を含む計4隻」寫成旗艦在名單內＋名單計 4 艘（含旗艦）。
-    // 11/24 維護後對象艦更新（同一任務、進度延續）；原文已由 KC3Kai 041c065311 與ぜかまし攻略確認。
-    386: {
-        title: '【期間限定任務】秋刀魚祭り準備演習！',
-        basis: ['任務說明原文（KC3Kai kc3-translations 041c065311，2026-11-25）', '11/24 更新後對象艦：wikiwiki 任務頁留言＋ぜかまし攻略（sanma-junbi-ensyuu-2026，2026-11-24）', 'samples/start2-master.json（しまね丸 1003、熊野丸 943、山汐丸 900、Béarn 1055、狭霧 480、天霧 479、村雨 44、夕立改二 144、敷波 14、大潮 96、曙 15）', '編成：名單中 1 艘任旗艦，名單計 4 艘以上；本日中 S 勝利 3 次'],
-        written: '2026-11-25',
+    963: {
+        title: '【Xmas限定】聖夜の巡洋戦隊、南西諸島へ！',
+        basis: [
+            '任務說明原文（ぜかまし攻略實機截圖轉錄，2026-12-19）',
+            'KC3Kai kc3-translations data/en/quests.json（2026-12-19；暫採 S 勝，最低勝利等級待驗證）',
+            'samples/start2-master.json（鈴谷 124、熊野 125、衣笠 123、那珂 56、球磨 99、酒匂 140、矢矧改二 663、矢矧改二乙 668、利根改二 188、筑摩改二 189、Sheffield 514、Atlanta 597、Gotland 574）',
+        ],
+        written: '2026-12-19',
         goal: {
-            resetInterval: 1,
-            practice_win_s: {
-                flagshipId: [1003, 943, 900, 1055, 480, 479, 44, 144, 14, 96, 15],
-                escortshipId: [[[1003, 943, 900, 1055, 480, 479, 44, 144, 14, 96, 15], 4]],
-                required: 3,
-                init: 0,
-            },
+            fuzzy: true,
+            ...Object.fromEntries([22, 23, 24].map(area => [
+                `battle_boss_win_rank_s@${area}`,
+                {
+                    maparea: [area],
+                    flagshipId: [124, 125, 123, 56, 99, 140, 663, 668, 188, 189, 514, 597, 574],
+                    escortshipId: [[[124, 125, 123, 56, 99, 140, 663, 668, 188, 189, 514, 597, 574], 2]],
+                    required: 2,
+                    init: 0,
+                },
+            ])),
+        },
+    },
+    964: {
+        title: '【拡張作戦】Xmas哨戒隊、警戒を厳に！',
+        basis: [
+            '任務說明原文（ぜかまし攻略實機截圖轉錄，2026-12-19）',
+            'KC3Kai kc3-translations data/en/quests.json（2026-12-19；暫採 S 勝，最低勝利等級待驗證）',
+            'samples/start2-master.json（Norge 998、Eidsvold 999、Vautour 1053、平戸 570、福江 565、佐渡 531、択捉 524、朝雲 413、山雲 414、野埼 996、丁型海防艦 ctype 104：第四号 637、第三〇号 638、第二十二号 898）',
+        ],
+        written: '2026-12-19',
+        goal: {
+            fuzzy: true,
+            ...Object.fromEntries([15, 21].map(area => [
+                `battle_boss_win_rank_s@${area}`,
+                {
+                    maparea: [area],
+                    flagshipId: [998, 999, 1053, 570, 565, 531, 524, 413, 414, 996, 637, 638, 898],
+                    escortshipId: [[[998, 999, 1053, 570, 565, 531, 524, 413, 414, 996, 637, 638, 898], 2]],
+                    required: 3,
+                    init: 0,
+                },
+            ])),
+        },
+    },
+    965: {
+        title: '【拡張作戦】Xmas機動部隊、縦横無尽！',
+        basis: [
+            '任務說明原文（ぜかまし攻略實機截圖轉錄，2026-12-19）',
+            'KC3Kai kc3-translations data/en/quests.json（2026-12-19；暫採 S 勝，最低勝利等級待驗證）',
+            'samples/start2-master.json（Béarn 1055、Ranger 931、Langley 925、翔鶴 110、瑞鶴 111、Commandant Teste 491、Johnston 562）',
+        ],
+        written: '2026-12-19',
+        goal: {
+            fuzzy: true,
+            ...Object.fromEntries([25, 35, 45].map(area => [
+                `battle_boss_win_rank_s@${area}`,
+                {
+                    maparea: [area],
+                    flagshipId: [1055, 931, 925, 110, 111, 491, 562],
+                    escortshipId: [[[1055, 931, 925, 110, 111, 491, 562], 3]],
+                    required: 2,
+                    init: 0,
+                },
+            ])),
+        },
+    },
+    // B219（1054）：時津風改二常設單發任務，暫採 S 勝，待 poi questgoal.json 或實測校正。
+    1054: {
+        title: '改装駆逐艦「時津風改二」、前線展開せよ！',
+        basis: [
+            '任務說明原文（ぜかまし攻略實機截圖轉錄，2026-12-19）',
+            'KC3Kai kc3-translations data/en/quests.json（2026-12-19；暫採 S 勝，A 勝可否待驗證）',
+            'samples/start2-master.json（時津風改二 980、天津風改二 951、雪風改二 656）',
+        ],
+        written: '2026-12-19',
+        goal: {
+            fuzzy: true,
+            ...Object.fromEntries([14, 25, 53, 54, 74].map(area => [
+                `battle_boss_win_rank_s@${area}`,
+                {
+                    maparea: [area],
+                    flagshipId: [980],
+                    secondshipId: [951, 656],
+                    required: 1,
+                    init: 0,
+                },
+            ])),
         },
     },
     // 修正來源條件：來源寫成「魚雷」系任意 3 件，任務原文指定「61cm三連装(酸素)魚雷」（會多算）。

@@ -1,5 +1,5 @@
 // 改修配方資料（utils/akashi-cost-data.ts）。只斷言已提交的產生物，不讀快取、不連網；
-// 預期值取自 wikiwiki 改修表 2026-11-24 的快照，來源更新時隨產生物一併檢閱。
+// 預期值取自 wikiwiki 改修表 2026-12-19 的快照，來源更新時隨產生物一併檢閱。
 // 艦／裝備／道具 id 為 start2 master id 與 utils/item-catalog.ts 的識別碼，各處以註解標明名稱。
 import { describe, expect, it } from 'vitest';
 import { AKASHI_COST_BLOCKS, AKASHI_COST_SOURCE, type AkashiCostBlock } from '../utils/akashi-cost-data';
@@ -11,11 +11,11 @@ const blocksOf = (gear: number): readonly AkashiCostBlock[] => AKASHI_COST_BLOCK
 // 16 九七式艦攻、94 天山一二型(友永隊)。道具：u75 新型砲熕兵装資材、u94 新型兵装資材、u57 勲章。
 describe('改修配方資料', () => {
     it('來源版本與總數（回歸用，來源更新時改）', () => {
-        expect(AKASHI_COST_SOURCE.wikiLastModified).toBe('2026-11-24 23:38:03');
-        expect(new Set(AKASHI_COST_BLOCKS.map(b => b.gear)).size).toBe(380);
-        expect(AKASHI_COST_BLOCKS).toHaveLength(398);
+        expect(AKASHI_COST_SOURCE.wikiLastModified).toBe('2026-12-19 08:08:16');
+        expect(new Set(AKASHI_COST_BLOCKS.map(b => b.gear)).size).toBe(383);
+        expect(AKASHI_COST_BLOCKS).toHaveLength(402);
         const upgrades = AKASHI_COST_BLOCKS.flatMap(b => b.upgrades);
-        expect(upgrades).toHaveLength(211);
+        expect(upgrades).toHaveLength(213);
         expect(upgrades.filter(u => u.star).length).toBe(25);
     });
 

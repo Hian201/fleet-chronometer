@@ -14,16 +14,25 @@ describe('期間限定任務的實裝期間', () => {
         }
     });
 
-    it('2026-11-11 期間限定演習任務：11/11 更新後開始，結束日未公告', () => {
+    it('2026-11-11 期間限定演習任務：11/11 更新後開始，12/18 維護結束', () => {
         for (const no of [381, 386]) {
-            expect(def(no).limitedWindow, `任務 ${no}`).toEqual({ start: '2026-11-11', end: null });
+            expect(def(no).limitedWindow, `任務 ${no}`).toEqual({ start: '2026-11-11', end: '2026-12-18' });
         }
     });
 
-    it('2026-11-24 秋刀魚祭任務群：11/24 更新後開始，結束日未公告', () => {
+    it('2026-11-24 秋刀魚祭任務群：11/24 更新後開始，12/18 維護結束', () => {
         for (const no of [369, 866, 867, 868, 1110, 1144]) {
-            expect(def(no).limitedWindow, `任務 ${no}`).toEqual({ start: '2026-11-24', end: null });
+            expect(def(no).limitedWindow, `任務 ${no}`).toEqual({ start: '2026-11-24', end: '2026-12-18' });
         }
+    });
+
+    it('2026-12-18 Xmas 任務群為期間限定且結束日未公告；時津風改二任務 1054 為常設', () => {
+        for (const no of [962, 963, 964, 965]) {
+            expect(def(no).limited, `任務 ${no}`).toBe(true);
+            expect(def(no).limitedWindow, `任務 ${no}`).toEqual({ start: '2026-12-18', end: null });
+        }
+        expect(def(1054).limited).toBe(false);
+        expect(def(1054).limitedWindow).toBeUndefined();
     });
 
     it('常設任務不給實裝期間（B218 有實裝日但不是期間限定；B82 只有單一實裝日）', () => {

@@ -1,11 +1,20 @@
 // 改造消耗例外表與艦娘累計經驗表。純資料模組、無 chrome.*。
 //
 // **本檔由 tools/remodel-cost/generate.py 產生，請勿手改**。
-// 來源：KC3Kai（MIT）commit 7e034a98af836d4d10fb10472f49da8b2ae45e08
+// 來源：KC3Kai（MIT）commit 55605eb22e1c5aa0bd3291f382f44216ce5ce219
 //   src/library/modules/RemodelDb.js、src/data/exp_ship.json
 //
 // 這些數量不在遊戲 master 裡，屬外部整理的參照資料，不是封包事實；介面一律標「推算」。
 // 表內沒有的艦＝來源沒有記載例外，不代表確定為 0（新艦可能尚未收錄）。
+
+export interface RemodelGearRequirement {
+    /** 消耗裝備的 master id（api_mst_slotitem.api_id）。 */
+    gearMst: number;
+    /** 最低改修星等（0＝不限，10＝★max）。 */
+    minStar: number;
+    /** 需求件數。 */
+    count: number;
+}
 
 export interface RemodelExtraCost {
     /** 開發資材。未列時依鋼材量與設計圖數的通則推算，見 utils/remodel-goals.ts。 */
@@ -18,6 +27,8 @@ export interface RemodelExtraCost {
     screw?: number;
     /** 工廠資源。 */
     arsenalMat?: number;
+    /** 額外消耗的裝備（星等為下限）。 */
+    gears?: readonly RemodelGearRequirement[];
 }
 
 /** 鍵＝改造前的 master id。 */
@@ -34,6 +45,7 @@ export const REMODEL_EXTRA_COST: Readonly<Record<number, RemodelExtraCost>> = {
     150: { devmat: 330, gunMat: 2 },
     151: { devmat: 390 },
     152: { devmat: 400, gunMat: 2 },
+    158: { devmat: 55, torch: 22, arsenalMat: 3, gears: [{ gearMst: 129, minStar: 10, count: 1 }, { gearMst: 28, minStar: 4, count: 1 }] },
     196: { devmat: 220 },
     202: { devmat: 20, torch: 5, gunMat: 1 },
     203: { devmat: 28, torch: 7, gunMat: 2 },
@@ -49,6 +61,8 @@ export const REMODEL_EXTRA_COST: Readonly<Record<number, RemodelExtraCost>> = {
     228: { devmat: 50 },
     231: { devmat: 30, torch: 15 },
     242: { devmat: 15 },
+    246: { devmat: 27, torch: 27, arsenalMat: 1, gears: [{ gearMst: 40, minStar: 2, count: 3 }] },
+    264: { devmat: 120, torch: 36, arsenalMat: 4, gears: [{ gearMst: 129, minStar: 10, count: 2 }, { gearMst: 30, minStar: 4, count: 1 }] },
     277: { devmat: 100 },
     278: { devmat: 120 },
     285: { torch: 20 },
@@ -62,6 +76,7 @@ export const REMODEL_EXTRA_COST: Readonly<Record<number, RemodelExtraCost>> = {
     317: { devmat: 40, torch: 10 },
     318: { devmat: 20 },
     320: { devmat: 40, torch: 10 },
+    322: { devmat: 30, torch: 15, arsenalMat: 1 },
     323: { torch: 15, screw: 5 },
     324: { devmat: 30 },
     325: { devmat: 30 },
@@ -69,6 +84,8 @@ export const REMODEL_EXTRA_COST: Readonly<Record<number, RemodelExtraCost>> = {
     344: { devmat: 30 },
     345: { devmat: 20 },
     350: { devmat: 30 },
+    354: { devmat: 32, torch: 16, arsenalMat: 2, gears: [{ gearMst: 28, minStar: 4, count: 1 }, { gearMst: 266, minStar: 4, count: 2 }] },
+    355: { devmat: 32, torch: 16, arsenalMat: 2, gears: [{ gearMst: 28, minStar: 4, count: 1 }, { gearMst: 27, minStar: 8, count: 1 }] },
     357: { devmat: 30 },
     359: { devmat: 80 },
     362: { devmat: 20 },
@@ -80,9 +97,11 @@ export const REMODEL_EXTRA_COST: Readonly<Record<number, RemodelExtraCost>> = {
     391: { devmat: 20, torch: 38, arsenalMat: 2 },
     392: { devmat: 30, torch: 120 },
     396: { devmat: 60, torch: 73 },
+    399: { devmat: 20, torch: 20, arsenalMat: 2, gears: [{ gearMst: 210, minStar: 0, count: 2 }, { gearMst: 522, minStar: 4, count: 1 }] },
     411: { devmat: 48, torch: 188, arsenalMat: 3 },
     412: { devmat: 48, torch: 188, arsenalMat: 3 },
     426: { devmat: 280, torch: 800 },
+    488: { devmat: 55, torch: 22, arsenalMat: 3, gears: [{ gearMst: 129, minStar: 10, count: 1 }, { gearMst: 30, minStar: 4, count: 1 }] },
     501: { devmat: 45, torch: 60 },
     502: { devmat: 35, torch: 40 },
     503: { torch: 20 },
@@ -117,6 +136,7 @@ export const REMODEL_EXTRA_COST: Readonly<Record<number, RemodelExtraCost>> = {
     643: { devmat: 15, torch: 10 },
     645: { devmat: 20, torch: 10 },
     646: { devmat: 60, torch: 30 },
+    649: { devmat: 36, torch: 18, arsenalMat: 2, gears: [{ gearMst: 129, minStar: 10, count: 1 }, { gearMst: 28, minStar: 4, count: 1 }] },
     650: { torch: 5 },
     651: { devmat: 60, torch: 30 },
     652: { devmat: 30, torch: 15 },

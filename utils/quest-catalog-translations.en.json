@@ -2211,6 +2211,22 @@
     "name": "Elite DesDiv 15 1st Platoon, Fight Hard!",
     "detail": "Sortie Oyashio Kai Ni, Kuroshio Kai Ni and up to 4 additional ships to [W2-4], [W5-4] and [W7-2M]. S-Rank each boss node twice."
   },
+  "962": {
+    "name": "[Christmas] Merry Xmas Recon Squadron, Weigh Anchor!",
+    "detail": "Sortie any 4 of Hagikaze, Kagerou, Oyashio, Hatsukaze, Ushio, Akebono, Yuugumo, Hayanami, Hamanami, Mizuho, Heian Maru, Hie Maru, Jingei, Chougei, Arare and Sagiri, and up to 2 additional ships to [W1-2] and [W1-3]. S-Rank each boss node four times."
+  },
+  "963": {
+    "name": "[Christmas] Holy Night Cruiser Fleet, to the Nansei Islands!",
+    "detail": "Sortie any 2 of Suzuya, Kumano, Kinugasa, Naka, Kuma, Sakawa, Yahagi Kai Ni+, Tone Kai Ni, Chikuma Kai Ni, Sheffield, Atlanta and Gotland, one as flagship, and up to 4 additional ships to [W2-2], [W2-3] and [W2-4]. S-Rank each boss node twice."
+  },
+  "964": {
+    "name": "[Christmas] Xmas Patrol Unit, Maintain Strict Vigilance!",
+    "detail": "Sortie any 2 of Norge, Eidsvold, Vautour, Hirato, Fukae, Sado, Etorofu, Asagumo, Yamagumo, Nosaki, Kaiboukan No.4, Kaiboukan No.22 and Kaiboukan No.30, one as flagship, and up to 4 additional ships to [W1-5] and [W2-1]. S-Rank each boss node three times."
+  },
+  "965": {
+    "name": "[Christmas] Xmas Task Force, Unstoppable!",
+    "detail": "Sortie any 3 of Béarn, Ranger, Langley, Shoukaku, Zuikaku, Comdt. Teste and Johnston, one as flagship, and up to 3 additional ships to [W2-5], [W3-5] and [W4-5]. S-Rank each boss node twice."
+  },
   "966": {
     "name": "Establish the South Western Waters Land-Based Air Squadron!",
     "detail": "With any fleet, S-Rank the boss at [W2-1], [W2-2], [W2-3] and [W7-3-P2] once each. Reach the port node [W7-4-O] once and have one Construction Battalion ready to establish the land-based air squadron."
@@ -2466,6 +2482,10 @@
   "1053": {
     "name": "Reorganized DesDiv 20 Amagiri and Sagiri, Deploy to the Southern Waters!",
     "detail": "Sortie Amagiri Kai Ni+, Sagiri Kai Ni and up to 4 additional ships to [W5-1], [W5-3], [W5-4] and [W5-6-Z]. S-Rank each boss node."
+  },
+  "1054": {
+    "name": "Remodeled Destroyer Tokitsukaze Kai Ni, Deploy to the Frontlines!",
+    "detail": "Sortie Tokitsukaze Kai Ni as flagship, Amatsukaze Kai Ni or Yukikaze Kai Ni as second ship and up to 4 additional ships to [W1-4], [W2-5], [W5-3], [W5-4] and [W7-4]. S-Rank each boss node."
   },
   "1101": {
     "name": "Another Naval Arsenal Maintenance",

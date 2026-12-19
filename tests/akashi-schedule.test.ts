@@ -2,7 +2,7 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it, vi } from 'vitest';
 import { AKASHI_HELPER_BASE, AKASHI_KC3_ONLY, AKASHI_SCHEDULE, AKASHI_SOLO, AKASHI_UNCONFIRMED } from '../utils/akashi-schedule-data';
-import { akashiByHelper, akashiToday, akashiUncovered, akashiWeek, helperBase, improveStats, jstWeekday } from '../utils/akashi-schedule';
+import { akashiByHelper, akashiMaxLevel, akashiToday, akashiUnconfirmed, akashiUncovered, akashiWeek, helperBase, improveStats, jstWeekday } from '../utils/akashi-schedule';
 
 const text = readFileSync(new URL('../samples/start2-master.json', import.meta.url), 'utf8');
 const master = JSON.parse(text.slice(text.indexOf('{')));
@@ -230,5 +230,27 @@ describe('akashiByHelper', () => {
         const held = new Map([[2, 1], [8, 0]]);
         expect(akashiByHelper(2, held, 80)).toEqual([]);
         expect(akashiByHelper(2, new Map([[2, 1]]), AKASHI_SOLO)).toEqual([]);
+    });
+
+    it('2026-12-19 改修表新增之 ★4 上限裝備（366／412／469）與新收錄二番艦（750～754）', () => {
+        for (const gear of [366, 412, 469]) {
+            expect(akashiMaxLevel(gear, null), `裝備 ${gear}`).toEqual({ cap: 4, raisedFrom: null });
+            expect(akashiMaxLevel(gear, 6), `裝備 ${gear} 觀測高於表值`).toEqual({ cap: 6, raisedFrom: 4 });
+        }
+        const helpersOf = (gear: number) => new Set(akashiWeek(gear).flatMap(d => d.helpers.map(h => h.masterId)));
+        expect(helpersOf(469).has(750)).toBe(true); // 由良改二偵
+        expect(helpersOf(412).has(751)).toBe(true); // 川内改二偵
+        expect(helpersOf(412).has(752)).toBe(true); // 高波改二偵
+        expect(helpersOf(469).has(753)).toBe(true); // 青葉改偵
+        expect(helpersOf(167).has(754)).toBe(true); // 伊58改哨：特二式内火艇
+        expect(helpersOf(213).has(754)).toBe(true); // 伊58改哨：後期型艦首魚雷(6門)
+    });
+
+    it('2026-12-18 官推 25▼／27▼ 確認之 ★4 上限與未確認裝備（214／577）', () => {
+        for (const gear of [214, 577]) {
+            expect(akashiMaxLevel(gear, null), `裝備 ${gear}`).toEqual({ cap: 4, raisedFrom: null });
+            expect(akashiMaxLevel(gear, 6), `裝備 ${gear} 觀測高於表值`).toEqual({ cap: 6, raisedFrom: 4 });
+        }
+        expect(akashiUnconfirmed(new Map([[214, 1], [577, 2], [8, 1]]))).toEqual([214, 577]);
     });
 });

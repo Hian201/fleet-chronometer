@@ -132,6 +132,18 @@ describe('itemCatchStats', () => {
         expect(stats.observedTo).toBe(to);
     });
 
+    it('2026 季官方截止邊界：end-1 與 end 計入，end+1 排除；全部期間不套季別限制', () => {
+        const s2026 = CATCH_SEASONS.find(sn => sn.id === '2026')!;
+        expect(s2026.end).toBe(Date.parse('2026-12-18T11:00:00+09:00'));
+        const rows = [
+            row({ ts: s2026.end! - 1, useItemDrops: [SAURY] }),
+            row({ ts: s2026.end!, useItemDrops: [SAURY] }),
+            row({ ts: s2026.end! + 1, useItemDrops: [SAURY] }),
+        ];
+        expect(itemCatchStats(rows, { ...query, from: s2026.start, to: s2026.end }).caught).toBe(2);
+        expect(itemCatchStats(rows, { ...query, from: null, to: null }).caught).toBe(3);
+    });
+
     it('只有不可考紀錄時不顯示成 0 次未命中', () => {
         const stats = itemCatchStats([row({ useItemDrops: undefined, imported: true })], query);
         expect(stats.unknown).toBe(1);

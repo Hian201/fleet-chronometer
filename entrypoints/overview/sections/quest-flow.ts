@@ -7,6 +7,7 @@ import type {
     QuestFlowModel, QuestFlowRow, QuestPeriod, QuestStatus, QuestUnlockPlan,
 } from '@/utils/quest-flow';
 import {
+    QUEST_CATALOG_BY_NO,
     buildQuestFlow, isCompletedQuestRow, nextYearlyReset, normalizeQuestSearch, questDownstreamLayers,
     questRequirementGroups, questSearchHaystack, questUnlockPlan,
 } from '@/utils/quest-flow';
@@ -338,6 +339,9 @@ function causeLineHtml(model: QuestFlowModel, row: QuestFlowRow): string {
 }
 
 function rowHtml(model: QuestFlowModel, row: QuestFlowRow, selected: boolean, pinned: boolean, manuallyComplete: boolean): string {
+    const manualDisabled = row.definition.limited && !manuallyComplete;
+    const manualLabel = manuallyComplete ? t('ov.qfManualUnmark') : t('ov.qfManualMark');
+    const manualTitle = manualDisabled ? t('ov.qfManualLimitedDisabled') : manualLabel;
     return `<article class="qf-row${selected ? ' selected' : ''}${row.nearUnlock ? ' near' : ''}">
         <button type="button" class="qf-row-main" data-qf-target="${row.definition.apiNo}">
             <span class="qf-row-top">
@@ -352,7 +356,7 @@ function rowHtml(model: QuestFlowModel, row: QuestFlowRow, selected: boolean, pi
             <button type="button" class="qf-row-action${pinned ? ' on' : ''}" data-qf-pin="${row.definition.apiNo}"
                     aria-pressed="${pinned}" title="${esc(pinned ? t('ov.qfUnpin') : t('ov.qfPin'))}">${esc(pinned ? t('ov.qfUnpin') : t('ov.qfPin'))}</button>
             <button type="button" class="qf-row-action${manuallyComplete ? ' on' : ''}" data-qf-manual="${row.definition.apiNo}"
-                    aria-pressed="${manuallyComplete}" title="${esc(manuallyComplete ? t('ov.qfManualUnmark') : t('ov.qfManualMark'))}">${esc(manuallyComplete ? t('ov.qfManualUnmark') : t('ov.qfManualMark'))}</button>
+                    aria-pressed="${manualDisabled ? 'false' : String(manuallyComplete)}" title="${esc(manualTitle)}"${manualDisabled ? ' disabled' : ''}>${esc(manualLabel)}</button>
         </div>
     </article>`;
 }
@@ -880,7 +884,10 @@ function headHtml(model: QuestFlowModel, row: QuestFlowRow, view: QuestFlowDetai
     const limited = row.definition.limited
         ? `<div class="qf-warning"><b>${esc(t('ov.qfLimited'))}</b><span>${esc(limitedWindowText(row.definition.limitedWindow))}</span></div>`
         : '';
-    const flags = [view.pinned ? t('ov.qfPinned') : '', view.manual ? t('ov.qfManual') : ''].filter(Boolean).join(' · ');
+    const flags = [view.pinned ? t('ov.qfPinned') : '', view.manual && !row.definition.limited ? t('ov.qfManual') : ''].filter(Boolean).join(' · ');
+    const manualDisabled = row.definition.limited && !view.manual;
+    const manualLabel = view.manual ? t('ov.qfManualUnmark') : t('ov.qfManualMark');
+    const manualTitle = manualDisabled ? ` title="${esc(t('ov.qfManualLimitedDisabled'))}"` : '';
     return `<header class="qf-head">
         <div class="qf-head-top">
             <span class="qf-head-id">${esc(shortLabel(row, no))}</span>
@@ -893,7 +900,7 @@ function headHtml(model: QuestFlowModel, row: QuestFlowRow, view: QuestFlowDetai
             ${causeStripHtml(model, row)}
             <span class="qf-head-actions">
                 <button type="button" class="ov-btn" data-qf-pin="${no}" aria-pressed="${view.pinned}">${esc(view.pinned ? t('ov.qfUnpin') : t('ov.qfPin'))}</button>
-                <button type="button" class="ov-btn" data-qf-manual="${no}" aria-pressed="${view.manual}">${esc(view.manual ? t('ov.qfManualUnmark') : t('ov.qfManualMark'))}</button>
+                <button type="button" class="ov-btn" data-qf-manual="${no}" aria-pressed="${manualDisabled ? 'false' : String(view.manual)}"${manualTitle}${manualDisabled ? ' disabled' : ''}>${esc(manualLabel)}</button>
             </span>
         </div>
         ${isReusedQuest(row) ? `<p class="qf-reused-note" role="note">${esc(t('ov.qfReusedNote'))}</p>` : ''}
@@ -1729,10 +1736,13 @@ export const questFlowSection: OverviewSection = {
                 if (adding && Number.isSafeInteger(no) && no > 0) prefs.targetNo = no;
                 savePrefs(prefs); draw(); return;
             }
-            const manual = target.closest<HTMLElement>('[data-qf-manual]');
+            const manual = target.closest<HTMLButtonElement>('[data-qf-manual]');
             if (manual) {
                 event.preventDefault(); event.stopPropagation();
-                prefs.manualComplete = toggleNo(prefs.manualComplete, Number(manual.dataset.qfManual));
+                if (manual.disabled) return;
+                const no = Number(manual.dataset.qfManual);
+                if (QUEST_CATALOG_BY_NO.get(no)?.limited && !prefs.manualComplete.includes(no)) return;
+                prefs.manualComplete = toggleNo(prefs.manualComplete, no);
                 savePrefs(prefs); draw(); return;
             }
             const targetButton = target.closest<HTMLElement>('[data-qf-target]');

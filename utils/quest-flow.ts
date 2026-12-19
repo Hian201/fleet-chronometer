@@ -593,7 +593,7 @@ export function questRelation(definitionOrNo: QuestDefinition | number, nowTs = 
         || definition.unresolvedPrerequisites.length > 0);
     const confidence: QuestEvidence = conflict
         ? 'conflict'
-        : conditionUnknown || edges.some(edge => edge.pending) || sources.length === 0
+        : conditionUnknown || edges.some(edge => edge.pending) || (!reviewed && sources.length === 0)
             || reviewed?.undetermined
             ? 'checking'
             : prerequisites.length === 0
@@ -741,7 +741,13 @@ function inferAbsentOnceQuests(
 const SEASONAL_SAME_SEASON_MS = 180 * DAY_MS;
 
 function observedIsCurrentPeriod(definition: QuestDefinition, observed: QuestObservedCompletion, nowTs: number): boolean {
-    if (definition.period === 'once') return true;
+    if (definition.period === 'once') {
+        // 期間限定單發任務（如每年重用編號的 Xmas 任務）：實裝日前的舊領獎紀錄不算本期完成。
+        const start = definition.limitedWindow?.start;
+        if (!start) return true;
+        const startTs = Date.parse(`${start}T00:00:00+09:00`);
+        return Number.isFinite(startTs) && Number.isFinite(observed.lastTs) && observed.lastTs >= startTs;
+    }
     if (definition.period === 'seasonal') {
         return Number.isFinite(observed.lastTs) && nowTs - observed.lastTs < SEASONAL_SAME_SEASON_MS;
     }
@@ -837,7 +843,8 @@ export function buildQuestFlow(
     for (const no of inferred) {
         if (!listedNos.has(no)) completed.add(no);
     }
-    for (const no of manualComplete) if (!reusedNos.has(no)) completed.add(no);
+    // 僅有編號、缺年度依據的手動標記不刪除也不回填日期；期間限定任務不採計，避免去年標記誤解鎖今年任務。
+    for (const no of manualComplete) if (!reusedNos.has(no) && !definitions.get(no)?.limited) completed.add(no);
     for (const no of observedCurrent) completed.add(no);
     if (state.questOnceCatalogNos_() !== null) {
         inferAbsentOnceQuests(definitions, relationByNo, listedNos, completed, inferred);
@@ -860,7 +867,7 @@ export function buildQuestFlow(
         else if (quest) status = 'in-progress';
         else if (availableQuest) status = 'available';
         else if (observedQuest) status = 'observed-complete';
-        else if (manualComplete.has(definition.apiNo)) status = 'manual-complete';
+        else if (manualComplete.has(definition.apiNo) && !definition.limited) status = 'manual-complete';
         else if (inferred.has(definition.apiNo) && !listedNos.has(definition.apiNo)) status = 'inferred-complete';
         else if (knownAll && blockers.length > 0) status = 'locked';
         else status = 'unknown';

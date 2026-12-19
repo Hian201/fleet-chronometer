@@ -38,6 +38,24 @@ FUNCTIONS = {
 }
 
 
+# KC3Kai 的裝備消耗函式名 → (消耗裝備 master id, 最低改修星等 0–10)
+GEAR_FUNCTIONS: dict[str, tuple[int, int]] = {
+    'calcSkilledLookoutsMax': (129, 10),   # 熟練見張員 ★max
+    'calcType21RadarStar4': (30, 4),       # 21号対空電探 ★+4
+    'calcType22RadarStar4': (28, 4),       # 22号対水上電探 ★+4
+    'calcSubRadars': (210, 0),             # 潜水艦搭載電探&水防式望遠鏡
+    'calcType0SeaplaneStar4': (522, 4),    # 零式小型水上機 ★+4
+    'calcType13RadarStar8': (27, 8),       # 13号対空電探 ★+8
+    'calcTriple25mmStar2': (40, 2),        # 25mm三連装機銃 ★+2
+    'calcGun127CK2Star4': (266, 4),       # 12.7cm連装砲C型改二 ★+4
+}
+# 已核實的上游件數修正：(改造前艦 master id, 裝備 master id, 最低星等) → 件數
+# 嵐改(354) → 嵐改襲(755) 實測與 wikiwiki／ぜかまし皆需 12.7cm連装砲C型改二★+4 ×2，KC3Kai 55605eb2 為 1。
+GEAR_COUNT_OVERRIDES: dict[tuple[int, int, int], int] = {
+    (354, 266, 4): 2,
+}
+
+
 def function_body(source: str, name: str) -> str:
     start = re.search(rf'^\s+{name}: function\(', source, re.M)
     if not start:
@@ -79,6 +97,14 @@ def main() -> None:
     for name, field in FUNCTIONS.items():
         for ship_id, count in case_table(function_body(source, name)).items():
             extra.setdefault(ship_id, {})[field] = count
+    gears: dict[int, list[tuple[int, int, int]]] = {}
+    for name, (gear_mst, min_star) in GEAR_FUNCTIONS.items():
+        for ship_id, count in case_table(function_body(source, name)).items():
+            count = GEAR_COUNT_OVERRIDES.get((ship_id, gear_mst, min_star), count)
+            if count > 0:
+                gears.setdefault(ship_id, []).append((gear_mst, min_star, count))
+    for ship_id in gears:
+        extra.setdefault(ship_id, {})
     if len(extra) < 50:
         raise SystemExit(f'只解析出 {len(extra)} 艘，疑似解析失敗')
     # 「用了設計圖就不耗開發資材」這條通則的例外艦
@@ -104,6 +130,15 @@ def main() -> None:
         '// 這些數量不在遊戲 master 裡，屬外部整理的參照資料，不是封包事實；介面一律標「推算」。',
         '// 表內沒有的艦＝來源沒有記載例外，不代表確定為 0（新艦可能尚未收錄）。',
         '',
+        'export interface RemodelGearRequirement {',
+        '    /** 消耗裝備的 master id（api_mst_slotitem.api_id）。 */',
+        '    gearMst: number;',
+        '    /** 最低改修星等（0＝不限，10＝★max）。 */',
+        '    minStar: number;',
+        '    /** 需求件數。 */',
+        '    count: number;',
+        '}',
+        '',
         'export interface RemodelExtraCost {',
         '    /** 開發資材。未列時依鋼材量與設計圖數的通則推算，見 utils/remodel-goals.ts。 */',
         '    devmat?: number;',
@@ -115,13 +150,22 @@ def main() -> None:
         '    screw?: number;',
         '    /** 工廠資源。 */',
         '    arsenalMat?: number;',
+        '    /** 額外消耗的裝備（星等為下限）。 */',
+        '    gears?: readonly RemodelGearRequirement[];',
         '}',
         '',
         '/** 鍵＝改造前的 master id。 */',
         'export const REMODEL_EXTRA_COST: Readonly<Record<number, RemodelExtraCost>> = {',
     ]
     for ship_id in sorted(extra):
-        fields = ', '.join(f'{field}: {extra[ship_id][field]}' for field in FUNCTIONS.values() if field in extra[ship_id])
+        parts = [f'{field}: {extra[ship_id][field]}' for field in FUNCTIONS.values() if field in extra[ship_id]]
+        if ship_id in gears:
+            gear_list = ', '.join(
+                f'{{ gearMst: {gm}, minStar: {ms}, count: {cnt} }}'
+                for gm, ms, cnt in gears[ship_id]
+            )
+            parts.append(f'gears: [{gear_list}]')
+        fields = ', '.join(parts)
         lines.append(f'    {ship_id}: {{ {fields} }},')
     lines += [
         '};',

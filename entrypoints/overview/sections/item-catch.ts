@@ -643,6 +643,8 @@ export const itemCatchSection: OverviewSection = {
                 chainBody.innerHTML = chainBodyHtml(steps, rawMarks);
             }
             const model = buildQuestFlow(ctx.state, new Set(readQuestFlowBackupPrefs().manualComplete));
+            const range = currentSeasonRange(season);
+            const ended = range.end !== null && Date.now() >= range.end;
             const done = new Set<string>();
             const held = ctx.state.useItemCount(SAURY_ITEM);
             let doneSteps = 0, skippedSteps = 0;
@@ -666,15 +668,16 @@ export const itemCatchSection: OverviewSection = {
                 if (isDone) doneSteps++;
                 if (isSkipped) skippedSteps++;
 
-                const isFocus = !isDone && (st === 'claim' || st === 'active' || st === 'open') && s.quest !== undefined;
+                // 季末結束後不再把舊受注快照標成可接受、進行中或達標；保留已完成紀錄與手動勾選。
+                const isFocus = !ended && !isDone && (st === 'claim' || st === 'active' || st === 'open') && s.quest !== undefined;
                 rowEl.classList.toggle('is-done', isDone);
                 rowEl.classList.toggle('is-focus', isFocus);
                 rowEl.classList.toggle('is-skipped', isSkipped);
                 if (iconEl) {
-                    iconEl.textContent = isDone ? '✓' : isSkipped ? '–' : st === 'claim' ? '★' : isFocus ? '●' : '·';
-                    iconEl.title = t(CHAIN_STATE_KEY[st]);
+                    iconEl.textContent = isDone ? '✓' : isSkipped ? '–' : !ended && st === 'claim' ? '★' : isFocus ? '●' : '·';
+                    iconEl.title = !ended || isDone ? t(CHAIN_STATE_KEY[st]) : '';
                 }
-                if (metEl) metEl.hidden = !(s.kind === 'hold' && !isDone && held !== null && held >= s.fish);
+                if (metEl) metEl.hidden = ended || !(s.kind === 'hold' && !isDone && held !== null && held >= s.fish);
                 if (remEl) {
                     const rem = s.fish * Math.max(0, s.times - checkedN);
                     remEl.textContent = rem > 0 ? ` (${t('ov.icChainRem', { n: rem })})` : '';

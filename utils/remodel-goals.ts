@@ -6,7 +6,7 @@
 //     見 utils/state.ts 的 master／remodelItems。
 //   · 推算：開發資材、高速建造材、新型砲熕兵裝資材、改修資材、工廠資源。遊戲 master 沒有，
 //     取自 utils/remodel-cost-data.ts 的外部參照表（來源見該檔檔頭）。
-import { BLUEPRINT_STILL_NEEDS_DEVMAT, REMODEL_EXTRA_COST, SHIP_EXP_TOTAL } from './remodel-cost-data';
+import { BLUEPRINT_STILL_NEEDS_DEVMAT, REMODEL_EXTRA_COST, SHIP_EXP_TOTAL, type RemodelGearRequirement } from './remodel-cost-data';
 
 /**
  * 目標涉及的項目。燃料、鋁土、高速修復材（drum，沿用 mat.drum 文案鍵）不會出現在改造消耗，
@@ -42,6 +42,7 @@ export interface RemodelStep {
     to: number;
     level: number;
     cost: RemodelCost;
+    gears?: readonly RemodelGearRequirement[];
 }
 
 // 開發資材的通則（KC3Kai src/library/modules/RemodelDb.js calcDevMat，clean-room 重寫）：
@@ -73,7 +74,10 @@ export function remodelStep(data: RemodelMasterData, from: number): RemodelStep 
         const value = raw[key];
         if (value !== undefined && value > 0) cost[key] = value;
     }
-    return { from, to: ship.afterShipId, level: ship.afterLv, cost };
+    return {
+        from, to: ship.afterShipId, level: ship.afterLv, cost,
+        ...(extra.gears?.length ? { gears: extra.gears } : {}),
+    };
 }
 
 /**
@@ -161,6 +165,28 @@ export interface GoalCostLine {
 
 export type GoalStatus = 'active' | 'done' | 'ship-missing' | 'no-path';
 
+export interface GoalGearLine {
+    gearMst: number;
+    minStar: number;
+    need: number;
+    available: number | null;
+    short: number | null;
+    estimated: true;
+    /** 數量夠，但扣掉鎖定的裝備就不夠（遊戲須先解除鎖定才能改造）。 */
+    locked?: true;
+}
+
+export interface GoalGearTotalLine {
+    gearMst: number;
+    minStar: number;
+    need: number;
+    stock: number | null;
+    short: number | null;
+    estimated: true;
+    /** 同 GoalGearLine.locked。 */
+    locked?: true;
+}
+
 export interface GoalPlan {
     goal: RemodelGoal;
     status: GoalStatus;
@@ -169,6 +195,7 @@ export interface GoalPlan {
     /** 路徑上各段所需等級的最大值；非 active 為 null。 */
     level: { need: number; have: number; gap: number; expGap: number | null } | null;
     lines: GoalCostLine[];
+    gears: GoalGearLine[];
 }
 
 export interface GoalTotalLine { key: RemodelCostKey; need: number; estimated: boolean; stock: number | null; short: number | null }
@@ -183,15 +210,32 @@ function expGapTo(level: number, ship: GoalShip): number | null {
 /**
  * 依 goals 的順序逐一分配庫存。先排的目標先拿，後面的目標看到的是剩餘量；
  * 不替玩家排優先順序，也不在目標之間平均分配。
+ * 裝備另以 gearUnlockedStock 算未鎖定的件數：鎖定的裝備仍算持有，但遊戲要先解鎖才能改造
+ * （wikiwiki「改造」），所以只標提醒、不算缺口。分配時先用未鎖定的。
  */
 export function planRemodelGoals(
     data: RemodelMasterData,
     goals: readonly RemodelGoal[],
     ships: ReadonlyMap<number, GoalShip>,
     stock: RemodelStock,
-): { plans: GoalPlan[]; totals: GoalTotalLine[] } {
+    gearStock?: (gearMst: number, minStar: number) => number | null,
+    gearUnlockedStock?: (gearMst: number, minStar: number) => number | null,
+): { plans: GoalPlan[]; totals: GoalTotalLine[]; gearTotals: GoalGearTotalLine[] } {
     const remaining = new Map<RemodelCostKey, number>();
     const totalNeed = new Map<RemodelCostKey, number>();
+    // 捷徑：同裝備不同星等門檻分開計庫存，高星裝備同時滿足低星需求時可能重複計算；需要跨星等分配時改以實例清單配對。
+    const gearRemaining = new Map<string, number | null>();
+    const gearTotalNeed = new Map<string, { gearMst: number; minStar: number; need: number }>();
+    const gearUnlockedRemaining = new Map<string, number | null>();
+    const finite = (n: number | null | undefined) => (typeof n === 'number' && Number.isFinite(n) ? n : null);
+    const gearStockOf = (gearMst: number, minStar: number): number | null => {
+        const key = `${gearMst}:${minStar}`;
+        if (!gearRemaining.has(key)) {
+            gearRemaining.set(key, finite(gearStock?.(gearMst, minStar)));
+            gearUnlockedRemaining.set(key, finite(gearUnlockedStock?.(gearMst, minStar)));
+        }
+        return gearRemaining.get(key)!;
+    };
     for (const key of REMODEL_COST_KEYS) {
         const have = stock[key];
         if (typeof have === 'number' && Number.isFinite(have)) remaining.set(key, have);
@@ -199,7 +243,7 @@ export function planRemodelGoals(
 
     const plans = goals.map((goal): GoalPlan => {
         const ship = ships.get(goal.shipId) ?? null;
-        const idle = (status: GoalStatus): GoalPlan => ({ goal, status, ship, steps: [], level: null, lines: [] });
+        const idle = (status: GoalStatus): GoalPlan => ({ goal, status, ship, steps: [], level: null, lines: [], gears: [] });
         if (!ship) return idle('ship-missing');
         if (ship.masterId === goal.targetMst) return idle('done');
         const steps = remodelPath(data, ship.masterId, goal.targetMst);
@@ -218,8 +262,33 @@ export function planRemodelGoals(
                 short: available === null ? null : Math.max(0, amount - available),
             });
         }
+        const planGearNeed = new Map<string, { gearMst: number; minStar: number; need: number }>();
+        for (const step of steps) {
+            for (const req of step.gears ?? []) {
+                if (req.count <= 0) continue;
+                const key = `${req.gearMst}:${req.minStar}`;
+                const entry = planGearNeed.get(key);
+                if (entry) entry.need += req.count;
+                else planGearNeed.set(key, { gearMst: req.gearMst, minStar: req.minStar, need: req.count });
+            }
+        }
+        const gears: GoalGearLine[] = [];
+        for (const [key, req] of planGearNeed) {
+            const totalEntry = gearTotalNeed.get(key);
+            if (totalEntry) totalEntry.need += req.need;
+            else gearTotalNeed.set(key, { ...req });
+            const available = gearStockOf(req.gearMst, req.minStar);
+            const unlocked = gearUnlockedRemaining.get(key) ?? null;
+            if (available !== null) gearRemaining.set(key, Math.max(0, available - req.need));
+            if (unlocked !== null) gearUnlockedRemaining.set(key, Math.max(0, unlocked - req.need));
+            const short = available === null ? null : Math.max(0, req.need - available);
+            gears.push({
+                gearMst: req.gearMst, minStar: req.minStar, need: req.need, available, short, estimated: true,
+                ...(short === 0 && unlocked !== null && unlocked < req.need ? { locked: true as const } : {}),
+            });
+        }
         return {
-            goal, status: 'active', ship, steps, lines,
+            goal, status: 'active', ship, steps, lines, gears,
             level: { need, have: ship.lv, gap: Math.max(0, need - ship.lv), expGap: expGapTo(need, ship) },
         };
     });
@@ -230,14 +299,24 @@ export function planRemodelGoals(
         const known = typeof have === 'number' && Number.isFinite(have) ? have : null;
         return { key, need, estimated: isEstimatedCost(key), stock: known, short: known === null ? null : Math.max(0, need - known) };
     });
-    return { plans, totals };
+    const gearTotals: GoalGearTotalLine[] = [...gearTotalNeed.values()].map(req => {
+        const known = finite(gearStock?.(req.gearMst, req.minStar));
+        const unlocked = finite(gearUnlockedStock?.(req.gearMst, req.minStar));
+        const short = known === null ? null : Math.max(0, req.need - known);
+        return {
+            gearMst: req.gearMst, minStar: req.minStar, need: req.need, stock: known, short, estimated: true,
+            ...(short === 0 && unlocked !== null && unlocked < req.need ? { locked: true as const } : {}),
+        };
+    });
+    return { plans, totals, gearTotals };
 }
 
-/** GameState 上與庫存有關的三個讀取方法（結構型別，方便測試）。 */
+/** GameState 上與庫存有關的讀取方法（結構型別，方便測試）。 */
 export interface RemodelStockSource {
     materialCount(apiId: number): number | null;
     useItemCount(id: number): number | null;
     slotItemCountByJapaneseName(name: string): number | null;
+    slotItemCount?(mst: number, minStar?: number, unlockedOnly?: boolean): number | null;
 }
 
 /** 新型高温高圧缶是裝備，持有數以日文原名查（同 utils/item-catalog.ts 的 slotitem 來源）。 */

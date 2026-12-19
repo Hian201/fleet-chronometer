@@ -529,10 +529,13 @@ TERMS AND CONDITIONS FOR COPYING, DISTRIBUTION AND MODIFICATION
 
 - **用途**：`utils/remodel-cost-data.ts`（由 `tools/remodel-cost/generate.py` 產生，`utils/remodel-goals.ts`
   讀取）——情報總括「目標規劃」的推算類改造消耗（開發資材、高速建造材、新型砲熕兵裝資材、改修資材、
-  工廠資源），以及等級對累計經驗的對照（Lv1–99）。
+  工廠資源與額外消耗裝備／最低星等），以及等級對累計經驗的對照（Lv1–99）。
 - **來源**：KC3Kai `src/library/modules/RemodelDb.js`（`calcDevMat`、`calcTorch`、`calcGunMat`、
-  `calcScrew`、`calcArsenalMat`、`isIgnoreDevMat` 內的逐艦數量）與 `src/data/exp_ship.json`，
-  commit `7e034a98af836d4d10fb10472f49da8b2ae45e08`。https://github.com/KC3Kai/KC3Kai
+  `calcScrew`、`calcArsenalMat`、`isIgnoreDevMat`，以及 `calcSkilledLookoutsMax`、`calcType21RadarStar4`、
+  `calcType22RadarStar4`、`calcSubRadars`、`calcType0SeaplaneStar4`、`calcType13RadarStar8`、
+  `calcTriple25mmStar2`、`calcGun127CK2Star4` 內的逐艦數量；嵐改 `354` 的 `12.7cm連装砲C型改二★+4`
+  依 wikiwiki／ぜかまし實測覆寫為 2）與 `src/data/exp_ship.json`，
+  commit `55605eb22e1c5aa0bd3291f382f44216ce5ce219`。https://github.com/KC3Kai/KC3Kai
 - **授權**：MIT License
 - **版權**：Copyright (c) 2015-2026 dragonjet
 - **取用方式**：只擷取數值事實（改造前 master id → 數量、等級 → 累計經驗），不複製程式碼；開發資材
@@ -734,6 +737,19 @@ TERMS AND CONDITIONS FOR COPYING, DISTRIBUTION AND MODIFICATION
   與 `src/classes/fleet/fleetInfo.ts` 核對欄位語意（`f1`–`f4`、`f1.t`、`ac`、`exa`、`asw`、`spi`、`s`、`sp`）。
   只採用公開交換欄位與類別對照，獨立撰寫，未複製第三方程式碼。
 
+## 單格裝備限制資料（`utils/slot-restrictions.ts`）
+
+- **用途**：`utils/slot-restrictions.ts` 提供面板編成列與聯合艦隊精簡裝備格 hover 顯示的單格裝備限制說明（不可裝備／僅限類別）。
+- **來源**：制空権シミュレータ（noro6/kc-web）`src/classes/constants/ships.ts` `SHIP_SLOT_EQUIP_RESTRICTIONS` — https://github.com/noro6/kc-web （MIT License）。2026-12-19 取得的版本已收錄 2026-12-18 實裝的 `754`～`757`；各條另與 wikiwiki 各艦頁的槽位說明核對。
+- **取用方式**：clean-room 改寫為本專案的 `SlotEquipTag`／`SlotRestrictionRule` 規則表，未複製第三方程式碼。
+
+## 格納庫增設容量欄位（`api_onslot_max`、`api_req_kaisou/hangar_expand`）
+
+- **用途**：`utils/state.ts` 讀取艦娘實例的 `api_onslot_max` 與監聽 `api_req_kaisou/hangar_expand` 回應的 `api_onslot_max`，修正已增設艦娘的滿載機數、空槽容量與戰損判定，並於面板 hover 顯示增設量 `(+N)`（不手動扣減 `useitem 105` 或高速建造材）。
+- **參照來源**（clean-room 改寫，未複製第三方程式碼）：
+  - **KC3Kai** `src/library/modules/Kcsapi.js`（`api_req_kaisou/hangar_expand`）與 `src/library/objects/Ship.js`（`slotCapacity()`）— https://github.com/KC3Kai/KC3Kai （MIT License，Copyright (c) 2015-2026 dragonjet）。
+  - **制空権シミュレータ（noro6/kc-web）** `src/classes/convert.ts`（`api_onslot_max` 型別定義）— https://github.com/noro6/kc-web （MIT License）。
+
 ---
 
 ## 能動分歧候選與敵編成預告（`api_select_route.api_select_cells`、`api_e_deck_info`）
@@ -757,8 +773,8 @@ TERMS AND CONDITIONS FOR COPYING, DISTRIBUTION AND MODIFICATION
   Copyright (c) 2015-2026 dragonjet。用於交叉比對與補 wiki 缺的條目；該檔以「明石」「明石改」出現在清單內表示
   當天明石單獨即可，已與來源 2 逐日核對一致後換成單獨標記。
 - **來源 2（主要）**：wikiwiki.jp/kancolle「改修表」（日文「艦隊これくしょん -艦これ- 攻略 Wiki*」）——
-  https://wikiwiki.jp/kancolle/%E6%94%B9%E4%BF%AE%E8%A1%A8 ，取得日 2026-11-24（依本機快取建立日期），頁面
-  Last-modified 2026-11-24 23:38:03。取用裝備、曜日、二番艦與改造形態適用條件、改修上限、
+  https://wikiwiki.jp/kancolle/%E6%94%B9%E4%BF%AE%E8%A1%A8 ，取得日 2026-12-19（由開發者瀏覽器儲存快照），頁面
+  Last-modified 2026-12-19 08:08:16。取用裝備、曜日、二番艦與改造形態適用條件、改修上限、
   各星級的燃料／彈藥／鋼材／鋁土、一般及確實化的開發與改修資材、消耗裝備與道具數量、更新分支及
   產出星級等遊戲事實。不複製表格文字、版面或說明。艦名、裝備名依
   `samples/start2-master.json` 換成 master id。

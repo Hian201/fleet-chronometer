@@ -58,6 +58,9 @@ FLAG_OFF = {'×'}
 SOLO = 0
 # 玩家艦／裝備的 master id 上限（深海棲艦與深海裝備的 id 從 1501 起，不參與名稱對照）
 PLAYER_ID_MAX = 1500
+# 2026-12-18 官推 25▼（214）、27▼（577）已確認開放至 ★4、但 wiki 主表尚未建列；主表補上後自動讓位。
+VERIFIED_MAX_LEVEL_OVERRIDES: dict[int, int] = {214: 4, 577: 4}
+VERIFIED_UNCONFIRMED_OVERRIDES: set[int] = {214, 577}
 
 # 明確別名表：wiki 用字與 start2 名稱 NFKC＋大小寫正規化後仍對不上時才加，每筆註明依據。
 SHIP_ALIASES: dict[str, str] = {
@@ -432,7 +435,11 @@ def main() -> None:
             ambiguous_gear.append(f'{name} {ids}')
         else:
             wiki_by_id[ids[0]] = wiki.get(name, {})
-    max_levels = sorted((master.find_gear(name)[0], cap) for name, cap in wiki_caps.items() if len(master.find_gear(name)) == 1)
+    caps_by_id = {master.find_gear(name)[0]: cap for name, cap in wiki_caps.items() if len(master.find_gear(name)) == 1}
+    for gid, cap in VERIFIED_MAX_LEVEL_OVERRIDES.items():
+        if gid not in caps_by_id and gid in master.gear_name:
+            caps_by_id[gid] = cap
+    max_levels = sorted(caps_by_id.items())
     print(f'改修上限低於 ★10 的裝備（{len(max_levels)}）：{max_levels}')
     kc3_by_id = kc3_table(kc3, master)
 
@@ -480,7 +487,10 @@ def main() -> None:
     merged = {gid: table for gid, table in wiki_by_id.items() if table}
     for gid in kc3_only:
         merged[gid] = kc3_by_id[gid]
-    unconfirmed = sorted(gid for gid, table in wiki_by_id.items() if not table and gid not in merged)
+    unconfirmed = sorted(
+        {gid for gid, table in wiki_by_id.items() if not table and gid not in merged}
+        | {gid for gid in VERIFIED_UNCONFIRMED_OVERRIDES if gid not in merged and gid in master.gear_name}
+    )
     helpers = sorted({sid for table in merged.values() for sid in table if sid != SOLO})
     helper_base = ','.join(f'[{sid},{master.base(sid)},{master.depth(sid)}]' for sid in helpers)
     print(f'旗標未確認的裝備：{[(g, master.gear_name[g]) for g in unconfirmed]}；二番艦形態歸併 {len(helpers)} 筆、起點 {len({master.base(h) for h in helpers})} 個')

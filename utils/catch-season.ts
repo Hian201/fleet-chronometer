@@ -41,7 +41,8 @@ export const CATCH_SEASONS: readonly CatchSeason[] = [
     // 7-4 本季未換曲，但往年是漁場（2025 表：Boss・H・J），2026-11-25 開發者確認已有玩家撈到，依往年點位列入。
     // 其餘仍是參考範圍，不是本季掉落證明。
     {
-        id: '2026', start: Date.parse('2026-11-24T20:30:00+09:00'), end: null,
+        // 2026-12-18 維護（11:00～21:00 JST）結束，依慣例採維護突入時刻（docs/saury-plan.md §2.4）。
+        id: '2026', start: Date.parse('2026-11-24T20:30:00+09:00'), end: Date.parse('2026-12-18T11:00:00+09:00'),
         likelyGrounds: {
             '1-1': { boss: true, nodes: ['B'] },
             '1-2': { boss: true, nodes: ['C'] },

@@ -5529,6 +5529,46 @@
     },
     "otherJa": "選択報酬1\n・特注家具職人 x1\n・新型砲熕兵装資材 x2\n・改修資材 x5\n\n選択報酬2\n・61cm四連装(酸素)魚雷後期型 x1\n・新型兵装資材 x4\n・戦闘詳報 x1"
   },
+  "962": {
+    "sourceWikiId": "2612B1",
+    "resources": {
+      "fuel": 0,
+      "ammo": 0,
+      "steel": 1224,
+      "bauxite": 0
+    },
+    "otherJa": "選択報酬1\n・新型兵装資材 x1\n・プレゼント箱 x1\n・工廠資源 x1\n\n選択報酬2\n・開発資材 x15\n・改修資材 x4\n・特注家具職人 x1"
+  },
+  "963": {
+    "sourceWikiId": "2612B2",
+    "resources": {
+      "fuel": 1224,
+      "ammo": 0,
+      "steel": 0,
+      "bauxite": 0
+    },
+    "otherJa": "選択報酬1\n・新型砲熕兵装資材 x3\n・勲章 x3\n・高速修復材 x30\n\n選択報酬2\n・新型兵装資材 x3\n・海外艦最新技術 x3\n・戦闘詳報 x1"
+  },
+  "964": {
+    "sourceWikiId": "2612B3",
+    "resources": {
+      "fuel": 0,
+      "ammo": 1224,
+      "steel": 0,
+      "bauxite": 1224
+    },
+    "otherJa": "選択報酬1\n・三式水中探信儀★+9 x2\n・改装設計図 x1\n・高速建造材 x40\n\n選択報酬2\n・工廠資源 x3\n・補強増設 x2\n・高速建造材 x48"
+  },
+  "965": {
+    "sourceWikiId": "2612B4",
+    "resources": {
+      "fuel": 0,
+      "ammo": 0,
+      "steel": 2026,
+      "bauxite": 1225
+    },
+    "otherJa": "選択報酬1\n・海外艦最新技術 x2\n・工廠資源 x2\n・開発資材 x30\n\n選択報酬2\n・高速建造材 x55\n・格納庫増設 x4\n・戦闘詳報 x2"
+  },
   "966": {
     "sourceWikiId": "B175",
     "resources": {
@@ -6168,6 +6208,16 @@
       "bauxite": 0
     },
     "otherJa": "選択報酬1\n・工廠資源 x3\n・開発資材 x28\n・三式水中探信儀 x3\n\n選択報酬2\n・新型兵装資材 x3\n・12.7cm連装砲B型改二★max x1\n・勲章 x3"
+  },
+  "1054": {
+    "sourceWikiId": "B219",
+    "resources": {
+      "fuel": 1943,
+      "ammo": 0,
+      "steel": 2026,
+      "bauxite": 0
+    },
+    "otherJa": "選択報酬1\n・改修資材 x13\n・勲章 x3\n・13号対空電探★+7 x2\n\n選択報酬2\n・12.7cm連装砲C型改三 x1\n・12.7cm連装砲C型改二★+3 x2\n・高速建造材 x88"
   },
   "1101": {
     "sourceWikiId": "F96",

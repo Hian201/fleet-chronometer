@@ -19,9 +19,13 @@ function row(hoursAgo: number, drops: number[] | undefined, map = '1-5'): Sortie
 }
 
 describe('catch alert', () => {
-    it('達到門檻才通知，不可考與其他道具不算', () => {
+    it('達到門檻才通知，不可考與其他道具不算，未撈到指定道具時不發通知', () => {
         const rows = [row(5, [SAURY]), row(4, [SAURY]), row(3, undefined), row(2, [99])];
         expect(catchAlertsToFire(rows, rule, NOW, new Map())).toEqual([]);
+        const onlyOther = [row(3, [99]), row(2, [99]), row(1, [99])];
+        expect(catchAlertsToFire(onlyOther, rule, NOW, new Map())).toEqual([]);
+        const otherRule = { enabled: true, itemId: 99, hours: 6, count: 3 };
+        expect(catchAlertsToFire(onlyOther, otherRule, NOW, new Map())).toEqual([{ area: 1, caught: 3 }]);
         const more = [...rows, row(1, [SAURY])];
         expect(catchAlertsToFire(more, rule, NOW, new Map())).toEqual([{ area: 1, caught: 3 }]);
     });

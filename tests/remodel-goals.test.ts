@@ -7,6 +7,9 @@ import {
     goalsFromRows, goalsToRows, planRemodelGoals, remodelPath, remodelStep, remodelStockOf, remodelTargets,
     type GoalShip,
 } from '../utils/remodel-goals';
+import { goalCandidatesHtml, goalCandidateStypes, goalsHtml } from '../entrypoints/overview/sections/goals';
+import { setLang, t } from '../utils/ui-i18n';
+import '../utils/state-display';
 
 const master = JSON.parse(readFileSync(new URL('../samples/start2-master.json', import.meta.url), 'utf8'));
 const state = new GameState();
@@ -40,6 +43,43 @@ describe('remodelStep', () => {
         expect(remodelStep(state, 999999)).toBeNull();
         const final = [...state.master].find(([, ship]) => ship.afterShipId === 0)![0];
         expect(remodelStep(state, final)).toBeNull();
+    });
+
+    it('大和 api_boiler_count 缺鍵補值：缺鍵時 136→911 為 2、916→911 為 0；有鍵時以主檔為準', () => {
+        const makeState = (upgradeRow: Record<string, unknown>) => {
+            const s = new GameState();
+            s.applyEvent('api_start2/getData', {
+                api_mst_ship: [
+                    { api_id: 136, api_name: '大和改', api_stype: 9, api_afterlv: 88, api_aftershipid: '911', api_afterbull: 9900, api_afterfuel: 9800 },
+                    { api_id: 916, api_name: '大和改二重', api_stype: 10, api_afterlv: 88, api_aftershipid: '911', api_afterbull: 4800, api_afterfuel: 5500 },
+                    { api_id: 911, api_name: '大和改二', api_stype: 9, api_afterlv: 0, api_aftershipid: '0', api_afterbull: 0, api_afterfuel: 0 },
+                ],
+                api_mst_shipupgrade: [upgradeRow],
+                api_mst_slotitem: [],
+            });
+            return s;
+        };
+        const base = { api_id: 911, api_drawing_count: 0, api_catapult_count: 0, api_report_count: 0, api_aviation_mat_count: 0, api_arms_mat_count: 0, api_tech_count: 0 };
+        expect(remodelStep(makeState({ ...base, api_current_ship_id: 136 }), YAMATO_KAI)?.cost.boiler).toBe(2);
+        expect(remodelStep(makeState({ ...base, api_current_ship_id: 916 }), YAMATO_K2J)?.cost.boiler).toBeUndefined();
+        expect(remodelStep(makeState({ ...base, api_current_ship_id: 136, api_boiler_count: 0 }), YAMATO_KAI)?.cost.boiler).toBeUndefined();
+        expect(remodelStep(makeState({ ...base, api_current_ship_id: 136, api_boiler_count: 2 }), YAMATO_KAI)?.cost.boiler).toBe(2);
+    });
+
+    it.each([
+        [322, 980, 88, { ammo: 460, steel: 580, report: 1, armsMat: 1, devmat: 30, torch: 15, arsenalMat: 1 }, undefined],
+        [399, 754, 84, { ammo: 380, steel: 480, devmat: 20, torch: 20, arsenalMat: 2 }, [{ gearMst: 210, minStar: 0, count: 2 }, { gearMst: 522, minStar: 4, count: 1 }]],
+        [354, 755, 74, { ammo: 480, steel: 440, devmat: 32, torch: 16, arsenalMat: 2 }, [{ gearMst: 28, minStar: 4, count: 1 }, { gearMst: 266, minStar: 4, count: 2 }]],
+        [355, 756, 74, { ammo: 440, steel: 480, devmat: 32, torch: 16, arsenalMat: 2 }, [{ gearMst: 28, minStar: 4, count: 1 }, { gearMst: 27, minStar: 8, count: 1 }]],
+        [246, 757, 57, { ammo: 270, steel: 170, report: 1, devmat: 27, torch: 27, arsenalMat: 1 }, [{ gearMst: 40, minStar: 2, count: 3 }]],
+        [488, 750, 93, { ammo: 610, steel: 550, devmat: 55, torch: 22, arsenalMat: 3 }, [{ gearMst: 129, minStar: 10, count: 1 }, { gearMst: 30, minStar: 4, count: 1 }]],
+        [158, 751, 92, { ammo: 630, steel: 550, devmat: 55, torch: 22, arsenalMat: 3 }, [{ gearMst: 129, minStar: 10, count: 1 }, { gearMst: 28, minStar: 4, count: 1 }]],
+        [649, 752, 90, { ammo: 440, steel: 480, devmat: 36, torch: 18, arsenalMat: 2 }, [{ gearMst: 129, minStar: 10, count: 1 }, { gearMst: 28, minStar: 4, count: 1 }]],
+        [264, 753, 77, { ammo: 680, steel: 760, devmat: 120, torch: 36, arsenalMat: 4 }, [{ gearMst: 129, minStar: 10, count: 2 }, { gearMst: 30, minStar: 4, count: 1 }]],
+    ])('2026-11/12 新改造消耗：%i → %i（不把鋼材計入燃料）', (from, to, level, cost, gears) => {
+        const step = remodelStep(state, from)!;
+        expect(step).toEqual(gears ? { from, to, level, cost, gears } : { from, to, level, cost });
+        expect(step.cost.fuel).toBeUndefined();
     });
 });
 
@@ -97,6 +137,123 @@ describe('planRemodelGoals', () => {
         const { plans } = planRemodelGoals(state, goals, ships, { blueprint: 2 });
         expect(plans.map(plan => plan.status)).toEqual(['done', 'ship-missing', 'no-path', 'active']);
         expect(plans[3].lines.find(line => line.key === 'blueprint')).toMatchObject({ available: 2, short: 0 });
+    });
+
+    it('裝備消耗依目標順序分配庫存；未收到裝備庫存時為 null；跨目標加總', () => {
+        const gearShips = new Map<number, GoalShip>([
+            [10, { id: 10, masterId: 354, lv: 80, exp: SHIP_EXP_TOTAL[80] }], // 嵐改 → 嵐改襲 (28★4×1, 266★4×2)
+            [11, { id: 11, masterId: 355, lv: 80, exp: SHIP_EXP_TOTAL[80] }], // 萩風改 → 萩風改偵 (28★4×1, 27★8×1)
+        ]);
+        const goals = [{ shipId: 10, targetMst: 755 }, { shipId: 11, targetMst: 756 }];
+        const stockMap = new Map<string, number>([['28:4', 1], ['266:4', 2], ['27:8', 0]]);
+        const { plans, gearTotals } = planRemodelGoals(state, goals, gearShips, {}, (mst, minStar) => stockMap.get(`${mst}:${minStar}`) ?? null);
+        expect(plans[0].gears).toEqual([
+            { gearMst: 28, minStar: 4, need: 1, available: 1, short: 0, estimated: true },
+            { gearMst: 266, minStar: 4, need: 2, available: 2, short: 0, estimated: true },
+        ]);
+        expect(plans[1].gears).toEqual([
+            { gearMst: 28, minStar: 4, need: 1, available: 0, short: 1, estimated: true },
+            { gearMst: 27, minStar: 8, need: 1, available: 0, short: 1, estimated: true },
+        ]);
+        expect(gearTotals).toEqual([
+            { gearMst: 28, minStar: 4, need: 2, stock: 1, short: 1, estimated: true },
+            { gearMst: 266, minStar: 4, need: 2, stock: 2, short: 0, estimated: true },
+            { gearMst: 27, minStar: 8, need: 1, stock: 0, short: 1, estimated: true },
+        ]);
+        const unknown = planRemodelGoals(state, goals, gearShips, {});
+        expect(unknown.plans[0].gears[0]).toMatchObject({ available: null, short: null });
+    });
+
+    it('數量夠但含鎖定裝備時標 locked、不算缺口；分配先用未鎖定的', () => {
+        const gearShips = new Map<number, GoalShip>([
+            [10, { id: 10, masterId: 354, lv: 80, exp: SHIP_EXP_TOTAL[80] }], // 嵐改 → 嵐改襲 (28★4×1, 266★4×2)
+            [11, { id: 11, masterId: 355, lv: 80, exp: SHIP_EXP_TOTAL[80] }], // 萩風改 → 萩風改偵 (28★4×1, 27★8×1)
+        ]);
+        const goals = [{ shipId: 10, targetMst: 755 }, { shipId: 11, targetMst: 756 }];
+        // 22号★4 有 2 件、其中 1 件鎖定；C型改二★4 有 2 件、全部鎖定；13号★8 有 1 件未鎖定。
+        const all = new Map<string, number>([['28:4', 2], ['266:4', 2], ['27:8', 1]]);
+        const unlocked = new Map<string, number>([['28:4', 1], ['266:4', 0], ['27:8', 1]]);
+        const { plans, gearTotals } = planRemodelGoals(state, goals, gearShips, {},
+            (mst, minStar) => all.get(`${mst}:${minStar}`) ?? null,
+            (mst, minStar) => unlocked.get(`${mst}:${minStar}`) ?? null);
+        expect(plans[0].gears).toEqual([
+            { gearMst: 28, minStar: 4, need: 1, available: 2, short: 0, estimated: true },
+            { gearMst: 266, minStar: 4, need: 2, available: 2, short: 0, estimated: true, locked: true },
+        ]);
+        // 嵐改先拿走唯一未鎖定的 22号，萩風改分到的是鎖定那件。
+        expect(plans[1].gears).toEqual([
+            { gearMst: 28, minStar: 4, need: 1, available: 1, short: 0, estimated: true, locked: true },
+            { gearMst: 27, minStar: 8, need: 1, available: 1, short: 0, estimated: true },
+        ]);
+        expect(gearTotals.map(line => [line.gearMst, line.short, line.locked ?? false])).toEqual([
+            [28, 0, true], [266, 0, true], [27, 0, false],
+        ]);
+        // 數量本身不夠時只算缺口，不另標鎖定。
+        const lacking = planRemodelGoals(state, [goals[0]], gearShips, {}, () => 1, () => 0);
+        expect(lacking.plans[0].gears.find(line => line.gearMst === 266)).toMatchObject({ need: 2, available: 1, short: 1 });
+        expect(lacking.plans[0].gears.find(line => line.gearMst === 266)?.locked).toBeUndefined();
+    });
+
+    it('slotItemCount 依星等門檻計數；未取得裝備清單時回傳 null', () => {
+        const s = new GameState();
+        s.applyEvent('api_start2/getData', master.api_data ?? master);
+        expect(s.slotItemCount(266, 4)).toBeNull();
+        s.applyEvent('api_get_member/slot_item', [
+            { api_id: 1, api_slotitem_id: 266, api_level: 3 },
+            { api_id: 2, api_slotitem_id: 266, api_level: 4 },
+            { api_id: 3, api_slotitem_id: 266, api_level: 10 },
+            { api_id: 4, api_slotitem_id: 28, api_level: 4 },
+        ]);
+        expect(s.slotItemCount(266, 0)).toBe(3);
+        expect(s.slotItemCount(266, 4)).toBe(2);
+        expect(s.slotItemCount(266, 10)).toBe(1);
+        expect(s.slotItemCount(28, 4)).toBe(1);
+        // ★5 以上也符合 ★+4 門檻（wikiwiki「★+4以上」）；unlockedOnly 排除鎖定。
+        s.applyEvent('api_get_member/slot_item', [
+            { api_id: 1, api_slotitem_id: 266, api_level: 5, api_locked: 1 },
+            { api_id: 2, api_slotitem_id: 266, api_level: 4, api_locked: 0 },
+        ]);
+        expect(s.slotItemCount(266, 4)).toBe(2);
+        expect(s.slotItemCount(266, 4, true)).toBe(1);
+    });
+});
+
+describe('goalsHtml 與艦種篩選', () => {
+    it('候選艦種標籤依同名艦種消歧，並可依艦種篩選；卡片與合計顯示改造裝備列', () => {
+        setLang('zh-TW');
+        const s = new GameState();
+        s.applyEvent('api_start2/getData', master.api_data ?? master);
+        s.applyEvent('api_port/port', {
+            api_material: [{ api_value: 99999 }, { api_value: 99999 }, { api_value: 99999 }, { api_value: 99999 }, { api_value: 999 }, { api_value: 999 }, { api_value: 999 }, { api_value: 999 }],
+            api_ship: [
+                { api_id: 101, api_ship_id: 354, api_lv: 80, api_exp: [SHIP_EXP_TOTAL[80]], api_soku: 10 }, // 嵐改 (DD, stype 2)
+                { api_id: 102, api_ship_id: 355, api_lv: 80, api_exp: [SHIP_EXP_TOTAL[80]], api_soku: 10 }, // 萩風改 (DD, stype 2)
+                { api_id: 201, api_ship_id: 78, api_lv: 70, api_exp: [SHIP_EXP_TOTAL[70]], api_soku: 10 },  // 金剛 (高速戰艦, stype 8)
+                { api_id: 202, api_ship_id: 131, api_lv: 70, api_exp: [SHIP_EXP_TOTAL[70]], api_soku: 5 },  // 大和 (戰艦, stype 9)
+            ],
+            api_deck_port: [],
+        });
+        s.applyEvent('api_get_member/slot_item', [
+            { api_id: 1, api_slotitem_id: 28, api_level: 4 },
+            { api_id: 2, api_slotitem_id: 266, api_level: 4 },
+            { api_id: 3, api_slotitem_id: 266, api_level: 6, api_locked: 1 },
+        ]);
+        const stypes = goalCandidateStypes(s, []);
+        expect(stypes.find(item => item.id === 8)?.label).toBe('高速戰艦');
+        expect(stypes.find(item => item.id === 9)?.label).toBe('戰艦');
+        const ddOnly = goalCandidatesHtml(s, [], '', 2);
+        expect(ddOnly).toContain('data-ship="101"');
+        expect(ddOnly).toContain('data-ship="102"');
+        expect(ddOnly).not.toContain('data-ship="201"');
+        expect(ddOnly).not.toContain('data-ship="202"');
+
+        const html = goalsHtml(s, [{ shipId: 101, targetMst: 755 }, { shipId: 102, targetMst: 756 }], null, '', { flow: null, now: Date.UTC(2026, 11, 19) });
+        expect(html).toContain('★+4');
+        expect(html).toContain('★+8');
+        expect(html).toContain('gl-stype');
+        expect(html).toContain('gl-totals');
+        // C型改二★4 兩件中有一件★6鎖定：數量夠，缺口欄改顯示需解鎖。
+        expect(html).toContain(`<span class="gl-lock" title="${t('ov.glLockedTitle')}">${t('ov.glLocked')}</span>`);
     });
 });
 

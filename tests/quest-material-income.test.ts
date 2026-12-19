@@ -57,6 +57,10 @@ describe('資材收入：報酬數量', () => {
         expect(INCOME_MATERIALS.map(m => total('daily', m))).toEqual([2, 17, 12, 5]);
         expect(INCOME_MATERIALS.map(m => total('weekly', m))).toEqual([15, 33, 12, 3]);
     });
+
+    it('964（2612B3）兩組高速建造材合計為擇一 88、確定 0', () => {
+        expect(materialQuantity(964, '高速建造材')).toEqual({ fixed: 0, choice: 88 });
+    });
 });
 
 describe('資材收入：清單', () => {

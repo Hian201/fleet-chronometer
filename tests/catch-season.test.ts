@@ -50,6 +50,19 @@ describe('SeasonEndDetector', () => {
         expect(d.feed('api_get_member/require_info', 1010 * H + 1, login(0), 6)).toEqual({ after: 1003 * H, before: 1010 * H + 1 });
     });
 
+    it('兌換或領獎後看到完整清單仍持有 > 0，推定恢復', () => {
+        const d = new SeasonEndDetector(S);
+        d.feed('api_get_member/useitem', 1001 * H, list(5), null);
+        d.feed('api_req_member/itemuse', 1002 * H, {}, 5);
+        // 先重登見 0：不推定
+        d.feed('api_start2/getData', 1005 * H, {}, 5);
+        expect(d.feed('api_get_member/require_info', 1005 * H + 1, login(0), 5)).toBeNull();
+        // 之後有完整清單證明仍持有 > 0，恢復推定條件
+        expect(d.feed('api_get_member/useitem', 1008 * H, list(2), 0)).toBeNull();
+        d.feed('api_start2/getData', 1010 * H, {}, 2);
+        expect(d.feed('api_get_member/require_info', 1010 * H + 1, login(0), 2)).toEqual({ after: S.start, before: 1010 * H + 1 });
+    });
+
     it('重新載入前沒有魚、季節開始前、或已有官方結束時刻都不推', () => {
         const d = new SeasonEndDetector(S);
         d.feed('api_start2/getData', 1010 * H, {}, 0);

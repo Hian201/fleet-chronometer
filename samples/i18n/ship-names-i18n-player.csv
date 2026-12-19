@@ -258,6 +258,7 @@
 45,82,2,144,夕立改二,ゆうだち,駆逐艦,Shiratsuyu #4,DD,Yuudachi Kai Ni,夕立改二
 46,83,0,46,五月雨,さみだれ,駆逐艦,Shiratsuyu #6,DD,Samidare,五月雨
 46,83,1,246,五月雨改,さみだれ,駆逐艦,Shiratsuyu #6,DD,Samidare Kai,五月雨改
+46,83,2,757,五月雨改補,さみだれ,駆逐艦,Shiratsuyu #6,DD,Samidare Kai Ho,五月雨改補
 47,84,0,47,涼風,すずかぜ,駆逐艦,Shiratsuyu #10,DD,Suzukaze,涼風
 47,84,1,247,涼風改,すずかぜ,駆逐艦,Shiratsuyu #10,DD,Suzukaze Kai,涼風改
 95,85,0,95,朝潮,あさしお,駆逐艦,Asashio #1,DD,Asashio,朝潮
@@ -339,6 +340,7 @@
 126,126,1,398,伊168改,い168,潜水艦,Kaidai Type VI #1,SS,I-168 Kai,伊168改
 127,127,0,127,伊58,い58,潜水艦,Junsen Type B Kai Ni #3,SS,I-58,伊58
 127,127,1,399,伊58改,い58,潜水空母,Junsen Type B Kai Ni #3,SSV,I-58 Kai,伊58改
+127,127,2,754,伊58改哨,い58,潜水空母,Junsen Type B Kai Ni #3,SSV,I-58 Kai Shou,伊58改哨
 128,128,0,128,伊8,い8,潜水艦,Junsen Type 3 #2,SS,I-8,伊8
 128,128,1,400,伊8改,い8,潜水空母,Junsen Type 3 #2,SSV,I-8 Kai,伊8改
 131,131,0,131,大和,やまと,戦艦,Yamato #1,BB,Yamato,大和
@@ -427,6 +429,7 @@
 184,184,4,888,龍鳳改二,たいげい・りゅうほう,軽空母,Ryuuhou #1,CVL,Ryuuhou Kai Ni,龍鳳改二
 186,186,0,186,時津風,ときつかぜ,駆逐艦,Kagerou #10,DD,Tokitsukaze,時津風
 186,186,1,322,時津風改,ときつかぜ,駆逐艦,Kagerou #10,DD,Tokitsukaze Kai,時津風改
+186,186,2,980,時津風改二,ときつかぜ,駆逐艦,Kagerou #10,DD,Tokitsukaze Kai Ni,時津風改二
 404,201,0,404,雲龍,うんりゅう,正規空母,Unryuu #1,CV,Unryuu,雲龍
 404,201,1,406,雲龍改,うんりゅう,正規空母,Unryuu #1,CV,Unryuu Kai,雲龍改
 331,202,0,331,天城,あまぎ,正規空母,Unryuu #2,CV,Amagi,天城
@@ -503,8 +506,10 @@
 453,253,2,564,風雲改二,かざぐも,駆逐艦,Yuugumo #3,DD,Kazagumo Kai Ni,風雲改二
 454,254,0,454,嵐,あらし,駆逐艦,Kagerou #16,DD,Arashi,嵐
 454,254,1,354,嵐改,あらし,駆逐艦,Kagerou #16,DD,Arashi Kai,嵐改
+454,254,2,755,嵐改襲,あらし,駆逐艦,Kagerou #16,DD,Arashi Kai Shuu,嵐改襲
 455,255,0,455,萩風,はぎかぜ,駆逐艦,Kagerou #17,DD,Hagikaze,萩風
 455,255,1,355,萩風改,はぎかぜ,駆逐艦,Kagerou #17,DD,Hagikaze Kai,萩風改
+455,255,2,756,萩風改偵,はぎかぜ,駆逐艦,Kagerou #17,DD,Hagikaze Kai Tei,萩風改偵
 456,256,0,456,親潮,おやしお,駆逐艦,Kagerou #4,DD,Oyashio,親潮
 456,256,1,362,親潮改,おやしお,駆逐艦,Kagerou #4,DD,Oyashio Kai,親潮改
 456,256,2,670,親潮改二,おやしお,駆逐艦,Kagerou #4,DD,Oyashio Kai Ni,親潮改二

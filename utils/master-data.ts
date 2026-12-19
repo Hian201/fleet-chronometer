@@ -10,6 +10,11 @@ const CONSUMABLE_NAMES = new Set([
     '秋刀魚の缶詰', '応急修理要員', '応急修理女神',
 ]);
 
+// 2026-12-18 起主檔 api_mst_shipupgrade 全數移除 api_boiler_count 鍵；
+// 2026-12-19 實機確認大和改(136)→大和改二(911)仍需新型高溫高壓缶 ×2（改二重 916→911 為 0），wikiwiki 大和頁亦同。
+// 只在缺鍵時補值，主檔有鍵時仍以主檔為準。
+const MISSING_BOILER_FALLBACK: Readonly<Record<number, number>> = { 136: 2 };
+
 export type MasterTables = Pick<GameState,
     'master' | 'masterGears' | 'masterUseItems' | 'masterMapAreas' | 'masterMapInfo' | 'masterEquipTypes' | 'masterMissions' | 'remodelPrev' | 'upgradeOriginal' | 'remodelItems' | 'consumableGearIds' | 'exSlotTypes' | 'exSlotItemShips' | 'exSlotLimit' | 'stypeEquip' | 'shipEquipOverride'>;
 
@@ -99,7 +104,9 @@ export function applyStart2(t: MasterTables, api: any): void {
                 aviationMat: Number(u.api_aviation_mat_count) || 0,
                 armsMat: Number(u.api_arms_mat_count) || 0,
                 tech: Number(u.api_tech_count) || 0,
-                boiler: Number(u.api_boiler_count) || 0,
+                boiler: 'api_boiler_count' in u && u.api_boiler_count != null
+                    ? Number(u.api_boiler_count) || 0
+                    : (MISSING_BOILER_FALLBACK[from] ?? 0),
             });
         }
     }
