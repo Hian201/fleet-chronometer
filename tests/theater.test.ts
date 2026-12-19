@@ -1,3 +1,5 @@
+import { readFileSync } from 'node:fs';
+import { resolve } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import {
     ATTR_ACTIVE, ATTR_ANCESTOR, ATTR_FRAME, ATTR_HIDDEN,
@@ -17,12 +19,17 @@ describe('pickGameFrame：遊戲框辨識', () => {
         expect(picked?.src).toContain('kancolle-server.com');
     });
 
-    it('舊入口的 DMM gadget 框（osapi）同樣視為遊戲框', () => {
-        const picked = pickGameFrame([
+    it('DMM gadget 框（osapi.games.dmm.com／osapi.dmm.com）同樣視為遊戲框', () => {
+        const current = pickGameFrame([
+            { src: 'https://osapi.games.dmm.com/gadgets/ifr?url=...', width: 1200, height: 720 },
+            { src: 'https://www.dmm.com/banner', width: 728, height: 90 },
+        ]);
+        expect(current?.src).toContain('osapi.games.dmm.com');
+        const legacy = pickGameFrame([
             { src: 'https://osapi.dmm.com/gadgets/ifr?url=...', width: 1200, height: 720 },
             { src: 'https://www.dmm.com/banner', width: 728, height: 90 },
         ]);
-        expect(picked?.src).toContain('osapi.dmm.com');
+        expect(legacy?.src).toContain('osapi.dmm.com');
     });
 
     it('沒有主機名線索時退回「夠大的那一個」', () => {
@@ -41,6 +48,7 @@ describe('pickGameFrame：遊戲框辨識', () => {
             'https://kancolle-server.com.attacker.example/index.php',
             'https://evil-kancolle-server.com/kcs2/index.php',
             'https://attacker.example/gadgets/ifr?url=x',
+            'https://attacker.example/osapi.games.dmm.com/game',
             'https://attacker.example/osapi.dmm.com/game',
         ];
         for (const src of spoofs) {
@@ -265,6 +273,22 @@ describe('獨立視窗比例鎖定（lockedZoom）', () => {
 
     it('沒有前一次尺寸時退回 contain', () => {
         expect(lockedZoom(null, { width: 1500, height: 720 }, area, max)).toBeCloseTo(1, 5);
+    });
+});
+
+describe('measure postMessage 來源把關', () => {
+    // 對 DMM gadget 框送物件 postMessage 到不了內層 bridge，還會觸發框內 kcs_cda.js 的 split TypeError。
+    it('只在直接子框為遊戲伺服器（isGameFrameOrigin）時才送 measure 請求', () => {
+        const src = readFileSync(resolve(__dirname, '../entrypoints/theater.content.ts'), 'utf8');
+        expect(src).toMatch(/const canMeasure = [\s\S]*?isGameFrameOrigin\(/);
+        const reqMeasure = src.slice(src.indexOf('const requestMeasure'), src.indexOf('const startMeasureLoop'));
+        expect(reqMeasure).toContain('!canMeasure(frame)');
+        const startLoop = src.slice(src.indexOf('const startMeasureLoop'), src.indexOf('const measureScreenshotRect'));
+        expect(startLoop).toContain('!canMeasure(frame)');
+        expect(startLoop).toMatch(/setInterval\(requestMeasure/);
+        const screenshot = src.slice(src.indexOf('const measureScreenshotRect'), src.indexOf('const enter ='));
+        expect(screenshot).toContain('!canMeasure(found)');
+        expect(src.match(/setInterval\(requestMeasure/g)?.length).toBe(1);
     });
 });
 

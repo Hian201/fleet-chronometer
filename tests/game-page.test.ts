@@ -54,6 +54,9 @@ describe('遊戲分頁判定', () => {
     it('只有遊戲伺服器來源算合法轉發來源', () => {
         expect(isGameFrameOrigin('http://w01.kancolle-server.com')).toBe(true);
         expect(isGameFrameOrigin('https://kancolle-server.com')).toBe(true);
+        expect(isGameFrameOrigin('https://w08r.kancolle-server.com/kcs2/index.php?api_root=/kcsapi')).toBe(true);
+        expect(isGameFrameOrigin('https://osapi.games.dmm.com/gadgets/ifr?url=...')).toBe(false);
+        expect(isGameFrameOrigin('https://osapi.dmm.com/gadgets/ifr?url=...')).toBe(false);
         expect(isGameFrameOrigin('https://evil-kancolle-server.com')).toBe(false);
         expect(isGameFrameOrigin('https://kancolle-server.com.attacker.example')).toBe(false);
         expect(isGameFrameOrigin('https://play.games.dmm.com')).toBe(false);

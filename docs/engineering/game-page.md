@@ -18,7 +18,7 @@ browsing context 並重新載入；另開或替換遊戲頁可能產生第二個
 而且沒有帳號就看不到登入後的真實 DOM。故：
 
 - **遊戲框靠 src 主機名＋尺寸辨識**（`pickGameFrame()`）：先認 `kancolle-server.com`／
-  `osapi.dmm.com`／`/gadgets/ifr`（確定證據），沒命中才取「夠大的那個」（≥400×300）；
+  `osapi.games.dmm.com`／`osapi.dmm.com`／`/gadgets/ifr`（確定證據），沒命中才取「夠大的那個」（≥400×300）；
   兩者皆無**回 null 不亂挑**——挑錯框會把 DMM 的廣告放大到整個視窗，比沒作用更糟。
   追蹤／分析框（googletagmanager 等）一律排除。
 - **標記屬性＋外部樣式表，不寫 inline style 到 DMM 的元素上**（inline 要逐項記錄原值才
@@ -29,14 +29,15 @@ browsing context 並重新載入；另開或替換遊戲頁可能產生第二個
   對未知結構最不挑。
 
 **框的層次（新入口，實機確認）**：`play.games.dmm.com` 頁面的直接子框是 DMM 的 gadget 框
-`osapi.dmm.com/gadgets/ifr`，頁面上沒有任何 `kancolle-server.com` 的直接子框；遊戲框
-（bridge 與 interceptor 所在）位於 gadget 框之內。證據是開發者 2026-11-10 在遊戲分頁最上層
-console 執行 `[...document.querySelectorAll('iframe')].map(f => f.src)` 的輸出。gadget 框
-以下的確切層數沒有列舉。
+`osapi.games.dmm.com/gadgets/ifr`（舊為 `osapi.dmm.com/gadgets/ifr`，兩者皆列入辨識），頁面上沒有任何
+`kancolle-server.com` 的直接子框；遊戲框（bridge 與 interceptor 所在）位於 gadget 框之內。證據是
+開發者 2026-11-10 在遊戲分頁最上層 console 執行 `[...document.querySelectorAll('iframe')].map(f => f.src)`
+的輸出，以及 2026-12-19 開發者提供的 Sources 面板截圖（顯示 `osapi.games.dmm.com`）。gadget 框以下的
+確切層數沒有列舉。
 
 ```text
 DMM 頁面（play.games.dmm.com，劇場腳本）
-  └─ gadget 框（osapi.dmm.com/gadgets/ifr，擴充不注入；含頁尾按鈕與白底）
+  └─ gadget 框（osapi.games.dmm.com/gadgets/ifr，擴充不注入；含頁尾按鈕與白底）
        └─ 遊戲框（kancolle-server.com，bridge／interceptor）
 ```
 
@@ -45,12 +46,13 @@ DMM 頁面（play.games.dmm.com，劇場腳本）
 白底，拿整個框去 fit 會讓遊戲縮得比視窗小、下方留一大條白，故以 `clip-path: inset(...)` 裁掉
 其餘部分並把遊戲畫面置中（`framePlacement()`）。裁切矩形的來源依序為：
 
-- **bridge 回報的 `canvas` bounding rect**：只信任「直接子框」的回覆
-  （`e.source === frame.contentWindow`），因為別層框回報的座標基準不是被縮放的那個框，採用會
-  歪掉。新入口的量測請求只送得到 gadget 框，那裡沒有 bridge，所以**這條路徑在新入口得不到
-  回覆**；它只在遊戲框本身就是直接子框的版面生效。
+- **bridge 回報的 `canvas` bounding rect**：只在直接子框本身是 `kancolle-server.com` 時送出
+  `measure` `postMessage`（`canMeasure()`），並只信任直接子框的回覆（`e.source === frame.contentWindow`），
+  因為別層框回報的座標基準不是被縮放的那個框，採用會歪掉。對 DMM gadget 框不送此訊息：
+  請求到不了 bridge，且會觸發框內 `kcs_cda.js` 的 `event.data.split` `TypeError`，拍照也會白等
+  800ms 逾時。
 - **`fallbackGameArea()`**：框內左上、寬度撐滿的 5:3 區域（使用者提供的實機畫面佐證），只有
-  框確實比遊戲畫面高出一截才裁切，否則不裁。新入口實際走的是這條。
+  框確實比遊戲畫面高出一截才裁切，否則不裁。新入口直接走這條。
 - 要在新入口取得精確畫布位置，得把 gadget 框的網域納入 optional origins，並以 `allFrames`
   注入一份只做「加上自身 iframe 偏移後往上轉發」的中繼。這會擴大權限範圍，在後備區域足夠
   準確的前提下不實作。

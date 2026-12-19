@@ -124,6 +124,10 @@ export default defineContentScript({
             }));
             return picked?.el ?? null;
         };
+        // 只有直接子框就是遊戲框（kancolle-server.com）時，bridge 才收得到量測訊息；
+        // 對 DMM gadget 框送物件 postMessage 不但到不了 bridge，還會觸發框內 kcs_cda.js 的 split TypeError。
+        const canMeasure = (el: HTMLIFrameElement | null): boolean =>
+            !!el && isGameFrameOrigin(el.src || el.getAttribute('src') || '');
 
         /** 貼標記：遊戲框、它的祖先鏈、以及祖先鏈上所有「不通往遊戲框」的兄弟節點。 */
         const mark = () => {
@@ -241,14 +245,20 @@ export default defineContentScript({
         };
 
         // ── 遊戲畫布量測（裁切依據）──────────────────
-        // 跨源看不見框內任何東西，只能問框內的 bridge。它是**直接子框**時才採用回覆
-        // （靠 e.source 比對確認）。新入口的直接子框是 DMM 的 gadget 框，請求到不了 bridge，
-        // 得不到回覆時裁切由 area() 的 fallbackGameArea 決定。
+        // 跨源看不見框內任何東西，只在直接子框是 kancolle-server.com 時詢問框內 bridge
+        // （靠 canMeasure 與 e.source 比對確認）。DMM gadget 框收不到也不轉發此訊息，送物件
+        // postMessage 只會觸發框內 kcs_cda.js 的 event.data.split TypeError；不送時由 fallbackGameArea 決定裁切。
         const requestMeasure = () => {
-            if (!active || !frame?.contentWindow) return;
+            if (!active || !frame?.contentWindow || !canMeasure(frame)) return;
             try {
                 frame.contentWindow.postMessage({ [RELAY_MARK]: 1, kind: 'measure' } satisfies TheaterRelayMessage, '*');
             } catch { /* 框還沒好，下一次 tick 再試 */ }
+        };
+        const startMeasureLoop = () => {
+            clearInterval(measureTimer);
+            if (!canMeasure(frame)) return;
+            requestMeasure();
+            measureTimer = window.setInterval(requestMeasure, 2000);
         };
 
         // ── 拍照用：量測「遊戲畫面」在本分頁 viewport 座標系的絕對矩形 ──
@@ -285,6 +295,8 @@ export default defineContentScript({
                     dpr: window.devicePixelRatio || 1,
                 });
             };
+
+            if (!canMeasure(found)) { finish(null); return; }
 
             let done = false;
             let fallbackTimer = 0;
@@ -324,11 +336,9 @@ export default defineContentScript({
             // 一進來就做完整適應（CSS 縮放 + 調整瀏覽器外框尺寸）。
             // `fitWindow()` 內部本來就會呼叫 `applyTransform()`，故不必另外呼叫。
             fitWindow();
-            requestMeasure();
-            // 遊戲載入過程中畫布會晚一點才出現／改變大小，故前幾秒持續量測；之後降頻，
+            // 遊戲載入過程中畫布會晚一點才出現／改變大小，故只在直接子框是遊戲框時持續量測，
             // 讓「遊戲自己換版面」（例如出擊進戰鬥畫面）也還能跟上。
-            clearInterval(measureTimer);
-            measureTimer = window.setInterval(requestMeasure, 2000);
+            startMeasureLoop();
             ui.flash(popout ? t('theater.popoutHint') : t('theater.hint'), popout ? 8000 : 5000);
             save();
             return true;
@@ -448,7 +458,7 @@ export default defineContentScript({
                 gameRect = null;
                 mark();
                 applyTransform();
-                requestMeasure();
+                startMeasureLoop();
                 return;
             }
             mark();
