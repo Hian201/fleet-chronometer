@@ -256,7 +256,7 @@ export const QUEST_GOAL_LOCAL: Readonly<Record<number, LocalQuestGoal>> = {
     1054: {
         title: '改装駆逐艦「時津風改二」、前線展開せよ！',
         basis: [
-            '任務說明原文（ぜかまし攻略實機截圖轉錄，2026-12-19）',
+            '任務說明原文（開發者備份 questSeen 封包，2026-12-19；與ぜかまし攻略實機截圖轉錄一致）',
             'KC3Kai kc3-translations data/en/quests.json（2026-12-19；暫採 S 勝，A 勝可否待驗證）',
             'samples/start2-master.json（時津風改二 980、天津風改二 951、雪風改二 656）',
         ],
