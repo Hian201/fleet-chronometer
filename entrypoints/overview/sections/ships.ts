@@ -32,7 +32,7 @@ import {
     type ModernStat, type PageSize, type RosterFilter, type RosterShip, type RosterSortKey, type SortDir,
 } from '../../../utils/ship-roster';
 import type { Nation } from '../../../utils/ship-nationality';
-import { copyWithFeedback, downloadText, esc, gearIconHtml, loadJsonPrefs, parsePageSize, saveJsonPrefs } from '../lib';
+import { copyWithFeedback, downloadText, esc, gearIconHtml, loadJsonPrefs, parsePageSize, saveJsonPrefs, toDateInputValue } from '../lib';
 import { bindCsvMenu, csvMenuHtml } from '../csv-menu';
 import { csvCell } from '../../../utils/csv';
 
@@ -92,13 +92,6 @@ export function buildRoster(
         obtainedOf: id => obtainedById.get(id)?.obtainedTs ?? null,
         classMinBookNoOf,
     }).map(row => ({ ...row, obtained: obtainedById.get(row.id) }));
-}
-
-/** 本機日期 → 'YYYY-MM-DD'（<input type=date> 用；不可用 toISOString，那是 UTC 會差一天）。 */
-export function toDateInputValue(ts: number): string {
-    const d = new Date(ts);
-    const pad = (n: number) => String(n).padStart(2, '0');
-    return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
 }
 
 // ── 欄位定義 ────────────────────────────────────────────────────────────

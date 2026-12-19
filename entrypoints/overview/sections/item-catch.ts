@@ -29,7 +29,7 @@ import { loadQuestCatalogLocale, localizedQuestName } from '@/utils/quest-catalo
 import { readQuestFlowBackupPrefs } from '@/utils/quest-flow-prefs';
 import { loadSauryMarks, SAURY_CHAINS, saveSauryMarks, sauryNeed, type SauryNeed, type SauryStep } from '@/utils/saury-chain';
 import { getLang, t } from '@/utils/ui-i18n';
-import { dateEnd, dateStart, esc, eventDisplayName, fmtShortTs, fmtTs } from '../lib';
+import { dateEnd, dateStart, esc, eventDisplayName, fmtShortTs, fmtTs, toDateInputValue } from '../lib';
 import type { OverviewSection, SectionContext } from './types';
 
 /** 秋刀魚（useitem 68）。 */
@@ -599,6 +599,19 @@ export const itemCatchSection: OverviewSection = {
             const toMin = Math.min(dTo ?? Infinity, range?.end ?? Infinity);
             return { from, to: Number.isFinite(toMin) ? toMin : null };
         };
+        // 選季時把該季已知的起訖（官方、自填、推算或下一季開始）帶入日期欄；結束未知時迄日留空，「全部期間」兩欄都清空。
+        // 精確時刻仍由 period() 與季別範圍取交集，日期欄只到日。回傳日期欄是否改變（改了要重讀 DB）。
+        const syncSeasonDates = (): boolean => {
+            const season = selectedSeason();
+            const range = season ? currentSeasonRange(season) : null;
+            const from = range ? toDateInputValue(range.start) : '';
+            const to = range?.end != null ? toDateInputValue(range.end) : '';
+            if (fromInput.value === from && toInput.value === to) return false;
+            fromInput.value = from;
+            toInput.value = to;
+            return true;
+        };
+        const redrawAfterEndChange = () => { if (syncSeasonDates()) void load(); else draw(); };
         // 自填欄位：官方結束已內建或選「全部期間」時不顯示。正在輸入時不覆寫欄位值。
         const drawEnd = (season: CatchSeason | null) => {
             endRow.hidden = !season || season.end !== null;
@@ -619,16 +632,16 @@ export const itemCatchSection: OverviewSection = {
                 return;
             }
             saveUserEnd(season.id, ts);
-            draw();
+            redrawAfterEndChange();
         });
         endClear.addEventListener('click', () => {
             const season = selectedSeason();
             if (!season) return;
             saveUserEnd(season.id, null);
             endInput.value = '';
-            draw();
+            redrawAfterEndChange();
         });
-        onSeasonEndChange(() => { if (el.isConnected && loaded) draw(); }, signal);
+        onSeasonEndChange(() => { if (el.isConnected && loaded) redrawAfterEndChange(); }, signal);
 
         // 任務鏈：只在看某一季的秋刀魚、且該季有任務資料時顯示。
         let chainSeason = '';
@@ -921,7 +934,7 @@ export const itemCatchSection: OverviewSection = {
             }
             await load();
         });
-        seasonSel.addEventListener('change', () => draw());
+        seasonSel.addEventListener('change', () => { if (syncSeasonDates()) void load(); else draw(); });
 
         // 期間改變才重讀 DB（ts 索引）；道具切換只重算。
         const load = async () => {
@@ -971,6 +984,7 @@ export const itemCatchSection: OverviewSection = {
         drawAlertLabel();
         drawItems();
         drawChain(selectedSeason());
+        syncSeasonDates();
         await load();
     },
 };

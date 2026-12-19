@@ -130,6 +130,13 @@ export function dateEnd(value: string): number | null {
     return Number.isFinite(ts) ? ts : null;
 }
 
+/** 本機日期 → 'YYYY-MM-DD'（<input type=date> 用；不可用 toISOString，那是 UTC 會差一天）。 */
+export function toDateInputValue(ts: number): string {
+    const d = new Date(ts);
+    const pad = (n: number) => String(n).padStart(2, '0');
+    return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
+}
+
 export interface Page<T> {
     rows: T[];
     /** 1-based；資料變少時會被夾回最後一頁，故呼叫端要用回傳值而非自己記的值。 */
