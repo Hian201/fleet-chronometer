@@ -29,15 +29,15 @@
 
 ```text
 #962（2612B1）【Xmas限定】Xmas健康偵察隊、抜錨です！
-  └─ #963（2612B2）【Xmas限定】聖夜の巡洋戦隊、南西諸島へ！（部分玩家回報另需日任 210／226）
-       └─ #964（2612B3）【拡張作戦】Xmas哨戒隊、警戒を厳に！
+  └─ #963（2612B2）【Xmas限定】聖夜の巡洋戦隊、南西諸島へ！（社群留言回報另需日任 210／218，列為待確認）
+       └─ #964（2612B3）【拡張作戦】Xmas哨戒隊、警戒を厳に！（另需日任 #226「南西諸島海域の制海権を握れ！」）
             └─ #965（2612B4）【拡張作戦】Xmas機動部隊、縦横無尽！（另需 #314，開發者實機確認）
 
 #314（Cs2）冬季大演習（季節單發）
   └─ #965（同上，#314 與 #964 都完成才開放）
 
-（獨立／前置待確認）
-  └─ #1054（B219）改装駆逐艦「時津風改二」、前線展開せよ！（常設單發）
+（常設單發／前置待確認，社群留言回報可能需 #226／#993）
+  └─ #1054（B219）改装駆逐艦「時津風改二」、前線展開せよ！
 ```
 
 以下嚴格區分「備份封包原文（S1）」、「實機任務截圖逐字轉錄（S9）」與「KC3Kai EN／社群彙整（S3～S6、S8）」：
@@ -49,7 +49,7 @@
   - 舊任務補充目錄 `QUEST_CATALOG_SUPPLEMENT_RAW` 中 `#962` 原標題為 `【Xmas限定】Xmas 健康駆逐隊、抜錨です！`，今年調整為「Xmas健康偵察隊」並擴充編入水母／潛水母艦等對象艦。
   - **封包原文**：
     > `「萩風」「陽炎」「親潮」「初風」「潮」「曙」「夕雲」「早波」「浜波」「瑞穂」「平安丸」「日枝丸」「迅鯨」「長鯨」「霰」「狭霧」4隻以上を含む艦隊で南西諸島沖、製油所地帯沿岸をXmas健康反復偵察！`
-  - **KC3Kai EN**：`[Christmas] Merry Xmas Recon Squadron, Weigh Anchor!`（要求 1-2、1-3 Boss 各 **4 次 S 勝**；社群亦回報 A 勝可否待核對）。
+  - **KC3Kai EN**：`[Christmas] Merry Xmas Recon Squadron, Weigh Anchor!`（1-2、1-3 Boss 各 **4 次 A 勝以上**，2026-12-20 實證更新：`kc3-translations` jp、`poi` `2026/12/20/01`、ぜかまし玩家回報一致確認；EO `QuestTrackersV2.json` 仍寫 S 勝）。
   - **編成條件**：上述 16 艦 ≥ 4 ＋ 任意艦娘（**未綁定旗艦**）。
   - **達成獎勵**：`0/0/1224/0` ＋ 擇一（新型兵装資材 ×1／禮物箱 ×1／工廠資源 ×1）＋ 擇一（開発資材 ×15／改修資材 ×4／特注家具職人 ×1）。
   - **後續任務**：`#963`。
@@ -58,7 +58,7 @@
     > `旗艦及び同僚艦に「鈴谷」「熊野」「衣笠」「那珂」「球磨」「酒匂」「矢矧改二/乙」「利根/筑摩改二」`
     > `「Sheffield」「Atlanta」「Gotland」の艦隊で、バシー海峡、東部オリョール海、沖ノ島海域を反復制圧！`
   - **KC3Kai EN**：`[Christmas] Holy Night Cruiser Fleet, to the Nansei Islands!`（2-2、2-3、2-4 Boss 各 **2 次 S 勝**）。
-  - **前置任務**：`#962`（部分玩家回報另需日任 `210`／`226`）。
+  - **前置任務**：`#962`（社群留言回報另需日任 `210`／`218`，列為待確認備註）。
   - **編成條件**：旗艦須在上述名單內，含旗艦合計**至少 2 艘**（S12）。利根、筑摩限改二，矢矧限改二或改二乙。
   - **達成獎勵**：**燃料 `1224`**（`1224/0/0/0`，截圖確認）＋ 擇一（新型砲熕兵装資材 ×3／勲章 ×3／高速修復材 ×30）＋ 擇一（新型兵装資材 ×3／海外艦最新技術 ×3／戦闘詳報 ×1）。
   - **後續任務**：`#964`。
@@ -67,14 +67,14 @@
     > `旗艦及び同僚艦に「Norge」「Eidsvold」「Vautour」「平戸」「福江」「佐渡」「択捉」「朝雲」「山雲」`
     > `「野埼」及び丁型海防艦を配備した哨戒隊で、鎮守府近海と南西諸島近海のXmas反復哨戒を実施せよ！`
   - **KC3Kai EN**：`[Christmas] Xmas Patrol Unit, Maintain Strict Vigilance!`（1-5、2-1 Boss 各 **3 次 S 勝**）。
-  - **前置任務**：`#963`。
+  - **前置任務**：`#963` 與日任 `#226`（`Bd7`「南西諸島海域の制海権を握れ！」；2026-12-20 依ぜかまし記事本文、多位獨立玩家回報與 kobayangame 核對確認）。
   - **編成條件**：旗艦須在上述名單內，含旗艦合計**至少 2 艘**，其餘艦位不限（原文句型與 #963 相同，依 S12 #963 的解讀）。丁型海防艦在主檔為 `ctype 104`，即第四号（`637`）、第三〇号（`638`）、第二十二号（`898`）海防艦，條件寫未改造 ID 即涵蓋改造後形態。
   - **達成獎勵**：`0/1224/0/1224`（截圖確認）＋ 擇一（三式水中探信儀★+9 ×2／改装設計図 ×1／高速建造材 ×40）＋ 擇一（工廠資源 ×3／補強増設 ×2／高速建造材 ×48）。
 - **`#965`（`2612B4`）【拡張作戦】Xmas機動部隊、縦横無尽！**（期間限定單發，**重用 2025 `2512B4`**；S8／S9）
   - **截圖原文（S9）**：
     > `「Béarn」「Ranger」「Langley」「翔鶴」「瑞鶴」「Commandant Teste」「Johnston」を旗艦含む`
     > `3隻以上を配備した艦隊で、沖ノ島沖、北方AL海域、カレー洋リランカ島沖に展開！敵戦力を反復制圧せよ！`
-  - **KC3Kai EN**：`[Christmas] Xmas Task Force, Unstoppable!`（2-5、3-5、4-5 Boss 各 **2 次 S 勝**）。
+  - **KC3Kai EN**：`[Christmas] Xmas Task Force, Unstoppable!`（2-5、3-5、4-5 Boss 各 **2 次 S 勝**，2026-12-20 `poi` 與玩家實測一致確認）。
   - **前置任務**：`#314 冬季大演習` 與 `#964【拡張作戦】Xmas哨戒隊、警戒を厳に！`（開發者 2026-12-19 實機確認，S19）。
   - **編成條件**：旗艦須在上述 7 艦內，含旗艦合計**至少 3 艘**，其餘艦位不限。
   - **達成獎勵**：`0/0/2026/1225`（截圖確認）＋ 擇一（海外艦最新技術 ×2／工廠資源 ×2／開発資材 ×30）＋ 擇一（高速建造材 ×55／**格納庫増設 ×4**／戦闘詳報 ×2）。
@@ -204,16 +204,16 @@ A1 與 A2 互不相依，可分開 commit。poi、EO、KC3 jp 任務表更新是
    - 於 `samples/i18n/ship-names-i18n-player.csv` 新增 5 艘改造形態（`754 伊58改哨`、`755 嵐改襲`、`756 萩風改偵`、`757 五月雨改補`、`980 時津風改二`；英文名已由 KC3Kai `RemodelDb.js`（S8）確認為 `I-58 Kai Shou`／`Arashi Kai Shuu`／`Hagikaze Kai Tei`／`Samidare Kai Ho`／`Tokitsukaze Kai Ni`），並重跑 `tools/gamedata-names/generate.py` 與 `tools/gamedata-coverage/generate.py` 更新 `utils/gamedata-names.ts` 與 `utils/gamedata-known-ids.ts`。
    - 同步更新 `tests/ship-filter.test.ts` 的大發／內火艇 7 項篩選結果。各項有重疊，獨立統計後核對 `both + landingOnly + naikateiOnly === either` 及 `either + neither === all`，再確認 `all` 是否為 **1764** 艦。以 `tests/gamedata-coverage.test.ts` 確認五艘都有台灣華語與英文譯名。
 
-### 上游專案同步現況（2026-12-19 實查）
+### 上游專案同步現況（2026-12-20 實查）
 
 | 上游專案與檔案 | 狀態 | 說明 |
 |---|---|---|
 | KC3Kai `kc3-translations` `data/en/quests.json` | **已更新** | 已收錄 `#962`～`#965`（`2612B1`～`2612B4`）與 `#1054`（`B219`）的編號、代號、英譯、條件與選擇報酬 |
-| KC3Kai `kc3-translations` `data/jp/quests.json`／`data/tcn/quests.json` | 尚未更新 | 仍為 2025 `2512B1`～`2512B4`、不含 `#1054`（全部 5 項日文原文已改由備份 S1＋ぜかまし實機截圖 S9 補齊） |
+| KC3Kai `kc3-translations` `data/jp/quests.json` | **已更新**（`d25141c9b0`，2026-12-20 同步） | 已收錄 2026 `#962`～`#965` 與 `#1054` 日文原文；`utils/quest-graph-data.ts`、`tests/fixtures/quest-catalog-japanese-titles.json` 已重產生並移除 `quest-identity.test.ts` 覆寫例外（`data/tcn` 仍待上游更新） |
 | KC3Kai `KC3Kai` `src/library/modules/RemodelDb.js` | **已更新**（固定 `55605eb2`，S14） | 本專案現行產生物停在 `7e034a98`，連 11/24 偵改裝都未收錄；`calcDevMat`、`calcTorch`、`calcArsenalMat` 已收錄全部 5 艦；新增 `calcType22RadarStar4`、`calcSubRadars`、`calcType0SeaplaneStar4`、`calcType13RadarStar8`、`calcTriple25mmStar2`、`calcGun127CK2Star4` 裝備消耗函式；註解確認 5 艦英文名 |
 | KC3Kai `kancolle-replay` `js/data/mst_slotitem_bonus.json` | 尚未更新 | S8 未查到直接指定這五個艦 ID 的列，既有共用規則另查 |
-| poi `assets/data/fcd/questgoal.json` | 尚未更新 | 版本停在 `2026/12/17/01`，無 12/18 新任務 |
-| ElectronicObserverEN `Data/` | 尚未更新 | 無 12/18 新任務追蹤定義；收錄後先更新 `tools/quest-goal/audit-eo.ts` 的 `EO_DATA_COMMIT`，確認新版快取含本次任務，再交叉稽核本機條件 |
+| poi `assets/data/fcd/questgoal.json` | **已更新**（`2026/12/20/01`，`4019a026dab0` 同步） | 已收錄 `#314`（維持本機 `seasonalPracticeGoal` 不刪）、`#962`～`#965`、`#1054`；`#962` 已確認為 `battle_boss_win_rank_a`，已重產生 `utils/quest-goal-data.ts` 並移除 `quest-goal-local.ts` 這 5 項覆寫 |
+| ElectronicObserverEN `Data/` | **部分更新** | `QuestTrackersV2.json` 已更新 5 項新任務（其中 `#962` 仍記為 S 勝），`QuestsMetadata.json` 仍空 |
 | wikiwiki 各海域頁「ドロップ」表 | 未查 | Xmas 限定邂逅是否已收錄，決定 `tools/route-nodes/generate.py` 何時重跑 |
 
 ### 階段 B：任務／改造資料落地與待上游同步項
@@ -223,14 +223,13 @@ A1 與 A2 互不相依，可分開 commit。poi、EO、KC3 jp 任務表更新是
    - **先更新目錄，再產生圖譜**。現有 `QUEST_CATALOG_RAW` 的 #962～#965 是空白列，舊名稱與代號來自 `QUEST_CATALOG_SUPPLEMENT_RAW`。先填入今年資料並標為期間限定，再執行 `tools/quest-graph/generate.py`，否則產生器會略過這四筆期間。核對 `utils/quest-release-date-data.ts` 的五筆實裝日，#1054 為常設，不給限定期間。
    - **實裝期間的寫法**：`#962`～`#965` 在產生器 `OFFICIAL_WINDOWS` 補列 `('2026-12-18', None)`，作為缺值時的補充。產生器會沿用 wiki 的開始日，若已有結束日還會保留整段期間，須確認輸出未帶入 2025 年日期；`#1054` 若 wiki 尚未列實裝日，補進 `VERIFIED_RELEASE_DATE_OVERRIDES`（`2026-12-18`，依據官推 `32▼`）。
    - **前置依賴主檔**：`#1054` 的本機條件要用 `時津風改二`（`980`）的 master id，`quest-goal-local.ts` 規定艦 id 以 `samples/start2-master.json` 查，所以須在階段 A 第 2 項更新樣本之後才寫。
-   - **手改檔的註記同步**：`utils/quest-catalog-data.ts` 第 4 行列舉「不保留舊年度開放邊的重用編號」，清除 `KC3_UNLOCKS_RAW` 的 `962`、`963` 舊邊時一併把 2026 Xmas `962`～`965` 加進該註記；`docs/engineering/quests.md`「固定版本的 KC3 任務表尚未收錄」一段的括號現況改寫為本次五項待 KC3 jp 收錄。
-   - **清除跨年度關係**。`KC3_UNLOCKS_RAW` 與 `ZEKAMASHI_QUEST_GRAPH_RAW` 都記載 #962、#963 各自開放 #964、#965。清除舊年度來源後，依今年證據重新建立關係，保留今年也有依據的 #963→#964。重跑產生器後明確檢查 `ZEKAMASHI_QUEST_GRAPH_RAW` 內未殘留去年 2025 快取頁配回的 `962→964`、`962→965`、`963→965`。以 `tests/quest-flow.test.ts` 驗證不沿用舊前置。#963 的日任、#965 的額外前置及 #1054 的前置未定，不推論已解鎖。
-   - **身分與譯文**。`tests/fixtures/quest-catalog-japanese-titles.json` 仍是去年四個標題，且缺 #1054。固定版本日文表更新前，在 `tests/quest-identity.test.ts` 的全表比對迴圈中以覆寫對這五項改用 S1／S9 標題，並另測去年四個標題（`2512B1`～`2512B4`）回傳 `mismatch`，保留其餘逐筆比對。上游補齊後同步 `KC3_TRANSLATIONS_COMMIT` 與測試資料，移除例外。
+   - **手改檔的註記同步**：`utils/quest-catalog-data.ts` 第 4 行列舉「不保留舊年度開放邊的重用編號」，清除 `KC3_UNLOCKS_RAW` 的 `962`、`963` 舊邊時一併把 2026 Xmas `962`～`#965` 加進該註記；`docs/engineering/quests.md` 同步記錄 `KC3_TRANSLATIONS_COMMIT`（`d25141c9b0`）與 `POI_COMMIT`（`4019a026dab0`）均已收錄本次 5 項。
+   - **清除跨年度關係**。`KC3_UNLOCKS_RAW` 與 `ZEKAMASHI_QUEST_GRAPH_RAW` 都記載 #962、#963 各自開放 #964、#965。清除舊年度來源後，依 2026-12-20 實證重建關係：`#962`→`#963`（`remarks: [210, 218]`）、`#963`＋`#226`→`#964`、`#314`＋`#964`→`#965`（已齊備），以及 `#1054`（前置未定、`remarks: [226, 993]`）。重跑產生器後明確檢查 `ZEKAMASHI_QUEST_GRAPH_RAW` 內未殘留去年 2025 快取頁配回的 `962→964`、`962→965`、`963→965`。以 `tests/quest-flow.test.ts` 驗證不沿用舊前置與 `#964` 的 `963 + 226` 雙條件，且未確認之前置備註維持不解鎖判定。
+   - **身分與譯文**。2026-12-20 已同步 `KC3_TRANSLATIONS_COMMIT = d25141c9b02288711d47839c5ec6bf1c9b3d7462`，重新產生 `tests/fixtures/quest-catalog-japanese-titles.json`（786 筆）並移除 `tests/quest-identity.test.ts` 覆寫例外，5 項任務直接逐筆比對，另保留去年四個標題（`2512B1`～`2512B4`）回傳 `mismatch` 的測試。
    - **報酬解析**。在 `utils/quest-catalog-rewards.json` 核對今年的 `sourceWikiId` 與四項資源。`otherJa` 依 `utils/quest-reward-parse.ts` 使用 `選択報酬1`、`選択報酬2` 分組，選項以換行或「・」分隔。五項任務都須解析出兩組、每組三項。只檢查 `localizedQuestReward().verified` 會漏掉整組選項遺失，因為有固定資源就會通過。三語核對 #964 的 ★+9 ×2、#1054 的 ★+7 ×2 與 ★+3 ×2，另以 `tests/quest-material-income.test.ts` 確認 #964 兩組高速建造材合計為擇一 88、確定 0。
    - **跨年度完成紀錄**。在 `tests/quest-flow.test.ts` 以跨年度資料測試 `buildQuestFlow()`。舊標題、舊領獎時間與只有編號的手動完成標記分開測，確認去年紀錄不會解鎖今年後續任務。現行 `observedIsCurrentPeriod()` 對單發任務直接回傳 `true`，須檢查實裝日前的領獎是否被計入。缺少年度依據的標記不得直接刪除或回填日期。
-   - 本機出擊進度條件可依原文與ぜかまし攻略先行自建（寫入 `utils/quest-goal-local.ts`），逐筆記錄日文標題、依據與日期。poi 更新後固定 `POI_COMMIT`、重跑條件產生器，再用 `npx vite-node --config vitest.config.ts tools/quest-goal/compare.ts` 離線比對固定版本。只移除已相符的本機條件，差異與不支援欄位另依日文原文及實測裁決。
-   - **勝利等級的證據**。五項出擊任務均暫按 S 勝計數，最低等級逐項待查（S12）。每個海域測試符合編成的 Boss S 勝只增加該海域一次，非 Boss S 勝與 Boss A 勝不增加本機計數。若伺服器已回報達成，仍以伺服器為準。
-   - **進度驗收**（測試放 `tests/quest-goal-local.test.ts`）。#314 測試 B 勝計入、C 敗不計、05:00 JST 換日。依開發者 2026-12-19 拍板，5 項出擊任務（`#962`～`#965`、`#1054`）的本機條件**統一暫採 S 勝（`battle_boss_win_rank_s`）**，並在 `utils/quest-goal-local.ts` 註記 `#962` 等最低評價未最終證實、待 poi `questgoal.json` 或實測校正。#962 驗證不限旗艦、指定艦至少四艘、兩海域分別計數；#963／#964／#965 分別測試指定艦數足夠但旗艦不符，以及旗艦符合但總數不足；#1054 用 `flagshipId` 與 `secondshipId` 驗證兩種合法二號艦、移至三號位不計、五個海域各自累計。
+   - **條件產生與勝利等級（2026-12-20 同步 poi `2026/12/20/01`）**。`tools/quest-goal/generate.py` 已更新 `POI_COMMIT = 4019a026dab02f1ddbaf325937164fb30181e506` 並重產生 `utils/quest-goal-data.ts`；`npx vite-node --config vitest.config.ts tools/quest-goal/compare.ts` 比對結果確認 `#962` 為 1-2、1-3 Boss **A 勝以上**（`battle_boss_win_rank_a`），`#963`（含 `668` 艦種別與 `663` 改造鏈等價）、`#964`、`#965`、`#1054` 為 Boss **S 勝**，已自 `utils/quest-goal-local.ts` 移除這 5 項覆寫（保留 `#314` `seasonalPracticeGoal`）。
+   - **進度驗收**（測試放 `tests/quest-goal-local.test.ts`）。#314 測試 B 勝計入、C 敗不計、05:00 JST 換日；#962～#965 與 #1054 透過 `questGoalFor(no, title)` 驗證上游 `utils/quest-goal-data.ts` 解析結果：#962 驗證 Boss A 勝計入、B 勝不計、不限旗艦、指定艦至少四艘、兩海域分別計數；#963／#964／#965 分別測試 Boss S 勝與編成／旗艦不足；#1054 用 `flagshipId` 與 `secondshipId` 驗證兩種合法二號艦、移至三號位不計、五個海域各自累計。
 2. **目標規劃之改造額外消耗（`utils/remodel-cost-data.ts`）**
    - **輸入與試跑結果（2026-12-19 實查，S14）**：KC3Kai 固定 commit `55605eb22e1c5aa0bd3291f382f44216ce5ce219`，以 raw 檔讀取 `src/library/modules/RemodelDb.js` 與 `src/data/exp_ship.json`，執行 `python3 tools/remodel-cost/generate.py <RemodelDb.js> <exp_ship.json> 55605eb22e1c5aa0bd3291f382f44216ce5ce219`。在 scratchpad 試跑，與現行檔（commit `7e034a98…`）相比**只新增 9 艘、其餘 146 筆與經驗表不變**：除本次 5 艘外，11/24 的四艘偵改裝（改造前 `488`、`158`、`649`、`264`）也從未同步，現在的目標規劃對它們的開發資材、高速建造材、工廠資源全部缺值。
    - **12/8 之後全部新改造的消耗**（S13 主檔：12-15 與 12-19 兩份存檔之間，`api_mst_ship` 只有下列 5 條改造路徑新增，其餘改造等級、鋼材、彈藥與 `shipupgrade` 道具不變；另附同樣未同步的 11/24 四艘）。等級與道具欄以主檔為準，資材與裝備欄 KC3Kai（S14）與 wikiwiki 各艦頁「改造チャート」、ぜかまし 12/18 更新整理（S15）逐項比對：
@@ -318,7 +317,7 @@ A1 與 A2 互不相依，可分開 commit。poi、EO、KC3 jp 任務表更新是
 | **本次維護官方起訖時刻** | `2026-12-18 11:00 ～ 21:00 JST`（S7；備份 `21:02 JST` 已開服） | 無（已填入 `CATCH_SEASONS['2026'].end`） | **已實作** |
 | **`#381` 秋月型演習任務 2026** | 已隨 2026-12-18 維護與秋刀魚祭 7 任務一併結束消失（S4／S6） | 無（已設 `end: '2026-12-18'` 並移除本機條件） | **已實作** |
 | **5 艘新改造消耗與特性** | 開發者 2026-12-19 17:18 存檔的時津風改二（Lv96）`api_taisen`／`api_sakuteki`／`api_kaihi` 為 `[63,65]`／`[40,41]`／`[88,90]`（第二項為封包給的上限值）；其餘 4 艦未持有。本專案以母港封包即時值計算，不需內建這些上限。已更新主檔樣本、譯名與 KC3Kai `55605eb2` 9 艘改造消耗（含 11/24 四艘偵改裝）與改造裝備消耗；目標規劃已加入裝備列／星等庫存比對與艦種篩選；面板已加入單格限制 hover 提示 | `kancolle-replay` 裝備加成表更新 | **已實作（加成表待上游）** |
-| **5 項新任務（`#962`～`#965`、`#1054`）** | 目錄、獎勵、三語譯文、圖譜隔離（`--offline`＋人工裁決）、跨年度隔離與暫定 S 勝本機條件已落地；`#962`、`#1054` 的標題與條件原文已和 S13 最新存檔的 `questSeen` 封包逐字核對一致；`#963`～`#965` 以社群截圖轉錄（S9）為準，依 `docs/engineering/quests.md`「任務原文的來源」不另等封包 | KC3 jp 任務表、poi `questgoal.json`、精確前置邊界與最低勝利等級；2026-12-19 15:50 任務主表快照仍未將 5 項建列（僅在留言區），且缺少同步 `期間限定2` 封存頁，已還原舊 `wikiwiki-quests.html` 快取 | **已實作** |
+| **5 項新任務（`#962`～`#965`、`#1054`）** | 目錄、獎勵、三語譯文、圖譜與跨年度隔離已落地；2026-12-20 已同步 `kc3-translations` jp（`d25141c9b0`）與 `poi` `questgoal.json`（`2026/12/20/01`，`4019a026dab0`），更新 `#962` 為 Boss A 勝、補充 `#963` 備註（`210`／`218`）、確認 `#964` 前置（`963`＋`226`）、確認 `#965` 前置（`314`＋`964`）與 `#1054` 備註（`226`／`993`），並移除 `quest-identity.test.ts` 與 `quest-goal-local.ts` 臨時覆寫 | `#963`（日任 `210`／`218`）與 `#1054`（`226`／`993`）前置待最終確認；`kc3-translations` `data/tcn` 與 EO `QuestsMetadata.json` 仍待上游更新 | **已實作** |
 | **官推 `23▼`～`48▼`** | 已補齊開發者提供之逐字原文（見第四節） | 無 | **已補齊（原文）** |
 | **明石改修表與開發配方** | 已以開發者提供之 2026-12-19 08:08 快照完成 `--offline` 更新：新增 3 件 ★4 上限裝備（`366`、`412`、`469`），收錄 `11/24` 四艘偵改裝（`750`～`753`）與 `754 伊58改哨`（`167`、`213`），並依官推 `25▼`／`27▼` 加入 `214`、`577` ★4 上限與待確認曜日覆寫，共 383 件／402 子區塊／213 更新 | 上游主表尚未寫入 `755 嵐改襲`、`756 萩風改偵`、`757 五月雨改補`、`980 時津風改二` 與 `214`／`577` 曜日列，以及開發擴充低限配方 | **已部分更新（2026-12-19 08:08 快照＋官推覆寫）** |
 | **裝備加成表** | KC3Kai `kancolle-replay` `mst_slotitem_bonus.json` 未查到直接指定 `754`～`757`、`980` 的列 | 待上游更新後同步（含 `34▼` 潛高型加成調整） | 待上游更新 |

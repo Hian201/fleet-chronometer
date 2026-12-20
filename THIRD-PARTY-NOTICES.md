@@ -393,7 +393,7 @@ TERMS AND CONDITIONS FOR COPYING, DISTRIBUTION AND MODIFICATION
   - 前置 `KCWIKI_QUEST_GRAPH_RAW`（同檔）：同一產生器解析舰娘百科任務總表的「前置」欄（只抓總表一頁並快取；該站 robots.txt 為 Crawl-delay 100），只保留任務 `api_no` 關係與「待验证」等旗標，不收錄頁面文字。poi／kcQuests 的前置由此站抽出，兩者計票時合為一票。
     https://zh.kcwiki.cn/wiki/%E4%BB%BB%E5%8A%A1
     網站內容授權：知识共享署名-非商业性使用-相同方式共享（CC BY-NC-SA）；本專案只取任務關係事實。
-  - 代號與名稱補齊 `QUEST_CATALOG_SUPPLEMENT_RAW`（同檔）：目錄有 `api_no` 卻缺 wiki 代號或名稱的任務（例：1020＝2409B1），由 kc3-translations commit `041c0653119a2b2c734092625317f231de40edfe` 的 `data/jp/quests.json` 補上；同一份資料也提供新任務的 `api_no` 與日文任務說明原文（2026 年南瓜任務、B218、2026-11-11 與 2026-11-24 秋刀魚任務群）。
+  - 代號與名稱補齊 `QUEST_CATALOG_SUPPLEMENT_RAW`（同檔）：目錄有 `api_no` 卻缺 wiki 代號或名稱的任務（例：1020＝2409B1），由 kc3-translations commit `d25141c9b02288711d47839c5ec6bf1c9b3d7462` 的 `data/jp/quests.json` 補上；同一份資料也提供新任務的 `api_no` 與日文任務說明原文（含 2026-12-18 Xmas 4 任務與時津風改二任務）。
 - **攻略事實核對**：任務條件以遊戲日文任務原文為基礎，優先查對 wikiwiki 任務表及 Zekamashi 對應攻略；必要時參考 wikiwiki 或 Zekamashi 的海域攻略。英文任務資料只供輔助比對，不得推翻日文任務表或上述攻略。僅整理艦種、艦名、編成位置、數量、海域、節點與勝利條件等事實，文案由本專案自行撰寫。
   - https://wikiwiki.jp/kancolle/%E4%BB%BB%E5%8B%99
   - https://wikiwiki.jp/kancolle/%E4%BB%BB%E5%8B%99/%E5%87%BA%E6%92%83%E4%BB%BB%E5%8B%99
@@ -484,7 +484,7 @@ TERMS AND CONDITIONS FOR COPYING, DISTRIBUTION AND MODIFICATION
   計數事件、海域、節點 edge、旗艦／僚艦／艦種／艦級等篩選與所需次數。只收錄結構化條件，
   不收錄原說明文字。
 - **來源**：poi — https://github.com/poooi/poi 的 `assets/data/fcd/questgoal.json`，
-  固定 commit `294b4f619bd5a2b62709bfd21a652fe395dc8a25`（資料版本 2026/10/25/01）。
+  固定 commit `4019a026dab02f1ddbaf325937164fb30181e506`（資料版本 2026/12/20/01）。
 - **判定邏輯**：`utils/quest-goals.ts` 依該專案 `skills/quest-goal-data/SKILL.md` 記載的欄位語意
   （艦娘 id 表示該改造階段以後、僚艦條目的 OR／AND 與是否含旗艦、mapcell 為 edge 編號等）
   由本專案自行實作，未複製其程式碼。工廠類事件的計數單位（開發按取得件數、解體按艘、廢棄裝備

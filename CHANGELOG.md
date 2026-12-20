@@ -4,6 +4,8 @@ Changes for each Chrome Web Store release. While a version is in store review, i
 
 ## [Unreleased] — 1.1.1.5
 
+- Updated the 2026 Christmas quest prerequisites and tracking: `#964` (2612B3) now requires daily `#226` in addition to `#963`, `#962` (2612B1) counts boss A-rank or higher (others remain boss S-rank), and tentative prerequisite notes were updated for `#963` and `#1054`.
+
 ## [1.1.1.4] - 2026-12-19
 
 ### Highlights

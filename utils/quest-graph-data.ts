@@ -1,6 +1,6 @@
 /* 由 tools/quest-graph/generate.py 產生，勿手改。 */
 
-export const QUEST_GRAPH_GENERATED = '2026-12-19';
+export const QUEST_GRAPH_GENERATED = '2026-12-20';
 
 /**
  * wikiwiki 任務總表「開放条件/備考」欄：[api_no, 子句, 條件旗標, 無法對應的 wiki 代號, 所在表格的週期]。

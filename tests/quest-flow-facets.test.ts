@@ -188,8 +188,8 @@ describe('任務導覽篩選工具列', () => {
         expect(catalog()).not.toContain(216);
 
         chip('map', '1-5').click();
-        // 1-5 的週任：Bw10 與 2026 南瓜週任（985 特務護衛戦隊、1039 Halloween海上護衛隊）
-        expect([...catalog()].sort((x, y) => x - y)).toEqual([261, 985, 1039]);
+        // 1-5 的週任（poi 2026/12/20/01 移除已結束的 2026 南瓜週任 985、1039 後，僅餘 Bw10）
+        expect([...catalog()].sort((x, y) => x - y)).toEqual([261]);
         expect(chip('list', 'available').querySelector('b')!.textContent).toBe('1');
         expect(host.querySelector<HTMLElement>('.qf-selected')!.hidden).toBe(false);
 

@@ -13,20 +13,11 @@ beforeAll(() => loadQuestCatalogLocale('zh-TW'));
 // 2026 南瓜任務實施期間（10/14～11/11）內的觀測時間；結束後同編號一律視為重用。
 const DURING_HALLOWEEN_2026 = Date.parse('2026-11-01T12:00:00+09:00');
 
-// 2026 Xmas 任務（962～965）與時津風改二任務（1054）尚未進入固定版本的 KC3Kai 日文標題表，暫以 2026 原文覆寫比對。
-const PENDING_JP_TITLE_OVERRIDES: Record<number, string> = {
-    962: '【Xmas限定】Xmas健康偵察隊、抜錨です！',
-    963: '【Xmas限定】聖夜の巡洋戦隊、南西諸島へ！',
-    964: '【拡張作戦】Xmas哨戒隊、警戒を厳に！',
-    965: '【拡張作戦】Xmas機動部隊、縦横無尽！',
-    1054: '改装駆逐艦「時津風改二」、前線展開せよ！',
-};
-
 describe('questCatalogIdentity', () => {
     it('所有目錄任務與固定版本 KC3Kai 日文標題相符', () => {
         const titles = new Map(japaneseTitles.titles as [number, string][]);
         for (const [no] of QUEST_CATALOG_RAW) {
-            const title = PENDING_JP_TITLE_OVERRIDES[no] ?? titles.get(no);
+            const title = titles.get(no);
             expect(title, `任務 ${no} 的來源日文標題`).toBeTruthy();
             expect(questCatalogIdentity(no, title, DURING_HALLOWEEN_2026), `任務 ${no}：${title}`).toBe('match');
         }

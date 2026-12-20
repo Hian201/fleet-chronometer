@@ -1,5 +1,5 @@
 {
-  "source": "https://github.com/KC3Kai/kc3-translations/blob/041c0653119a2b2c734092625317f231de40edfe/data/jp/quests.json",
+  "source": "https://github.com/KC3Kai/kc3-translations/blob/d25141c9b02288711d47839c5ec6bf1c9b3d7462/data/jp/quests.json",
   "titles": [
     [
       101,
@@ -2495,19 +2495,19 @@
     ],
     [
       962,
-      "【Xmas限定】Xmas 健康駆逐隊、抜錨です！"
+      "【Xmas限定】Xmas健康偵察隊、抜錨です！"
     ],
     [
       963,
-      "【Xmas限定】聖夜の特務艦隊、南西諸島へ！"
+      "【Xmas限定】聖夜の巡洋戦隊、南西諸島へ！"
     ],
     [
       964,
-      "【拡張作戦】Xmas戦艦戦隊、堂々進撃せよ！"
+      "【拡張作戦】Xmas哨戒隊、警戒を厳に！"
     ],
     [
       965,
-      "【拡張作戦】Xmas巡洋艦級、今冬も大暴れッ！"
+      "【拡張作戦】Xmas機動部隊、縦横無尽！"
     ],
     [
       966,
@@ -2852,6 +2852,10 @@
     [
       1053,
       "再編二十駆「天霧」「狭霧」南方へ展開せよ！"
+    ],
+    [
+      1054,
+      "改装駆逐艦「時津風改二」、前線展開せよ！"
     ],
     [
       1101,

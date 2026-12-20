@@ -164,7 +164,7 @@ def other_prerequisites() -> dict[int, set[int]]:
     return result
 
 
-KC3_TRANSLATIONS_COMMIT = '041c0653119a2b2c734092625317f231de40edfe'
+KC3_TRANSLATIONS_COMMIT = 'd25141c9b02288711d47839c5ec6bf1c9b3d7462'
 KC3_QUESTS = Path(__file__).with_name('.cache') / f'kc3-quests-jp-{KC3_TRANSLATIONS_COMMIT[:12]}.json'
 
 

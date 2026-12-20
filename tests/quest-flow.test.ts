@@ -710,16 +710,21 @@ describe('任務導覽與本機狀態', () => {
         const r963 = questRelation(963);
         const r964 = questRelation(964);
         const r965 = questRelation(965);
+        const r1054 = questRelation(1054);
         expect(r962.prerequisites).toEqual([]);
         expect(r963.prerequisites).toEqual([962]);
-        expect(r963.remarks.map(e => e.no)).toEqual([210, 226]);
+        expect(r963.remarks.map(e => e.no)).toEqual([210, 218]);
         expect(r963.conditionUnknown).toBe(true);
-        expect(r964.prerequisites).toEqual([963]);
+        expect(r964.prerequisites).toEqual([226, 963]);
         expect(r964.prerequisites).not.toContain(962);
         expect(r965.prerequisites).toEqual([314, 964]);
         expect(r965.operator).toBe('all');
+        expect(r965.conditionUnknown).toBe(false);
         expect(r965.prerequisites).not.toContain(962);
         expect(r965.prerequisites).not.toContain(963);
+        expect(r1054.prerequisites).toEqual([]);
+        expect(r1054.remarks.map(e => e.no)).toEqual([226, 993]);
+        expect(r1054.conditionUnknown).toBe(true);
 
         const now2026 = Date.parse('2026-12-19T12:00:00+09:00');
         // 1. 去年舊標題：963 被判為重用編號後，指向它的 964 亦隔離為不可考，不因舊領獎紀錄而解鎖
@@ -734,18 +739,22 @@ describe('任務導覽與本機狀態', () => {
         expect(oldTitleModel.byNo.get(964)?.relation.confidence).toBe('checking');
         expect(oldTitleModel.byNo.get(964)?.prerequisiteNos).toEqual([]);
 
-        // 2. 實裝日前的舊領獎時間
+        // 2. 實裝日前的舊領獎時間（即使今日已完成 226，964 仍維持鎖定）
         const oldClaimState = new GameState();
         oldClaimState.ingestArchivedQuestClaim(963, Date.parse('2025-12-20T12:00:00+09:00'));
+        oldClaimState.ingestArchivedQuestClaim(226, Date.parse('2026-12-19T10:00:00+09:00'));
         const oldClaimModel = buildQuestFlow(oldClaimState, new Set(), now2026);
         expect(oldClaimModel.byNo.get(963)?.observedCurrentPeriod).toBe(false);
         expect(oldClaimModel.byNo.get(964)?.status).toBe('locked');
 
-        // 今年實裝日後的領獎時間正常解鎖 964
+        // 今年實裝日後僅完成 963 時 964 仍鎖定；補齊日常 226 後正常解鎖
         const curClaimState = new GameState();
         curClaimState.ingestArchivedQuestClaim(963, Date.parse('2026-12-18T22:00:00+09:00'));
+        const curBeforeDaily = buildQuestFlow(curClaimState, new Set(), now2026);
+        expect(curBeforeDaily.byNo.get(963)?.observedCurrentPeriod).toBe(true);
+        expect(curBeforeDaily.byNo.get(964)?.status).toBe('locked');
+        curClaimState.ingestArchivedQuestClaim(226, Date.parse('2026-12-19T10:00:00+09:00'));
         const curClaimModel = buildQuestFlow(curClaimState, new Set(), now2026);
-        expect(curClaimModel.byNo.get(963)?.observedCurrentPeriod).toBe(true);
         expect(curClaimModel.byNo.get(964)?.status).not.toBe('locked');
 
         // 3. 僅有編號的 manualComplete 對期間限定任務不採計、不解鎖今年後續任務
