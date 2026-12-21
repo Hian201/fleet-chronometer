@@ -1,6 +1,6 @@
 # 建置產物與 chunk 預算
 
-正式 build（`npm run build`）的產物在 `.output/chrome-mv3/`，原始碼大小與產物大小是兩件事：
+正式 build（`npm run build`）的產物在 `.output/chrome-mv3/`；Firefox MV3 正式建置（`npm run build:firefox`，`wxt build -b firefox --mv3`）輸出至 `.output/firefox-mv3/`，並已併入 `npm run check`。`npm run zip:firefox` 會以 `wxt.config.ts` 的 `zip.excludeSources` 排除非建置檔（`samples/`、`docs/`、`site/`、`tests/`、`tools/` 等），同步產出套件包與供 AMO 審核的乾淨 `*-sources.zip`。原始碼大小與產物大小是兩件事：
 service worker 與 content script 各自打包成單檔，擴充頁面則拆成多個 chunk 共用。
 
 ## 預算與警告
@@ -12,7 +12,7 @@ service worker 與 content script 各自打包成單檔，擴充頁面則拆成�
 
 - 超標時 `chunk-budget-advice` 外掛會在 build 輸出一則說明成長來源的警告（Vite 內建警告只列
   檔名）。三個 build pass 都涵蓋：`background.js`、擴充頁 chunk、`content-scripts/*`。
-- `tests/manifest.test.ts` 另以產物大小斷言把關，所以超標會讓 `npm test` 失敗，不只是警告。
+- `tests/manifest.test.ts` 另以產物大小斷言同時把關 Chrome MV3 與 Firefox MV3 產物（`CHUNK_BUDGET_KB` 與 AMO 5 MB 單檔解析上限），所以超標會讓 `npm test` 失敗，不只是警告。
   門檻值從 `wxt.config.ts` 讀，兩邊不會各說各話。
 - 調高預算是最後手段：先依檔名找出成長來源。`quest-data` 是任務產生物與獎勵 JSON，
   `quest-catalog-translations.*` 是依語言動態載入的任務譯文，`overview`／`panel` 是入口本身，

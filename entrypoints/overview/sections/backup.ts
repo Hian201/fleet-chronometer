@@ -16,9 +16,10 @@
 import type { OverviewSection } from './types';
 import { db } from '@/utils/db';
 import {
-    BackupDestinationError, BackupValidationError, backupFileName, buildFullEnvelope, combineBackupEnvelopes,
-    countBackupRecords, isEmptyBackup, parseBackupJson, restoreBackup, unusedBackupFileName,
-    type ValidatedBackupEnvelope,
+    BackupDestinationError, BackupValidationError, backupFileName, buildFullEnvelope, canRestoreBackup,
+    combineBackupEnvelopes, countBackupRecords, isEmptyBackup, parseBackupJson, replaceBackup, restoreBackup,
+    safetyBackupFileName, summarizeBackupTables, unusedBackupFileName,
+    type BackupSummary, type ValidatedBackupEnvelope,
 } from '@/utils/backup';
 import { t } from '@/utils/ui-i18n';
 import { esc, downloadText, fmtTs } from '../lib';
@@ -78,10 +79,41 @@ export const backupSection: OverviewSection = {
             <p class="ov-note dim">${esc(t('ov.backupFileIntro'))}</p>
             <div class="ov-toolbar">
                 <button class="ov-btn" id="backup-export">${esc(t('ov.backupExport'))}</button>
-                <button class="ov-btn" id="backup-import">${esc(t('ov.backupImport'))}</button>
+                <button class="ov-btn" id="backup-viewer">${esc(t('ov.backupViewerDownload'))}</button>
+                <button class="ov-btn" id="backup-import" disabled>${esc(t('ov.backupImport'))}</button>
+                <button class="ov-btn danger" id="backup-replace" hidden>${esc(t('ov.backupReplace'))}</button>
                 <input type="file" id="backup-file" accept="application/json,.json" multiple style="display:none">
+                <input type="file" id="backup-replace-file" accept="application/json,.json" multiple style="display:none">
             </div>
+            <p id="backup-import-lock" class="ov-note dim" hidden></p>
             <p id="backup-status" class="ov-note dim"></p>
+
+            <dialog class="bk-replace-dialog" id="backup-replace-dialog" aria-labelledby="backup-replace-title">
+                <h3 class="bk-replace-title" id="backup-replace-title">${esc(t('ov.backupReplaceTitle'))}</h3>
+                <p class="ov-note dim">${esc(t('ov.backupReplaceNote'))}</p>
+                <div class="bk-replace-grid">
+                    <div class="bk-replace-card">
+                        <h4>${esc(t('ov.backupReplaceLocal'))}</h4>
+                        <p id="bk-rep-local-stats"></p>
+                        <p class="dim" id="bk-rep-local-latest"></p>
+                    </div>
+                    <div class="bk-replace-card">
+                        <h4>${esc(t('ov.backupReplaceIncoming'))}</h4>
+                        <p id="bk-rep-inc-stats"></p>
+                        <p class="dim" id="bk-rep-inc-latest"></p>
+                        <p class="dim" id="bk-rep-inc-exported"></p>
+                    </div>
+                </div>
+                <p class="bk-replace-warn" id="bk-rep-warn" hidden>${esc(t('ov.backupReplaceWarn'))}</p>
+                <label class="bk-replace-check" id="bk-rep-safety-wrap">
+                    <input type="checkbox" id="backup-replace-safety" checked>
+                    <span>${esc(t('ov.backupReplaceSafetyCheck'))}</span>
+                </label>
+                <div class="bk-replace-actions">
+                    <button class="ov-btn" id="backup-replace-cancel" type="button">${esc(t('ov.backupReplaceCancel'))}</button>
+                    <button class="ov-btn danger" id="backup-replace-confirm" type="button">${esc(t('ov.backupReplaceConfirm'))}</button>
+                </div>
+            </dialog>
 
             <h3 class="ov-subhead">${esc(t('ov.retentionTitle'))}</h3>
             <p class="ov-note dim">${esc(t('ov.retentionIntro'))}</p>
@@ -100,9 +132,51 @@ export const backupSection: OverviewSection = {
             <p id="backup-retention-status" class="ov-note dim"></p>`;
 
         const status = el.querySelector<HTMLElement>('#backup-status')!;
+        const importLock = el.querySelector<HTMLElement>('#backup-import-lock')!;
+        const importBtn = el.querySelector<HTMLButtonElement>('#backup-import')!;
+        const replaceBtn = el.querySelector<HTMLButtonElement>('#backup-replace')!;
         const fileInput = el.querySelector<HTMLInputElement>('#backup-file')!;
+        const replaceFileInput = el.querySelector<HTMLInputElement>('#backup-replace-file')!;
+        const replaceDialog = el.querySelector<HTMLDialogElement>('#backup-replace-dialog')!;
+        const replaceSafetyWrap = el.querySelector<HTMLElement>('#bk-rep-safety-wrap')!;
+        const replaceSafetyCheck = el.querySelector<HTMLInputElement>('#backup-replace-safety')!;
+        const replaceWarnEl = el.querySelector<HTMLElement>('#bk-rep-warn')!;
+        const replaceConfirmBtn = el.querySelector<HTMLButtonElement>('#backup-replace-confirm')!;
         // legacy split 備份可在兩次檔案選擇中配對；只留在本頁記憶體，湊齊前絕不碰 DB。
         let pendingLegacySplit: ValidatedBackupEnvelope | undefined;
+        let pendingReplaceEnv: ValidatedBackupEnvelope | undefined;
+        let importing = false;
+        let importCheckSeq = 0;
+
+        // 已有本機資料或還原完成後立即鎖住匯入按鈕，避免在非空環境選檔後才失敗；同時切換「覆蓋還原」按鈕。
+        const refreshImportState = async () => {
+            const seq = ++importCheckSeq;
+            try {
+                const allowed = await canRestoreBackup(db);
+                if (seq !== importCheckSeq || ctx.signal?.aborted || !el.isConnected) return;
+                if (allowed) {
+                    importBtn.disabled = importing;
+                    importLock.hidden = true;
+                    importLock.textContent = '';
+                    replaceBtn.hidden = true;
+                    replaceBtn.disabled = true;
+                } else {
+                    importBtn.disabled = true;
+                    importLock.hidden = false;
+                    importLock.textContent = t('ov.backupImportLocked');
+                    replaceBtn.hidden = false;
+                    replaceBtn.disabled = importing;
+                }
+            } catch (e) {
+                if (seq !== importCheckSeq || ctx.signal?.aborted || !el.isConnected) return;
+                importBtn.disabled = true;
+                importLock.hidden = false;
+                importLock.textContent = t('ov.backupImportError', { msg: String(e) });
+                replaceBtn.hidden = false;
+                replaceBtn.disabled = true;
+            }
+        };
+        void refreshImportState();
 
         // ── 檔案匯出（fallback／單檔下載）──
         // 匯出期間停用按鈕：整庫讀取要一段時間，連點會重複下載。
@@ -123,6 +197,15 @@ export const backupSection: OverviewSection = {
                 status.textContent = t('ov.backupWriteError', { msg: String(e) });
             } finally {
                 exportBtn.disabled = false;
+            }
+        });
+
+        el.querySelector('#backup-viewer')!.addEventListener('click', () => {
+            try {
+                downloadText(VIEWER_FILE, viewerHtml(), 'text/html');
+                status.textContent = t('ov.backupViewerDownloaded', { file: VIEWER_FILE });
+            } catch (e) {
+                status.textContent = t('ov.backupWriteError', { msg: String(e) });
             }
         });
 
@@ -208,7 +291,9 @@ export const backupSection: OverviewSection = {
         }
 
         // ── 匯入（v6 full 單檔；v1 legacy-full；v2–v5 legacy split）──
-        el.querySelector('#backup-import')!.addEventListener('click', () => fileInput.click());
+        importBtn.addEventListener('click', () => {
+            if (!importBtn.disabled) fileInput.click();
+        });
         fileInput.addEventListener('change', async () => {
             const files = [...(fileInput.files ?? [])];
             fileInput.value = '';   // 允許使用者連續選同一個檔案也能再次觸發 change
@@ -271,6 +356,8 @@ export const backupSection: OverviewSection = {
             const total = countBackupRecords(env.tables);
             if (!confirm(t('ov.backupConfirm', { n: total, date: fmtTs(env.exportedAt ?? 0) }))) return;
 
+            importing = true;
+            importBtn.disabled = true;
             status.textContent = t('ov.backupImporting');
             try {
                 await restoreBackup(db, env);
@@ -283,6 +370,9 @@ export const backupSection: OverviewSection = {
                     status.textContent = t('ov.backupImportError', { msg: String(e) });
                 }
                 return;
+            } finally {
+                importing = false;
+                void refreshImportState();
             }
             // 資料已提交：畫面重載失敗不是匯入失敗，不能讓使用者重送備份（目的地已非空會被拒）。
             let reloaded = true;
@@ -296,6 +386,157 @@ export const backupSection: OverviewSection = {
             status.textContent = reloaded
                 ? t('ov.backupImported', { n: total })
                 : t('ov.backupRestoredReloadFailed', { n: total });
+        });
+
+        // ── 覆蓋還原（跨機／跨瀏覽器接力用：先驗證與雙邊比對，預設下載安全備份，再原子替換）──
+        const formatStats = (summary: BackupSummary) => t('ov.backupReplaceStats', {
+            n: summary.totalRecords,
+            sorties: summary.sorties,
+            expeditions: summary.expeditions,
+            replays: summary.replays,
+        });
+        const closeReplaceDialog = () => {
+            if (typeof replaceDialog.close === 'function' && replaceDialog.hasAttribute('open')) {
+                replaceDialog.close();
+            }
+            replaceDialog.removeAttribute('open');
+        };
+        const openReplaceDialog = () => {
+            if (typeof replaceDialog.showModal === 'function') replaceDialog.showModal();
+            else replaceDialog.setAttribute('open', '');
+        };
+
+        replaceBtn.addEventListener('click', () => {
+            if (!replaceBtn.disabled && !replaceBtn.hidden) replaceFileInput.click();
+        });
+        replaceFileInput.addEventListener('change', async () => {
+            const files = [...(replaceFileInput.files ?? [])];
+            replaceFileInput.value = '';
+            if (!files.length) return;
+
+            let parsed: ValidatedBackupEnvelope[];
+            try {
+                parsed = await Promise.all(files.map(async file =>
+                    parseBackupJson(await file.text()),
+                ));
+            } catch (e) {
+                status.textContent = e instanceof BackupValidationError
+                    ? t('ov.backupBadFile')
+                    : t('ov.backupImportError', { msg: e instanceof Error ? e.message : String(e) });
+                return;
+            }
+
+            if (parsed.length === 1 && (parsed[0].kind === 'restore' || parsed[0].kind === 'replays')) {
+                status.textContent = t('ov.backupReplaceNeedFull');
+                return;
+            }
+
+            let env: ValidatedBackupEnvelope;
+            try {
+                env = combineBackupEnvelopes(parsed);
+            } catch (e) {
+                status.textContent = e instanceof BackupValidationError
+                    ? t('ov.backupBadFile')
+                    : t('ov.backupImportError', { msg: e instanceof Error ? e.message : String(e) });
+                return;
+            }
+            if (isEmptyBackup(env.tables, env.questFlow)) {
+                status.textContent = t('ov.backupBadFile');
+                return;
+            }
+
+            let localEnv;
+            try {
+                localEnv = await buildFullEnvelope(db);
+            } catch (e) {
+                status.textContent = t('ov.backupImportError', { msg: String(e) });
+                return;
+            }
+            const localSummary = summarizeBackupTables(localEnv.tables);
+            const incomingSummary = summarizeBackupTables(env.tables);
+            const older = localSummary.latestRecordTs !== null
+                && (incomingSummary.latestRecordTs === null || incomingSummary.latestRecordTs < localSummary.latestRecordTs);
+            const fewer = incomingSummary.totalRecords < localSummary.totalRecords;
+            const hasLocalExportable = !isEmptyBackup(localEnv.tables, localEnv.questFlow);
+
+            el.querySelector('#bk-rep-local-stats')!.textContent = formatStats(localSummary);
+            el.querySelector('#bk-rep-local-latest')!.textContent = t('ov.backupReplaceLatest', {
+                date: localSummary.latestRecordTs ? fmtTs(localSummary.latestRecordTs) : '—',
+            });
+            el.querySelector('#bk-rep-inc-stats')!.textContent = formatStats(incomingSummary);
+            el.querySelector('#bk-rep-inc-latest')!.textContent = t('ov.backupReplaceLatest', {
+                date: incomingSummary.latestRecordTs ? fmtTs(incomingSummary.latestRecordTs) : '—',
+            });
+            el.querySelector('#bk-rep-inc-exported')!.textContent = t('ov.backupReplaceExportedAt', {
+                date: env.exportedAt ? fmtTs(env.exportedAt) : '—',
+            });
+            replaceWarnEl.hidden = !(older || fewer);
+            replaceSafetyWrap.hidden = !hasLocalExportable;
+            replaceSafetyCheck.checked = hasLocalExportable;
+            pendingReplaceEnv = env;
+            openReplaceDialog();
+        });
+
+        el.querySelector('#backup-replace-cancel')!.addEventListener('click', () => {
+            pendingReplaceEnv = undefined;
+            closeReplaceDialog();
+        });
+        replaceDialog.addEventListener('cancel', () => {
+            pendingReplaceEnv = undefined;
+        });
+
+        replaceConfirmBtn.addEventListener('click', async () => {
+            const env = pendingReplaceEnv;
+            pendingReplaceEnv = undefined;
+            closeReplaceDialog();
+            if (!env || importing) return;
+
+            importing = true;
+            importBtn.disabled = true;
+            replaceBtn.disabled = true;
+            status.textContent = t('ov.backupReplacing');
+
+            let safetyFile: string | undefined;
+            try {
+                if (replaceSafetyCheck.checked) {
+                    try {
+                        const latestLocal = await buildFullEnvelope(db);
+                        if (!isEmptyBackup(latestLocal.tables, latestLocal.questFlow)) {
+                            const name = safetyBackupFileName(latestLocal.exportedAt);
+                            downloadText(name, JSON.stringify(latestLocal), 'application/json');
+                            safetyFile = name;
+                        }
+                    } catch (e) {
+                        status.textContent = t('ov.backupReplaceSafetyFailed', { msg: String(e) });
+                        return;
+                    }
+                }
+
+                await replaceBackup(db, env);
+            } catch (e) {
+                status.textContent = e instanceof BackupValidationError
+                    ? t('ov.backupBadFile')
+                    : t('ov.backupImportError', { msg: String(e) });
+                return;
+            } finally {
+                importing = false;
+                void refreshImportState();
+            }
+
+            const total = countBackupRecords(env.tables);
+            let reloaded = true;
+            try {
+                await ctx.reloadState();
+            } catch (e) {
+                reloaded = false;
+                console.error('[overview] 覆蓋還原後重載遊戲狀態失敗', e);
+            }
+            void refreshRetention();
+            status.textContent = !reloaded
+                ? t('ov.backupReplacedReloadFailed', { n: total })
+                : safetyFile
+                    ? t('ov.backupReplacedWithSafety', { n: total, safetyFile })
+                    : t('ov.backupReplaced', { n: total });
         });
 
         // ── 重播層裁剪（保留規則）──
@@ -375,9 +616,10 @@ export const backupSection: OverviewSection = {
             refreshTimer = setTimeout(() => { debouncing = false; void refreshRetention(); }, RETENTION_DEBOUNCE_MS);
         };
         ctx.signal?.addEventListener('abort', () => clearTimeout(refreshTimer));
-        // 其他分頁（或遊戲）新增重播、結算與海域進度後，統計要跟著更新。
+        // 其他分頁（或遊戲）新增封包後立即鎖定匯入；重播結算或海域進度時再刷新裁剪統計。
         ctx.onStateChange?.(paths => {
             if (!el.isConnected) return;
+            void refreshImportState();
             if (paths.some(path => path.endsWith('battleresult') || path === 'api_get_member/mapinfo')) scheduleRefresh();
         });
         void refreshRetention();

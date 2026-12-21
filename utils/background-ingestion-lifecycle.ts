@@ -8,7 +8,9 @@ import {
 type PersistedEventRow = ApiEventRow & { id: number };
 
 export interface BackgroundIngestionLifecycleDependencies
-    extends Pick<IngestionPersistenceDependencies, 'db' | 'postProcess' | 'createCollisionError'> {}
+    extends Pick<IngestionPersistenceDependencies, 'db' | 'postProcess' | 'createCollisionError'> {
+    afterRecovery?: () => Promise<void>;
+}
 
 function hasCaptureId(event: ApiEventRow): event is ApiEventRow & { captureId: string } {
     return typeof event.captureId === 'string' && event.captureId.length > 0;
@@ -64,7 +66,15 @@ export class BackgroundIngestionLifecycle {
         private readonly dependencies: BackgroundIngestionLifecycleDependencies,
         private readonly onDrainError: (error: unknown) => void = () => undefined,
     ) {
-        this.recoveryPromise = this.enqueue(() => recoverPendingPostProcessing(this.dependencies));
+        this.recoveryPromise = this.enqueue(async () => {
+            await recoverPendingPostProcessing(this.dependencies);
+            await this.dependencies.afterRecovery?.();
+        });
+    }
+
+    /** 將啟動鬧鐘還原與 onAlarm 排入同一條序列化 queue，避免與新封包競態覆寫。 */
+    runSerialized<T>(work: () => Promise<T>): Promise<T> {
+        return this.enqueue(work);
     }
 
     /**

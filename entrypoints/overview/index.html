@@ -491,6 +491,16 @@
             transform: scale(.97);
         }
 
+        .ov-btn:disabled,
+        .ov-btn:disabled:hover,
+        .ov-btn:disabled:active {
+            border-color: var(--line);
+            color: var(--dim);
+            opacity: .5;
+            cursor: default;
+            transform: none;
+        }
+
         .ov-toolbar {
             display: flex;
             gap: 8.8px;
@@ -4620,6 +4630,85 @@
             justify-content: flex-end;
             gap: 8.8px;
             margin-top: 13.2px;
+        }
+
+        .bk-replace-dialog {
+            border: 1px solid var(--line);
+            border-radius: 8.8px;
+            padding: 15.4px 17.6px;
+            background: var(--panel);
+            color: var(--text);
+            max-width: min(640px, calc(100vw - 35.2px));
+        }
+
+        .bk-replace-dialog::backdrop {
+            background: color-mix(in srgb, black 55%, transparent);
+        }
+
+        .bk-replace-title {
+            margin: 0 0 8.8px;
+            font-size: 15.4px;
+            color: var(--dmg-major, #e05555);
+        }
+
+        .bk-replace-grid {
+            display: grid;
+            grid-template-columns: repeat(2, minmax(0, 1fr));
+            gap: 11px;
+            margin: 11px 0;
+        }
+
+        .bk-replace-card {
+            border: 1px solid var(--line);
+            border-radius: 6.6px;
+            padding: 11px;
+            background: var(--bg);
+        }
+
+        .bk-replace-card h4 {
+            margin: 0 0 6.6px;
+            font-size: 13.2px;
+            color: var(--sparkle);
+        }
+
+        .bk-replace-card p {
+            margin: 0 0 4.4px;
+            font-size: 13.2px;
+        }
+
+        .bk-replace-card p:last-child {
+            margin-bottom: 0;
+        }
+
+        .bk-replace-warn {
+            margin: 0 0 11px;
+            padding: 8.8px 11px;
+            border: 1px solid var(--dmg-major, #e05555);
+            border-radius: 6.6px;
+            background: color-mix(in srgb, var(--dmg-major, #e05555) 12%, var(--bg));
+            color: var(--text);
+            font-size: 13.2px;
+        }
+
+        .bk-replace-check {
+            display: flex;
+            align-items: center;
+            gap: 6.6px;
+            font-size: 13.2px;
+            cursor: pointer;
+        }
+
+        .bk-replace-actions {
+            display: flex;
+            justify-content: flex-end;
+            gap: 8.8px;
+            margin-top: 13.2px;
+        }
+
+        @media (max-width: 600px) {
+            .bk-replace-grid {
+                grid-template-columns: 1fr;
+            }
         }
 
         /* 本機代碼複製對話框：只整理目前 view 並把結果寫入剪貼簿，不需要網站權限。 */

@@ -16,7 +16,20 @@ import { FleetPhotoCapture } from '@/utils/fleet-photo-capture';
 import { CaptureHealthRegistry, MSG_CAPTURE_HEALTH, MSG_CAPTURE_HEALTH_GET } from '@/utils/capture-health';
 import { BackgroundIngestionLifecycle } from '@/utils/background-ingestion-lifecycle';
 import { createEventNotificationId } from '@/utils/event-notification';
-import { COND_ALARM_RE, planCondAlarms, type CondAlarm } from '@/utils/cond-alarms';
+import { planCondAlarms, type CondAlarm } from '@/utils/cond-alarms';
+import {
+  clearNdockAlarm,
+  handleAlarmFired,
+  replaceCondAlarms,
+  replacePortAlarms,
+  restoreAlarmsOnStartup,
+  scheduleMissionAlarm,
+  scheduleNdockStartAlarm,
+  syncNdockSnapshotAlarms,
+  type AlarmSyncHandlers,
+  type NdockSnapshotItem,
+  type PortAlarmPayload,
+} from '@/utils/alarm-schedule';
 import { learnCondPhaseAtPort, readCondPhase } from '@/utils/cond-phase-store';
 import { GameState } from '@/utils/state';
 import { pruneRawEventsBefore } from '@/utils/event-pruning';
@@ -59,9 +72,6 @@ function takeTiming(captureId: string | undefined): CaptureTiming | undefined {
   return timing;
 }
 
-// 提前通知時間：遊戲機制中剩餘 1 分鐘回港即自動結算
-const EARLY_MS = 60_000;
-
 // 母港快照（db.snapshot，見 utils/db.ts SnapshotRow 註解）要保存的 path 清單：
 // 足以讓 GameState.applyEvent() 在全新安裝（db.events 為空）時重建艦娘/裝備/艦隊/
 // 基地航空隊/關卡量表——api_start2/getData 尤其關鍵（艦種/裝備 master 表的唯一來源，
@@ -99,26 +109,13 @@ async function notifyNow(message: string, notificationId?: string) {
   else await browser.notifications.create(options);
 }
 
-const MISSION_ALARM_RE = /^第(\d+)艦隊 遠征帰投$/;
+const alarmHandlers: AlarmSyncHandlers = {
+  alarms: browser.alarms,
+  notifyNow,
+};
 
-// 遠征通知：同一艦隊的同一個完成時刻只通知一次（鬧鐘提前響、回港 port 封包補發、手動召回
-// 都會走到這裡，是重複通知的來源）。已通知記錄存 db.notified（deckId 為主鍵），SW 被殺也不遺失；
-// 比對 completeAt 才不會誤殺同艦隊之後的新遠征。
-async function scheduleMissionNotice(deckId: number, completeAt: number, notificationId?: string) {
-  // NaN 不是合法 IndexedDB key：get() 會丟 DataError，事件退回 pending 後每次 recovery 都重演，
-  // 從此擋住所有新 ingestion。缺 api_deck_id 或時刻的封包直接略過通知。
-  if (!Number.isSafeInteger(deckId) || deckId < 1 || !Number.isFinite(completeAt) || completeAt <= 0) return;
-  const done = await db.notified.get(deckId);
-  if (done?.completeAt === completeAt) return;
-  const name = `第${deckId}艦隊 遠征帰投`;
-  if (completeAt - EARLY_MS <= Date.now()) {
-    // 先記錄再通知：寧可漏發也不重發
-    await db.notified.put({ deckId, completeAt, ts: Date.now() });
-    await notifyNow(name, notificationId);
-  } else {
-    await browser.alarms.create(name, { when: completeAt - EARLY_MS });
-  }
-}
+const restoreAlarmsSafe = () => restoreAlarmsOnStartup(db, alarmHandlers)
+  .catch(error => console.warn('[Fleet Chronometer] 啟動鬧鐘還原失敗', error));
 
 // ingestEvent() 只在 raw event 保存失敗時 reject：回覆 persist-failed 讓 bridge 以同一個
 // envelope 重送一次。錯誤本身留在 SW console，不把 rejected promise 交給訊息通道。
@@ -150,12 +147,20 @@ async function recordSkippedStep(skipped: SkippedPostProcessStep, error: unknown
 
 export default defineBackground(() => {
   // recovery 立即啟動，但下方 listener 不等待它完成才註冊，避免 SW 剛被喚醒時漏接訊息。
-  // listener 交進來的 ingestion 會在 lifecycle queue 中等待 recoveryPromise。
+  // listener 交進來的 ingestion 會在 lifecycle queue 中等待 recoveryPromise（含啟動鬧鐘還原）。
   const ingestionLifecycle = new BackgroundIngestionLifecycle(
-    { db, postProcess: postProcessEvent },
+    { db, postProcess: postProcessEvent, afterRecovery: restoreAlarmsSafe },
     // 排空停在某筆可重試的失敗：該筆留在 pending，下一次收件或 SW 重啟再試。
     error => console.warn('[Fleet Chronometer] 後處理暫停，稍後重試', error),
   );
+
+  // Firefox 的 browser.alarms 不跨瀏覽器重啟保留；重啟／更新時排入同一條 queue 對帳還原。
+  browser.runtime.onStartup.addListener(() => {
+    void ingestionLifecycle.runSerialized(restoreAlarmsSafe);
+  });
+  browser.runtime.onInstalled.addListener(() => {
+    void ingestionLifecycle.runSerialized(restoreAlarmsSafe);
+  });
 
   // ── 事件攝入單一入口（provider 合約邊界）──────────────────
   // 所有封包來源交件的唯一窗口：先等 recovery，再由既有 Batch 2.3 狀態機保存 raw event、
@@ -388,16 +393,11 @@ export default defineBackground(() => {
     );
   });
 
-  // alarm 觸發時統一使用 notifyNow
+  // alarm 觸發時排入同一條序列化 queue，比對 scheduledTime 擋掉重排前的舊觸發晚到。
   browser.alarms.onAlarm.addListener(a => {
     if (DEV_BUILD) console.log('[alarm fired]', a.name);
-    void (async () => {
-      // 遠征鬧鐘建立時 when = completeAt - EARLY_MS，據此還原完成時刻並記錄已通知，
-      // 之後回港的 port 封包才不會對同一趟遠征再通知一次。
-      const deckId = Number(MISSION_ALARM_RE.exec(a.name)?.[1]);
-      if (deckId) await db.notified.put({ deckId, completeAt: a.scheduledTime + EARLY_MS, ts: Date.now() });
-      await notifyNow(a.name);
-    })().catch(error => console.warn('[Fleet Chronometer] 鬧鐘通知失敗', a.name, error));
+    void ingestionLifecycle.runSerialized(() => handleAlarmFired(db, a, alarmHandlers))
+      .catch(error => console.warn('[Fleet Chronometer] 鬧鐘通知失敗', a.name, error));
   });
 
   if (DEV_BUILD) void browser.alarms.getAll().then(console.log);
@@ -575,17 +575,21 @@ async function postProcessEvent(event: ApiEventRow & { id: number }): Promise<vo
   if (path === 'api_port/port') await step('port-alarms', () => scheduleAlarms(api, id));
   // 遠征發出：提前 1 分鐘通知
   if (path === 'api_req_mission/start' && api?.api_complatetime) {
-    await step('mission-notice', () => scheduleMissionNotice(
+    await step('mission-notice', () => scheduleMissionAlarm(
+      db,
       Number(req?.api_deck_id),
-      api.api_complatetime,
+      Number(api.api_complatetime),
+      alarmHandlers,
       createEventNotificationId(id, 'mission-start'),
     ));
   }
-  // 手動終止遠征（強制回港）：新回港時間不足 1 分鐘則立即通知；去重見 scheduleMissionNotice
+  // 手動終止遠征（強制回港）：新回港時間不足 1 分鐘則立即通知；去重見 scheduleMissionAlarm
   if (path === 'api_req_mission/return_instruction' && api?.api_mission?.[2]) {
-    await step('mission-notice', () => scheduleMissionNotice(
+    await step('mission-notice', () => scheduleMissionAlarm(
+      db,
       Number(req?.api_deck_id),
-      api.api_mission[2],
+      Number(api.api_mission[2]),
+      alarmHandlers,
       createEventNotificationId(id, 'mission-return-instruction'),
     ));
   }
@@ -597,28 +601,18 @@ async function postProcessEvent(event: ApiEventRow & { id: number }): Promise<vo
     await step('ndock-alarm', async () => {
       const ndockMs = api?.api_ndock_time || await lookupNdockTime(db, Number(req?.api_ship_id), id);
       const when = ts + ndockMs;
-      if (ndockMs > 0 && when > Date.now()) {
-        await browser.alarms.create(`入渠ドック${req?.api_ndock_id} 修理完了`, { when });
+      if (ndockMs > 0) {
+        await scheduleNdockStartAlarm(db, Number(req?.api_ndock_id), when, alarmHandlers);
       }
     });
   }
   // 入渠渠位快照（進入渠畫面或一般入渠後遊戲送出，samples/ndock-in-dock.json）：以伺服器完成時刻校正鬧鐘。
   if (path === 'api_get_member/ndock' && Array.isArray(api)) {
-    await step('ndock-alarm', async () => {
-      for (const [i, n] of api.entries()) {
-        const dockId = Number(n?.api_id) || i + 1;
-        const name = `入渠ドック${dockId} 修理完了`;
-        if (Number(n?.api_state) > 0 && Number(n?.api_complete_time) > 0) {
-          await browser.alarms.create(name, { when: Number(n.api_complete_time) });
-        } else {
-          await browser.alarms.clear(name);
-        }
-      }
-    });
+    await step('ndock-alarm', () => syncNdockSnapshotAlarms(db, api as NdockSnapshotItem[], alarmHandlers));
   }
   // 入渠途中用高速修復材：當下已完成，撤掉原本排好的完成通知（api_ndock_id 依據見 state.ts 同名分支）。
   if (path === 'api_req_nyukyo/speedchange' && req?.api_ndock_id) {
-    await step('ndock-alarm', () => browser.alarms.clear(`入渠ドック${req.api_ndock_id} 修理完了`));
+    await step('ndock-alarm', () => clearNdockAlarm(db, Number(req.api_ndock_id), alarmHandlers));
   }
   if (path === 'api_req_nyukyo/start' || path === 'api_req_nyukyo/speedchange' || path === 'api_get_member/ndock') {
     await step('cond-alarms', () => rescheduleCondAlarms());
@@ -670,39 +664,7 @@ async function pruneIfOversized() {
   }
 }
 
-async function scheduleAlarms(api: any, eventId: number) {
-  // clearAll() 會連同「這筆 port 之前才剛建立、但這次 port 快照的 api_ndock 還沒同步反映
-  // 該渠已在修理中」的入渠 alarm 一起清掉，且下面的重建迴圈因為讀到的 api_state 尚未更新
-  // 而不會重新建立——先記下 clearAll 前仍在未來的入渠 alarm，快照沒涵蓋到就原樣續存。
-  // 若渠真的被取消，這個殘留頂多在原訂時間誤發一次通知，Chrome 觸發後自動移除該 alarm，
-  // 不會無限殘留；換來的是「不會靜默漏發」，兩者取捨後者更安全。
-  const staleDockAlarms = (await browser.alarms.getAll())
-    .filter(a => /^入渠ドック\d+ 修理完了$/.test(a.name) && a.scheduledTime > Date.now());
-
-  await browser.alarms.clearAll();
-  for (const [i, d] of (api.api_deck_port ?? []).entries()) {
-    if (d.api_mission?.[0] > 0 && d.api_mission[2] > 0) {
-      // key 用艦隊編號（穩定）而非 api_name（玩家可改，同名會互相覆蓋 alarm）。
-      // 回港後 mission[0] 變 2、完成時刻已過：若鬧鐘已通知過，scheduleMissionNotice 會略過。
-      await scheduleMissionNotice(
-        i + 1,
-        d.api_mission[2],
-        createEventNotificationId(eventId, `port-mission-${i + 1}`),
-      );
-    }
-  }
-  const recreatedDockNames = new Set<string>();
-  for (const [i, n] of (api.api_ndock ?? []).entries()) {
-    if (n.api_state > 0 && n.api_complete_time > 0) {
-      const name = `入渠ドック${i + 1} 修理完了`;
-      recreatedDockNames.add(name);
-      await browser.alarms.create(name, { when: n.api_complete_time });
-    }
-  }
-  for (const a of staleDockAlarms) {
-    if (!recreatedDockNames.has(a.name)) await browser.alarms.create(a.name, { when: a.scheduledTime });
-  }
-
+async function scheduleAlarms(api: PortAlarmPayload, eventId: number) {
   // 士氣（49／野埼給糧 54）通知，規則見 utils/cond-alarms.ts。母港快照已在 postProcessEvent 寫入。
   // 先以上一次母港到這次母港的事件推估回復相位（失敗只會退回保守推算，不擋通知）。
   try {
@@ -710,7 +672,7 @@ async function scheduleAlarms(api: any, eventId: number) {
   } catch (e) {
     console.warn('[Fleet Chronometer] 士氣回復相位推估失敗', e);
   }
-  for (const alarm of await condAlarmPlan()) await browser.alarms.create(alarm.name, { when: alarm.when });
+  await replacePortAlarms(db, api, eventId, await condAlarmPlan(), alarmHandlers);
 }
 
 // 入手紀錄清理用的艦線查詢（GameState.baseShipId）。start2 快照只在登入時換，依快照時間快取，
@@ -765,8 +727,5 @@ async function condAlarmPlan(): Promise<CondAlarm[]> {
 // 高速修復讓 cond 立即補到 40，且原本入渠中的艦會變成給糧對象（54 可能延後），
 // 故只重排士氣通知；遠征與入渠通知不動。
 async function rescheduleCondAlarms(): Promise<void> {
-  for (const alarm of await browser.alarms.getAll()) {
-    if (COND_ALARM_RE.test(alarm.name)) await browser.alarms.clear(alarm.name);
-  }
-  for (const alarm of await condAlarmPlan()) await browser.alarms.create(alarm.name, { when: alarm.when });
+  await replaceCondAlarms(db, await condAlarmPlan(), alarmHandlers);
 }

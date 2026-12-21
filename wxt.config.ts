@@ -99,7 +99,7 @@ export default defineConfig({
             chunkSizeWarningLimit: CHUNK_BUDGET_KB,
         },
     }),
-    manifest: {
+    manifest: ({ browser }) => ({
         default_locale: 'en',
         name: '__MSG_extName__',
         short_name: '__MSG_extShortName__',
@@ -128,6 +128,34 @@ export default defineConfig({
         // 或關閉即失效——與拍照「按下當下要看到的畫面」的使用情境完全吻合。
         permissions: ['activeTab', 'alarms', 'notifications', 'scripting', 'tabs'],
         optional_host_permissions: GAME_PAGE_MATCHES,
+        ...(browser === 'firefox' ? {
+            browser_specific_settings: {
+                gecko: {
+                    id: 'fleet-chronometer@hian201.github.io',
+                    strict_min_version: '140.0',
+                    data_collection_permissions: {
+                        required: ['none'],
+                    },
+                },
+            },
+            // Firefox 政策禁止將私密瀏覽工作階段資料落盤；首版明確排除私密視窗。
+            incognito: 'not_allowed' as const,
+        } : {}),
+    }),
+    zip: {
+        excludeSources: [
+            'samples/**',
+            'docs/**',
+            'site/**',
+            'tests/**',
+            'tools/**',
+            'fleet-combined-before.png',
+            'sortie-diagnosis.png',
+            '.preview/**',
+            '.site/**',
+            '.playwright-mcp/**',
+            '.wrangler/**',
+        ],
     },
     hooks: {
         // WXT 對 `registration: 'runtime'` 的 content script 會**自動把 matches 塞進

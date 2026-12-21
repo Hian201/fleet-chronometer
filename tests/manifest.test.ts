@@ -10,6 +10,8 @@ import type { Lang } from '../utils/gamedata-i18n';
 const projectRoot = fileURLToPath(new URL('..', import.meta.url));
 const manifestPath = new URL('../.output/chrome-mv3/manifest.json', import.meta.url);
 const outputRoot = fileURLToPath(new URL('../.output/chrome-mv3/', import.meta.url));
+const firefoxManifestPath = new URL('../.output/firefox-mv3/manifest.json', import.meta.url);
+const firefoxOutputRoot = fileURLToPath(new URL('../.output/firefox-mv3/', import.meta.url));
 const product = {
     packageName: 'fleet-chronometer',
     version: '1.1.1.5',
@@ -60,6 +62,15 @@ interface Manifest {
     optional_permissions?: string[];
     commands?: Record<string, { suggested_key?: { default?: string }; description?: string }>;
     optional_host_permissions?: string[];
+    background?: { service_worker?: string; scripts?: string[]; type?: string };
+    incognito?: string;
+    browser_specific_settings?: {
+        gecko?: {
+            id?: string;
+            strict_min_version?: string;
+            data_collection_permissions?: { required?: string[]; optional?: string[] };
+        };
+    };
 }
 
 function pngDimensions(path: string): [number, number] {
@@ -122,6 +133,8 @@ describe('正式版 manifest', () => {
         expect(manifest.optional_host_permissions ?? []).toEqual(GAME_PAGE_MATCHES);
         // 編成寫真只由面板的「拍下一張」觸發，不註冊快捷鍵：macOS Edge 的 ⌥⇧S 會被瀏覽器擷圖攔走。
         expect(manifest.commands).toBeUndefined();
+        expect(manifest.browser_specific_settings).toBeUndefined();
+        expect(manifest.incognito).toBeUndefined();
     });
 
     // 劇場模式刻意**不在** content_scripts 裡：它由 popup 在取得授權後才動態註冊／注入。
@@ -247,5 +260,83 @@ describe('正式版 manifest', () => {
         // 被代換成當前語系的品牌名。改成實際名字會讓圖示 tooltip 鎖死單一語言——上面那條
         // default_title 斷言與這條是同一件事的兩端，改動任一邊另一邊就會亮。
         expect(readFileSync(join(outputRoot, 'popup.html'), 'utf8')).toContain(`<title>${MSG.shortName}</title>`);
+    });
+});
+
+describe('Firefox 正式版 manifest', () => {
+    beforeAll(() => {
+        execFileSync('npm', ['run', 'build:firefox'], { cwd: projectRoot, stdio: 'pipe' });
+    });
+
+    it('使用 MV3、固定 Gecko ID、排除私密視窗且維持相同最小權限集', () => {
+        const manifest = JSON.parse(readFileSync(firefoxManifestPath, 'utf8')) as Manifest;
+        const bridge = manifest.content_scripts.find(script => script.js?.some(file => file.endsWith('/bridge.js')));
+        const interceptor = manifest.content_scripts.find(script => script.js?.some(file => file.endsWith('/interceptor.js')));
+
+        expect(manifest.manifest_version).toBe(3);
+        expect(manifest.name).toBe(MSG.name);
+        expect(manifest.short_name).toBe(MSG.shortName);
+        expect(manifest.description).toBe(MSG.description);
+        expect(manifest.default_locale).toBe(DEFAULT_LOCALE);
+        expect(manifest.version).toBe(product.version);
+        expect(manifest.background?.scripts).toEqual(['background.js']);
+        expect(manifest.permissions).toEqual(['activeTab', 'alarms', 'notifications', 'scripting', 'tabs']);
+        expect(manifest.host_permissions ?? []).toEqual([]);
+        expect(manifest.optional_permissions ?? []).toEqual([]);
+        expect(manifest.optional_host_permissions ?? []).toEqual(GAME_PAGE_MATCHES);
+        expect(bridge).toMatchObject({
+            matches: ['*://*.kancolle-server.com/*'],
+            all_frames: true,
+            run_at: 'document_start',
+        });
+        expect(interceptor).toMatchObject({
+            matches: ['*://*.kancolle-server.com/*'],
+            all_frames: true,
+            run_at: 'document_start',
+            world: 'MAIN',
+        });
+        expect(manifest.incognito).toBe('not_allowed');
+        expect(manifest.browser_specific_settings?.gecko).toEqual({
+            id: 'fleet-chronometer@hian201.github.io',
+            strict_min_version: '140.0',
+            data_collection_permissions: { required: ['none'] },
+        });
+        const declared = manifest.content_scripts.flatMap(script => script.js ?? []);
+        expect(declared.some(file => file.includes('theater'))).toBe(false);
+        expect(existsSync(join(firefoxOutputRoot, THEATER_SCRIPT_FILE))).toBe(true);
+    });
+
+    it('沒有 Firefox 產物超出 chunk 預算與 AMO 5 MB 解析上限', () => {
+        const config = readFileSync(join(projectRoot, 'wxt.config.ts'), 'utf8');
+        const budgetKb = Number(/const CHUNK_BUDGET_KB = (\d+);/.exec(config)?.[1]);
+        expect(budgetKb).toBeGreaterThan(0);
+        const jsFiles = outputFiles(firefoxOutputRoot).filter(path => path.endsWith('.js'));
+        const overBudget = jsFiles
+            .map(path => ({ name: path.slice(firefoxOutputRoot.length), kb: statSync(path).size / 1000 }))
+            .filter(file => file.kb > budgetKb)
+            .map(file => `${file.name} ${file.kb.toFixed(0)} kB`);
+        expect(overBudget, `預算 ${budgetKb} kB`).toEqual([]);
+        const overAmoLimit = jsFiles
+            .filter(path => statSync(path).size >= 5 * 1024 * 1024)
+            .map(path => path.slice(firefoxOutputRoot.length));
+        expect(overAmoLimit).toEqual([]);
+    });
+
+    it('Firefox 產物的圖示與 _locales 齊全', () => {
+        const manifest = JSON.parse(readFileSync(firefoxManifestPath, 'utf8')) as Manifest;
+        for (const size of [16, 32, 48, 96, 128] as const) {
+            const icon = manifest.icons?.[String(size)];
+            expect(icon).toBe(`icon/${size}.png`);
+            expect(existsSync(join(firefoxOutputRoot, icon!))).toBe(true);
+            expect(pngDimensions(join(firefoxOutputRoot, icon!))).toEqual([size, size]);
+        }
+        for (const [locale] of LOCALES) {
+            const messages = JSON.parse(
+                readFileSync(join(firefoxOutputRoot, '_locales', locale, 'messages.json'), 'utf8'),
+            ) as LocaleMessages;
+            for (const key of ['extName', 'extShortName', 'extDescription'] as const) {
+                expect(messages[key]?.message, `${locale}/${key}`).toBeTruthy();
+            }
+        }
     });
 });

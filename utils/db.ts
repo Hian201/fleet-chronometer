@@ -376,12 +376,30 @@ export interface PostProcessSkipMetaRow {
     updatedAt: number;
 }
 
+export interface ScheduledAlarmEntry {
+    name: string;
+    kind: 'mission' | 'ndock' | 'cond';
+    when: number;
+    deckId?: number;
+    completeAt?: number;
+    dockId?: number;
+}
+
+// Firefox 的 browser.alarms 不跨瀏覽器重啟保留；在此持久化原訂絕對時刻供啟動還原與對帳。
+// 不引用 event id、不參與投影、不進備份，還原的乾淨環境判定略過它。
+export interface AlarmScheduleMetaRow {
+    key: 'alarm-schedule';
+    entries: ScheduledAlarmEntry[];
+    updatedAt: number;
+}
+
 export type DatabaseMetaRow =
     | ProjectionMetaRow
     | BackupRestoreMetaRow
     | GamePageMetaRow
     | CondPhaseMetaRow
-    | PostProcessSkipMetaRow;
+    | PostProcessSkipMetaRow
+    | AlarmScheduleMetaRow;
 
 // 艦娘入手紀錄（收藏日誌）。遊戲 API 的艦娘物件**沒有入手日期欄位**——只有 api_id
 // （艦實例 id，單調遞增、不重用）代表「首次進入鎮守府的順序」，沒有時間戳。故本表補記

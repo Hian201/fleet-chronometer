@@ -172,8 +172,6 @@ async function registerTheaterScript(): Promise<void> {
     const script = {
         id: THEATER_SCRIPT_ID,
         js: [THEATER_SCRIPT_FILE],
-        // css 必填（型別要求）：樣式由 content script 自行注入，見 theater.content.ts
-        css: [],
         matches: [...GAME_PAGE_MATCHES],
         runAt: 'document_idle' as const,
         allFrames: false,

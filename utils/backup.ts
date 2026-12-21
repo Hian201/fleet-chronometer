@@ -6,6 +6,7 @@ import type {
     MaterialUseRow, QuestObservedRow, QuestSeenRow, ReplayRow, ReplayShip, ReplaySupportShip, ResourceMarkRow, ResourceRow,
     ShipObtainedRow, SnapshotRow, SortieBillRow, SortieLogRow, WantedRow,
 } from './db';
+import { ALARM_SCHEDULE_META_KEY } from './alarm-schedule';
 import { borrowEventId } from './event-id-borrow';
 import { containsApiToken, isPlainObject } from './plain-object';
 import type { SenkaTarget } from './senka-calibration';
@@ -148,6 +149,7 @@ export class BackupDestinationError extends Error {
 // 一個 safe integer 給真正 ingestion。
 export const MAX_RESTORABLE_SOURCE_EVENT_ID = Number.MAX_SAFE_INTEGER - 2;
 const BACKUP_RESTORE_META_KEY = 'backup-restore' as const;
+const PROJECTION_META_KEY = 'projection' as const;
 // 純顯示偏好（遊戲頁靜音／語言鏡像），不影響還原語意，故不算「來源不明的既有資料」。
 const GAME_PAGE_META_KEY = 'game-page' as const;
 const COND_PHASE_META_KEY = 'cond-phase' as const;
@@ -188,6 +190,45 @@ const TABLE_NAMES = [
     ...TABLE_NAMES_V15,
     'itemUse',
 ] as const;
+const RESTORE_TABLE_NAMES = TABLE_NAMES.filter(
+    (name): name is Exclude<(typeof TABLE_NAMES)[number], 'replays'> => name !== 'replays',
+);
+
+/**
+ * 唯讀檢查目前資料庫是否仍處於「可匯入還原」的狀態（供 UI 事前停用匯入按鈕）。
+ * 沿用 restoreBackup() 的乾淨環境判準，不寫入任何列也不推進 events 自增序號。
+ */
+export async function canRestoreBackup(database: KcDb): Promise<boolean> {
+    const tableList = [
+        database.events, database.meta, database.notified,
+        ...TABLE_NAMES.map(name => database[name]),
+    ];
+    return database.transaction('r', tableList, async () => {
+        const [eventCount, notifiedCount, metaRows, replayCount, ...restoreCounts] = await Promise.all([
+            database.events.count(),
+            database.notified.count(),
+            database.meta.toArray(),
+            database.replays.count(),
+            ...RESTORE_TABLE_NAMES.map(name => database[name].count()),
+        ]);
+        if (eventCount > 0 || notifiedCount > 0) return false;
+
+        let marker: BackupRestoreMetaRow | undefined;
+        try {
+            marker = restoreMarker(metaRows);
+        } catch (error) {
+            if (error instanceof BackupDestinationError) return false;
+            throw error;
+        }
+
+        const restoreRowsExist = restoreCounts.some(count => count > 0);
+        const replayRowsExist = replayCount > 0;
+        if (!marker) return !restoreRowsExist && !replayRowsExist;
+        if (marker.importedRestore && marker.importedReplays) return false;
+        if ((!marker.importedRestore && restoreRowsExist) || (!marker.importedReplays && replayRowsExist)) return false;
+        return true;
+    });
+}
 
 function invalid(message: string): never {
     throw new BackupValidationError(message);
@@ -1387,9 +1428,55 @@ export function countBackupRecords(tables: BackupTables): number {
     return TABLE_NAMES.reduce((count, name) => count + (tables[name]?.length ?? 0), 0);
 }
 
+export interface BackupSummary {
+    totalRecords: number;
+    sorties: number;
+    expeditions: number;
+    replays: number;
+    latestRecordTs: number | null;
+}
+
+/** 產出雙邊比對用的精簡摘要（總筆數、主要紀錄數、最新紀錄時間戳）。 */
+export function summarizeBackupTables(tables: BackupTables): BackupSummary {
+    let latest: number | null = null;
+    const consider = (value: unknown) => {
+        if (typeof value === 'number' && Number.isFinite(value) && value > 0) {
+            if (latest === null || value > latest) latest = value;
+        }
+    };
+    const tsTables = [
+        tables.snapshot, tables.sorties, tables.expeditions, tables.factory, tables.replays,
+        tables.resources, tables.resourceMarks, tables.questObserved, tables.itemUse,
+        tables.materialUse, tables.sortieBills,
+    ] as const;
+    for (const rows of tsTables) {
+        if (!rows) continue;
+        for (const row of rows) consider((row as { ts?: unknown }).ts);
+    }
+    if (tables.questSeen) {
+        for (const row of tables.questSeen) consider(row.lastTs);
+    }
+    if (tables.senkaRankings) {
+        for (const row of tables.senkaRankings) consider(row.publishedAt);
+    }
+    return {
+        totalRecords: countBackupRecords(tables),
+        sorties: tables.sorties?.length ?? 0,
+        expeditions: tables.expeditions?.length ?? 0,
+        replays: tables.replays?.length ?? 0,
+        latestRecordTs: latest,
+    };
+}
+
 /** 備份表全空且沒有任務釘選／人工完成＝全新安裝尚未擷取／還原。這種 envelope 不得寫檔，以免蓋掉資料夾裡的舊備份。 */
 export function isEmptyBackup(tables: BackupTables, questFlow?: QuestFlowBackupPrefs): boolean {
     return countBackupRecords(tables) === 0 && !hasQuestFlowBackupPrefs(questFlow);
+}
+
+function localFileStamp(exportedAt: number): string {
+    const d = new Date(exportedAt);
+    const p = (n: number) => String(n).padStart(2, '0');
+    return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}-${p(d.getHours())}${p(d.getMinutes())}${p(d.getSeconds())}`;
 }
 
 /**
@@ -1397,12 +1484,15 @@ export function isEmptyBackup(tables: BackupTables, questFlow?: QuestFlowBackupP
  * 每次備份都是新檔：同一天不同時間不會互蓋；同一秒再備由 `seq` 加 `-2`、`-3`。
  */
 export function backupFileName(exportedAt: number, seq = 1): string {
-    const d = new Date(exportedAt);
-    const p = (n: number) => String(n).padStart(2, '0');
-    const stamp = `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}-${p(d.getHours())}${p(d.getMinutes())}${p(d.getSeconds())}`;
+    const stamp = localFileStamp(exportedAt);
     return seq <= 1
         ? `kanmusu-backup-${stamp}.json`
         : `kanmusu-backup-${stamp}-${seq}.json`;
+}
+
+/** 覆蓋還原前自動下載的本機安全備份檔名。 */
+export function safetyBackupFileName(exportedAt: number): string {
+    return `kanmusu-before-replace-${localFileStamp(exportedAt)}.json`;
 }
 
 /** 在已佔用的檔名上往後加序號，直到找到空位。`taken` 為 true＝這個名字已經有檔。 */
@@ -1448,10 +1538,14 @@ function restoreMarker(allMetaRows: DatabaseMetaRow[]): BackupRestoreMetaRow | u
     // 機器已投影過自己的 raw events）與前一次匯入的 marker。純顯示偏好不在此列——
     // `game-page`（遊戲頁靜音／語言鏡像，見 background.ts）既不引用任何 event id、也不
     // 參與投影，它存在只代表使用者按過靜音鈕，不構成「來源不明的既有資料」。`cond-phase`
-    // （士氣回復相位推估，見 utils/cond-phase-store.ts）同理：純推算提示，遺失只退回保守推算。
+    // （士氣回復相位推估，見 utils/cond-phase-store.ts）與 `alarm-schedule`（跨重啟鬧鐘排程，
+    // 見 utils/alarm-schedule.ts）同理：遺失只退回重建，還原的乾淨環境判定略過它們。
     // ⚠️ 新增 meta key 前先問：它能不能讓還原後的資料語意出錯？能，就不要放進這個白名單。
     const metaRows = allMetaRows.filter(row =>
-        row.key !== GAME_PAGE_META_KEY && row.key !== COND_PHASE_META_KEY && row.key !== POST_PROCESS_SKIP_META_KEY);
+        row.key !== GAME_PAGE_META_KEY
+        && row.key !== COND_PHASE_META_KEY
+        && row.key !== POST_PROCESS_SKIP_META_KEY
+        && row.key !== ALARM_SCHEDULE_META_KEY);
     if (metaRows.length === 0) return undefined;
     if (metaRows.length !== 1 || metaRows[0].key !== BACKUP_RESTORE_META_KEY) {
         destinationInvalid('還原環境已有 projection 或來源不明的 metadata。');
@@ -1504,6 +1598,40 @@ function existingTables(
         resources, resourceMarks, questObserved, itemUse, questSeen, goals, materialUse, sortieBills,
         senkaRankings, senkaMonths,
     };
+}
+
+async function writeBackupTables(database: KcDb, tables: BackupTables): Promise<void> {
+    if (tables.snapshot?.length) await database.snapshot.bulkPut(tables.snapshot);
+    if (tables.sorties?.length) await database.sorties.bulkPut(tables.sorties);
+    if (tables.expeditions?.length) await database.expeditions.bulkPut(tables.expeditions);
+    if (tables.factory?.length) await database.factory.bulkPut(tables.factory);
+    if (tables.replays?.length) await database.replays.bulkPut(tables.replays);
+    if (tables.shipObtained?.length) await database.shipObtained.bulkPut(tables.shipObtained);
+    if (tables.eventPlans?.length) await database.eventPlans.bulkPut(tables.eventPlans);
+    if (tables.resources?.length) await database.resources.bulkPut(tables.resources);
+    if (tables.resourceMarks?.length) await database.resourceMarks.bulkPut(tables.resourceMarks);
+    if (tables.questObserved?.length) await database.questObserved.bulkPut(tables.questObserved);
+    if (tables.itemUse?.length) await database.itemUse.bulkPut(tables.itemUse);
+    if (tables.questSeen?.length) await database.questSeen.bulkPut(tables.questSeen);
+    if (tables.goals?.length) await database.goals.bulkPut(tables.goals);
+    if (tables.materialUse?.length) await database.materialUse.bulkPut(tables.materialUse);
+    if (tables.sortieBills?.length) await database.sortieBills.bulkPut(tables.sortieBills);
+    if (tables.senkaRankings?.length) await database.senkaRankings.bulkPut(tables.senkaRankings);
+    if (tables.senkaMonths?.length) await database.senkaMonths.bulkPut(tables.senkaMonths);
+    if (tables.wanted?.length) {
+        await database.wanted.bulkAdd(tables.wanted.map(({ id: _id, ...row }) => row));
+    }
+}
+
+function applyBackupLocalPrefs(envelope: ValidatedBackupEnvelope): void {
+    // IndexedDB 已提交後才寫 localStorage。舊檔沒有 questFlow／sortieExclude／senkaTarget 不得清空本機設定；
+    // 只含 replays 的 complementary 匯入也不該覆寫這些偏好。
+    const carriesPrefs = envelope.kind === 'full' || envelope.kind === 'legacy-full' || envelope.kind === 'restore';
+    if (carriesPrefs && envelope.questFlow !== undefined) applyQuestFlowBackupPrefs(envelope.questFlow);
+    if (carriesPrefs && envelope.sortieExclude !== undefined) saveExcludedMaps(envelope.sortieExclude);
+    if (carriesPrefs && envelope.sortieExcludeCatch !== undefined) saveExcludeCatch(envelope.sortieExcludeCatch);
+    if (carriesPrefs && envelope.senkaTarget !== undefined) saveSenkaTarget(envelope.senkaTarget);
+    if (carriesPrefs && envelope.improvePins !== undefined) saveImprovePins(envelope.improvePins);
 }
 
 // destination preflight、所有資料寫入、sequence 推進與 import marker 都鎖在同一個
@@ -1598,26 +1726,7 @@ export async function restoreBackup(database: KcDb, input: unknown): Promise<voi
             destinationInvalid('events key generator 顯示來源不明的既有 ingestion 歷史。');
         }
 
-        if (tables.snapshot?.length) await database.snapshot.bulkPut(tables.snapshot);
-        if (tables.sorties?.length) await database.sorties.bulkPut(tables.sorties);
-        if (tables.expeditions?.length) await database.expeditions.bulkPut(tables.expeditions);
-        if (tables.factory?.length) await database.factory.bulkPut(tables.factory);
-        if (tables.replays?.length) await database.replays.bulkPut(tables.replays);
-        if (tables.shipObtained?.length) await database.shipObtained.bulkPut(tables.shipObtained);
-        if (tables.eventPlans?.length) await database.eventPlans.bulkPut(tables.eventPlans);
-        if (tables.resources?.length) await database.resources.bulkPut(tables.resources);
-        if (tables.resourceMarks?.length) await database.resourceMarks.bulkPut(tables.resourceMarks);
-        if (tables.questObserved?.length) await database.questObserved.bulkPut(tables.questObserved);
-        if (tables.itemUse?.length) await database.itemUse.bulkPut(tables.itemUse);
-        if (tables.questSeen?.length) await database.questSeen.bulkPut(tables.questSeen);
-        if (tables.goals?.length) await database.goals.bulkPut(tables.goals);
-        if (tables.materialUse?.length) await database.materialUse.bulkPut(tables.materialUse);
-        if (tables.sortieBills?.length) await database.sortieBills.bulkPut(tables.sortieBills);
-        if (tables.senkaRankings?.length) await database.senkaRankings.bulkPut(tables.senkaRankings);
-        if (tables.senkaMonths?.length) await database.senkaMonths.bulkPut(tables.senkaMonths);
-        if (tables.wanted?.length) {
-            await database.wanted.bulkAdd(tables.wanted.map(({ id: _id, ...row }) => row));
-        }
+        await writeBackupTables(database, tables);
 
         if (reservationKey > 0) {
             await borrowEventId(database.events, RESERVATION_DEBUG_PATH, { explicitId: reservationKey });
@@ -1636,12 +1745,76 @@ export async function restoreBackup(database: KcDb, input: unknown): Promise<voi
         });
     });
 
-    // IndexedDB 已提交後才寫 localStorage。舊檔沒有 questFlow／sortieExclude／senkaTarget 不得清空本機設定；
-    // 只含 replays 的 complementary 匯入也不該覆寫這些偏好。
-    const carriesPrefs = envelope.kind === 'full' || envelope.kind === 'legacy-full' || envelope.kind === 'restore';
-    if (carriesPrefs && envelope.questFlow !== undefined) applyQuestFlowBackupPrefs(envelope.questFlow);
-    if (carriesPrefs && envelope.sortieExclude !== undefined) saveExcludedMaps(envelope.sortieExclude);
-    if (carriesPrefs && envelope.sortieExcludeCatch !== undefined) saveExcludeCatch(envelope.sortieExcludeCatch);
-    if (carriesPrefs && envelope.senkaTarget !== undefined) saveSenkaTarget(envelope.senkaTarget);
-    if (carriesPrefs && envelope.improvePins !== undefined) saveImprovePins(envelope.improvePins);
+    applyBackupLocalPrefs(envelope);
+}
+
+/**
+ * 覆蓋還原（跨電腦／跨瀏覽器接力用）：在單一交易內清空本機既有紀錄並寫入完整備份，
+ * 同時讓 events 自增序號保持嚴格單調遞增，不與還原資料或保留偏好的狀態衝突。
+ * 任一步驟失敗時 IndexedDB 交易完整回滾，本機既有資料不受損。
+ */
+export async function replaceBackup(database: KcDb, input: unknown): Promise<void> {
+    const envelope = ensureValidated(input);
+    if (envelope.kind !== 'full' && envelope.kind !== 'legacy-full') {
+        invalid('覆蓋還原只支援完整備份檔。');
+    }
+    if (isEmptyBackup(envelope.tables, envelope.questFlow)) {
+        invalid('覆蓋還原不接受空白備份檔。');
+    }
+
+    const tables = envelope.tables;
+    const incomingHighest = highestReferencedEventId(tables);
+    const reservationKey = incomingHighest === 0 ? 0 : Math.ceil(incomingHighest);
+
+    await database.transaction('rw', [
+        database.events, database.meta, database.notified,
+        ...TABLE_NAMES.map(name => database[name]),
+    ], async () => {
+        const now = Date.now();
+        const hadAlarmSchedule = Boolean(await database.meta.get(ALARM_SCHEDULE_META_KEY));
+
+        await Promise.all([
+            database.events.clear(),
+            database.notified.clear(),
+            ...TABLE_NAMES.map(name => database[name].clear()),
+            database.meta.bulkDelete([
+                PROJECTION_META_KEY,
+                BACKUP_RESTORE_META_KEY,
+                COND_PHASE_META_KEY,
+                POST_PROCESS_SKIP_META_KEY,
+            ]),
+        ]);
+
+        if (hadAlarmSchedule) {
+            await database.meta.put({
+                key: ALARM_SCHEDULE_META_KEY,
+                entries: [],
+                updatedAt: now,
+            });
+        }
+
+        const guardId = await borrowEventId(database.events, RESERVATION_DEBUG_PATH, {
+            onOverflow: destinationInvalid,
+        });
+        if (reservationKey > guardId) {
+            await borrowEventId(database.events, RESERVATION_DEBUG_PATH, { explicitId: reservationKey });
+        }
+        const nextEventId = Math.max(guardId + 1, reservationKey + 1);
+        if (!Number.isSafeInteger(nextEventId) || nextEventId > Number.MAX_SAFE_INTEGER) {
+            invalid('匯入後無法保留安全的下一筆 event ID。');
+        }
+
+        await writeBackupTables(database, tables);
+
+        await database.meta.put({
+            key: BACKUP_RESTORE_META_KEY,
+            importedRestore: true,
+            importedReplays: true,
+            highestSourceEventId: incomingHighest,
+            nextEventId,
+            updatedAt: now,
+        });
+    });
+
+    applyBackupLocalPrefs(envelope);
 }

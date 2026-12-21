@@ -22,7 +22,7 @@ raw events 存在時，僅採用 `eventId` 嚴格小於第一筆 retained raw ev
 baseline，再以同一套 `GameState.applyEvent()` reducer 重播 raw events，避免較新的 snapshot
 污染較舊事件的 state context。
 
-**現行備份契約（`BACKUP_SCHEMA_VERSION = 17`，`kind: full`）**：一份完整檔帶 `snapshot`、`sorties`、
+**現行備份契約（`BACKUP_SCHEMA_VERSION = 18`，`kind: full`）**：一份完整檔帶 `snapshot`、`sorties`、
 `expeditions`、`factory`、`wanted`、`shipObtained`、`eventPlans`、`resources`、`resourceMarks`、
 `questObserved`、`itemUse`、`questSeen`、`goals`、`materialUse`、`sortieBills`、`senkaRankings`、`senkaMonths` 與 `replays`。不含 raw `events`、`notified`、`mapLabels`（遊戲地圖資源的配對結果，再開一次該地圖即重新取得）、
 projection metadata，也不含語言／主題／各分區篩選等顯示偏好。
@@ -101,10 +101,12 @@ v1 與 v6 以後可單檔匯入；v2–v5 的拆檔可同次選取，或分兩�
 匯入**不是 merge，也不會警告後覆寫**。第一次僅接受沒有 raw events、notified、projection
 metadata、目標 rows，且 events generator 未被未知資料推進的乾淨環境。後續只有
 `meta['backup-restore']` marker 證明的 complementary split file 可接續；重複匯入與來源不明
-既有資料一律拒絕。`meta['game-page']`（遊戲頁靜音／語言鏡像）與 `meta['cond-phase']`（士氣回復相位推估）
-不引用 event id、不參與投影，乾淨環境判定略過。validation、destination preflight、所有 writes、event-ID sequence reservation／
+既有資料一律拒絕。`meta['game-page']`（遊戲頁靜音／語言鏡像）、`meta['cond-phase']`（士氣回復相位推估）、`meta['post-process-skips']`（後處理略過步驟摘要）與 `meta['alarm-schedule']`（跨瀏覽器重啟鬧鐘排程）
+不引用 event id、不參與投影，乾淨環境判定略過。備份分區介面以唯讀 `canRestoreBackup()` 事前檢查乾淨環境，已有本機資料時停用一般匯入按鈕並顯示常駐提示，底層 `restoreBackup()` 仍保留完整 transaction 檢查。validation、destination preflight、所有 writes、event-ID sequence reservation／
 high-water 與 import marker 在同一 transaction；任一失敗完整 rollback。future local raw event ID
 保證高於備份所有相關來源 event ID。restore/replays 可依受支援順序接續，但不表示兩檔必然同源。
+
+**覆蓋還原（`replaceBackup()`，跨機／跨瀏覽器接力同步）**：只在已有本機資料時由 UI 顯示獨立覆蓋流程；僅接受非空完整備份（`full`／`legacy-full`），於單一 IndexedDB `'rw'` 交易內清空 `events`、`notified`、全部 18 張備份表與 `projection`／`backup-restore`／`cond-phase`／`post-process-skips`（保留 `game-page` 靜音／語言偏好與 `mapLabels`；若已有 `alarm-schedule` 則清空排程項使舊鬧鐘觸發時被忽略），維持 `events` 自增序號嚴格單調遞增（取既有 generator 與來源最大 eventId 較大者之後續），最後寫入新資料與本機偏好；任一步驟失敗完整回滾。介面於原生 `<dialog>` 顯示本機與即將匯入備份的雙邊摘要（總筆數、出擊／遠征／重播數、最新紀錄時間），若備份較舊或筆數較少則顯示醒目警告，並預設在覆蓋前先自動下載安全備份 `kanmusu-before-replace-YYYY-MM-DD-HHmmss.json`（下載失敗即中止覆蓋）。
 
 ## 雲端備份與重播保留
 
@@ -127,8 +129,7 @@ handle 仍在但需使用者手勢重新授權（`queryPermission`→`requestPer
 完整檔才能還原編成、逐節點戰鬥、支援與基地航空隊；空間管理仍由保留規則明確
 決定，裁剪後的詳情不會在後續完整備份中假裝存在。
 
-`viewer.html`（`viewer-html.ts`）隨資料夾備份一併寫入：單檔離線、內聯 `toKc3Replay`，任何人用
-瀏覽器開它、載入完整備份就能逐場複製 battleplayer 物件／開公開重播頁，**不需要擴充**。
+`viewer.html`（`viewer-html.ts`）除隨資料夾備份一併寫入外，在「檔案匯出／匯入」工具列亦提供獨立「下載離線提取器 (`viewer.html`)」按鈕（零新權限，供無 FSA 支援的 Firefox／Safari 或單檔匯出使用者取得）：單檔離線、內聯 `toKc3Replay`，任何人用瀏覽器開它、載入完整備份就能逐場複製 battleplayer 物件／開公開重播頁，**不需要擴充**。
 
 **(C) 重播保留規則（`utils/retention.ts`＋backup 分區「重播層裁剪」UI＋sortie-log 釘選/刪除）。**
 玩家取捨＝「大部分週回/路過場是耗材、少數關鍵場是紀念品」，故先保護、剩下才進裁剪窗。
