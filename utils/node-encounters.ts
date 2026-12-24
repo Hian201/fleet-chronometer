@@ -1,7 +1,8 @@
 // 節點曾遇敵編成：從 db.sorties 彙整「這個海域的這個節點過去遇過哪些敵編成」。純函式，無 chrome.*／DOM。
 //
 // 只讀 kind === 'battle' 且非 catchOnly 的列：catchOnly 只給道具捕撈統計，raid 是基地空襲敵機，
-// 不是該節點的水面敵編成。活動海域依難度與量表段數過濾，資料不足時逐層退回並把範圍交給畫面標示。
+// 不是該節點的水面敵編成；沒有敵艦資料的列（CSV 匯入的打撈紀錄）也不算。
+// 活動海域依難度與量表段數過濾，資料不足時逐層退回並把範圍交給畫面標示。
 import type { SortieLogRow } from './db';
 
 export interface EncounterQuery {
@@ -51,7 +52,7 @@ export function summarizeEncounters(
     difficultyOf: (sortieKey: number) => number | undefined,
     visibleKey?: (pattern: EncounterPattern) => string,
 ): EncounterSummary {
-    let pool = rows.filter(r => r.kind === 'battle' && !r.catchOnly && r.map === query.map && r.node === query.node);
+    let pool = rows.filter(r => r.kind === 'battle' && !r.catchOnly && r.enemyIds.length > 0 && r.map === query.map && r.node === query.node);
     let difficultyScope: EncounterSummary['difficultyScope'] = null;
     let gaugeScope: EncounterSummary['gaugeScope'] = null;
     if (query.event && pool.length) {

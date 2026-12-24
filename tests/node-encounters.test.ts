@@ -30,6 +30,15 @@ describe('summarizeEncounters', () => {
         ]);
     });
 
+    it('沒有敵艦資料的列（CSV 匯入的打撈紀錄）不算一種編成，也不影響難度範圍', () => {
+        const blank = row({ enemyIds: [], imported: true, enemyName: '隊名', sortieKey: 201 });
+        const q = { map: '62-3', node: 7, event: false, difficulty: 0 };
+        expect(summarizeEncounters([blank], q, () => undefined)).toMatchObject({ patterns: [], runs: 0 });
+        expect(summarizeEncounters([blank, row({})], q, () => undefined)).toMatchObject({ runs: 1, patterns: [{ enemyIds: [1501, 1502] }] });
+        expect(summarizeEncounters([blank, row({ sortieKey: 202 })], { ...q, event: true, difficulty: 3 }, k => k === 202 ? 1 : undefined))
+            .toMatchObject({ runs: 1, difficultyScope: 'all' });
+    });
+
     it('活動海域：目前難度 → 難度未詳 → 全難度依序退回', () => {
         const rows = [row({ sortieKey: 101 }), row({ sortieKey: 102 }), row({ sortieKey: 103 })];
         const diff = new Map([[101, 1], [102, undefined], [103, 2]]);

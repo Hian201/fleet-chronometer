@@ -78,7 +78,7 @@
   - `gaugeNum`：活動海域每場戰鬥列都寫出擊開始時的量表段數（`gaugeAtStart` 只寫在目標量表 Boss 戰，道中列靠這欄才能依段數過濾）。讀取時取 `gaugeNum ?? gaugeAtStart?.gaugeNum`。
   - 兩欄都在 `utils/backup.ts` 驗證（正整數，缺席維持缺席），否則還原時會被丟掉；契約見 `tests/node-encounter-fields.test.ts`。
 - **彙整**（`utils/node-encounters.ts` `summarizeEncounters()`，純函式）：
-  - 只讀 `kind === 'battle'` 且非 `catchOnly` 的列；`raid` 是基地空襲敵機，不是該節點的水面敵編成。
+  - 只讀 `kind === 'battle'` 且非 `catchOnly` 的列；`raid` 是基地空襲敵機，不是該節點的水面敵編成；`enemyIds` 為空的列（CSV 匯入的打撈紀錄沒有敵艦資料）也不計入。
   - 活動海域的難度不另存，以 `sortieKey` 對 `db.sortieBills.difficulty`。退回順序：目前難度 → 無帳單（DB v17 前或未回港結算，標「難度未詳」）→ 全難度；段數：目前段數 → 同難度全段數。退回時畫面標出實際範圍。
   - 以「敵陣形＋主隊 id＋護衛 id」分組，依次數、再依最後遭遇時間排序；卡面內容相同但 master id 不同（深海棲艦大量同名不同 id）時加「形態 N」，每艘的 `title` 附 `#masterId`。
   - 深海棲艦階級取自 `api_mst_ship.api_yomi`（`elite`／`flagship`）；`splitEnemyTier()` 處理英文艦名已含階級的情況，不重複接後綴。
