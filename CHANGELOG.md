@@ -7,6 +7,7 @@ Changes for each Chrome Web Store release. While a version is in store review, i
 - Added Firefox MV3 packaging and cross-restart alarm persistence: builds `.output/firefox-mv3/` and clean `*-sources.zip` bundles (fixed Gecko ID, `strict_min_version: 140.0`, `incognito: not_allowed`, integrated into `npm run check` and manifest tests), and persists alarm schedules in `db.meta['alarm-schedule']` so expedition and docking notifications reconcile and catch up once on browser restart or upgrade (missed morale alarms are skipped; stale `onAlarm` fires are ignored by `scheduledTime`).
 - Improved Backup & Restore for cross-browser and multi-device handoff: added a standalone `Download Viewer (viewer.html)` button under File export / import (works without File System Access API), disabled regular import with a persistent notice when local data already exists, and added `Replace Local Data` with a side-by-side comparison dialog, older/smaller backup warning, automatic pre-replace safety backup download (`kanmusu-before-replace-*.json`), and single-transaction atomic replacement.
 - Updated the 2026 Christmas quest prerequisites and tracking: `#964` (2612B3) now requires daily `#226` in addition to `#963`, `#962` (2612B1) counts boss A-rank or higher (others remain boss S-rank), and tentative prerequisite notes were updated for `#963` and `#1054`.
+- Fixed a blank card in the panel's list of enemy fleets met at a node: drops imported from CSV carry no enemy data and are no longer counted as an enemy fleet.
 
 ## [1.1.1.4] - 2026-12-19
 
