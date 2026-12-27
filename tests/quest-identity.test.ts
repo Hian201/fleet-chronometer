@@ -51,6 +51,40 @@ describe('questCatalogIdentity', () => {
         expect(r1054.some(item => item.includes('★+3') && item.includes('×2'))).toBe(true);
     });
 
+    it('2026 Xmas 任務 962～965：12/27 當日仍是同一任務，12/28 0 時起不論標題一律視為重用編號', () => {
+        const titles = new Map(japaneseTitles.titles as [number, string][]);
+        for (const no of [962, 963, 964, 965]) {
+            const title = titles.get(no);
+            expect(questCatalogIdentity(no, title, Date.parse('2026-12-27T23:59:59+09:00')), `任務 ${no}`).toBe('match');
+            expect(questCatalogIdentity(no, title, Date.parse('2026-12-28T00:00:00+09:00')), `任務 ${no}`).toBe('mismatch');
+        }
+    });
+
+    it('2026 年末年始任務：1024 的 2025 標題為 mismatch；兩組選擇報酬各三項且三語皆有譯名，1173 只有固定報酬', () => {
+        const during = Date.parse('2026-12-28T12:00:00+09:00');
+        expect(questCatalogIdentity(1024, '【年末年始】出撃！海防戦艦、海上戦闘哨戒！', during)).toBe('mismatch');
+        const itemsOf = (no: number, locale: 'zh-TW' | 'en' | 'ja', kind: 'fixed' | 'choice') =>
+            localizedQuestReward(no, locale).groups.filter(group => group.kind === kind).map(group => group.items);
+        for (const no of [361, 1024, 1121, 1146, 1147]) {
+            for (const locale of ['zh-TW', 'en', 'ja'] as const) {
+                expect(itemsOf(no, locale, 'choice').map(items => items.length), `${no} ${locale}`).toEqual([3, 3]);
+            }
+            // 譯名漏收時會退回日文原名
+            expect(itemsOf(no, 'en', 'choice').flat().join(''), `${no} en`).not.toMatch(/[\u3040-\u30ff\u4e00-\u9fff]/);
+        }
+        const flat = (no: number) => itemsOf(no, 'ja', 'choice').flat();
+        expect(itemsOf(361, 'ja', 'fixed')).toEqual([['応急修理女神 ×2']]);
+        expect(flat(361)).toContain('鋼材 ×3300');
+        expect(flat(361).some(item => item.includes('燃料'))).toBe(false);
+        expect(flat(1024).some(item => item.includes('熟練見張員') && item.includes('★+6'))).toBe(true);
+        expect(flat(1147).some(item => item.includes('FuMO25 レーダー') && item.includes('★+1'))).toBe(true);
+        expect(flat(1147)).toEqual(expect.arrayContaining(['装備運用枠+1装備分', '装備運用枠+4装備分']));
+        for (const locale of ['zh-TW', 'en', 'ja'] as const) {
+            expect(itemsOf(1173, locale, 'choice')).toEqual([]);
+            expect(itemsOf(1173, locale, 'fixed').map(items => items.length)).toEqual([1]);
+        }
+    });
+
     it('已有名稱的目錄任務均有雙語翻譯與可顯示的獎勵', () => {
         for (const [no, , name] of QUEST_CATALOG_RAW) {
             if (!name) continue;

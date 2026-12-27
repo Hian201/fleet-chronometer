@@ -303,6 +303,10 @@
     "zh-TW": "61cm五連裝(酸素)魚雷",
     "en": "61cm Quintuple (Oxygen) Torpedo Mount"
   },
+  "61cm四連装(酸素)魚雷五型改三": {
+    "zh-TW": "61cm四連裝(酸素)魚雷五型改三",
+    "en": "61cm Quadruple (Oxygen) Torpedo Mount Model 5 Kai 3"
+  },
   "61cm四連装(酸素)魚雷後期型": {
     "zh-TW": "61cm四連裝(酸素)魚雷後期型",
     "en": "61cm Quadruple (Oxygen) Torpedo Mount Late Model"
@@ -370,6 +374,10 @@
   "Fairey Seafox改": {
     "zh-TW": "Fairey Seafox改",
     "en": "Fairey Seafox Kai"
+  },
+  "FuMO25 レーダー": {
+    "zh-TW": "FuMO25 雷達",
+    "en": "FuMO25 Radar"
   },
   "Fulmar": {
     "zh-TW": "Fulmar",

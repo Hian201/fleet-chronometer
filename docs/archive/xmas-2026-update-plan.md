@@ -2,6 +2,8 @@
 
 本檔整理 **2026-12-18 維護更新**（2026「鎮守府秋刀魚祭り」結束、冬季與聖誕節更新實裝）的已知變更、`fleet-chronometer` 專案的後續更新計畫，以及待社群與遊戲實測補齊的查證追蹤表。
 
+> **已封存（2026-12-28）**：Xmas 任務群於 2026-12-27 結束，本輪收尾完成。未完的上游追蹤項已轉錄到 [`year-end-2026-update-plan.md`](../year-end-2026-update-plan.md) 第三節；以下為當時內容，不作現行規格。
+
 > **目前狀態（2026-12-19 上游專案與實機截圖補齊版）**：
 > - 本文件採活頁式維護，已整合維護後兩份遊戲備份（S1）、官方 X（`@KanColle_STAFF`）`01▼`～`48▼` 原文與總結推文（S2）、開發者轉貼整理（S3）、ぜかましねっと／wikiwiki 等社群彙整（S4～S7），以及 **2026-12-19 實查之 KC3Kai（`kc3-translations` `data/en/quests.json`、`RemodelDb.js`）、poi、ElectronicObserverEN（S8）與ぜかまし實機任務截圖逐字轉錄（S9）**。
 > - **全部 5 項新任務的 `api_no` 對照、wiki 代號、日文原文、固定／選擇報酬與英譯皆已齊備**；5 艘新改造消耗與英文名亦已在 KC3Kai `RemodelDb.js` 上線。其中只有新任務 #962 的編號經 S1 直接觀測，其餘四項依 S8 對照。目錄可先更新，進度判定與前置推論須分開驗證。另有 poi `questgoal.json`、`kancolle-replay` 裝備加成表、明石改修表實跑核驗與少數前置邊界待補。
@@ -106,9 +108,9 @@
 - **萩風改偵（`756`）**：一般格新增可裝 **上陸用舟艇（24）**、**追加装甲(中型)（27）**、**司令部施設（34）**；補強增設新增可裝 **13 號對空電探系**、**22 號對水上電探系**、**電探装備マスト（506）**。**社群實測：第 4 格不可裝主砲・魚雷・大發（可裝司令部）**。
 - **五月雨改補（`757`）**：一般格新增可裝 **上陸用舟艇（24）**、**追加装甲(中型)（27）**；補強增設新增可裝 **13 號對空電探系**、**22 號對水上電探系**、**電探装備マスト（506）**，以及 **三式爆雷投射機（45）**／**改（569）**、**九五式爆雷（226）**、**二式爆雷（227）**／**改二（488）**。**社群實測：第 4 格僅限機銃與戦闘糧食**。
 
-> 欄位核對：依 [master-data.ts](../utils/master-data.ts)，改造前艦的 `api_afterfuel` 是鋼材，`api_afterbull` 是彈藥；表內 5 艘數字已與 S1 原始 `api_afterfuel`／`api_afterbull` 核對無誤。
+> 欄位核對：依 [master-data.ts](../../utils/master-data.ts)，改造前艦的 `api_afterfuel` 是鋼材，`api_afterbull` 是彈藥；表內 5 艘數字已與 S1 原始 `api_afterfuel`／`api_afterbull` 核對無誤。
 >
-> `api_mst_shipupgrade` 除了設計圖／試製甲板彈射器／戦闘詳報／新型航空兵装資材／新型兵装資材／海外艦最新技術 6 欄，另有新型高溫高壓缶（`api_boiler_count`）。**12/18 起整張 `api_mst_shipupgrade` 已無 `api_boiler_count` 鍵**（S13：12-15 備份 377 列中僅 `大和改(136)→大和改二(911)` 帶此鍵且值為 `2`；12-18、12-19 備份 392 列皆無），不只是新 5 艘為 0。[主檔解析器](../utils/master-data.ts) 將缺欄按 `0` 處理，影響見階段 B 第 2 項。上述開發資材／高速建造材／工廠資源已與 **KC3Kai `RemodelDb.js`（S8）** 及社群實測（S4／S5／S6）核對一致；裝備消耗僅嵐改襲 `12.7cm連装砲C型改二★+4` 存在件數分歧（見階段 B 第 2 項）。
+> `api_mst_shipupgrade` 除了設計圖／試製甲板彈射器／戦闘詳報／新型航空兵装資材／新型兵装資材／海外艦最新技術 6 欄，另有新型高溫高壓缶（`api_boiler_count`）。**12/18 起整張 `api_mst_shipupgrade` 已無 `api_boiler_count` 鍵**（S13：12-15 備份 377 列中僅 `大和改(136)→大和改二(911)` 帶此鍵且值為 `2`；12-18、12-19 備份 392 列皆無），不只是新 5 艘為 0。[主檔解析器](../../utils/master-data.ts) 將缺欄按 `0` 處理，影響見階段 B 第 2 項。上述開發資材／高速建造材／工廠資源已與 **KC3Kai `RemodelDb.js`（S8）** 及社群實測（S4／S5／S6）核對一致；裝備消耗僅嵐改襲 `12.7cm連装砲C型改二★+4` 存在件數分歧（見階段 B 第 2 項）。
 
 ### 4. 系統與既有艦娘數值調整（封包實測 ＋ S4／S5／S6）
 
@@ -182,9 +184,9 @@ A1 與 A2 互不相依，可分開 commit。poi、EO、KC3 jp 任務表更新是
 ### 範圍與例外
 
 - **存檔來源**：需要遊戲存檔時，一律取 `~/Library/CloudStorage/CloudMounter-OneDrive/圖片/Kancolle/Fleet_Chronometer_backup/` 下檔名時間最新的 `kanmusu-backup-*.json`（S13）。完整存檔只在原處讀取，不複製進專案；進 `samples/` 的只有 `tools/start2-sample/refresh.py` 產生的去識別化主檔子集。
-- **不做**：不改 DB schema、備份格式與 projection 版本；不新增權限；不讀取 `api_max_slotplus`（列為評估）。執行中若發現必須動到上述任一項，依 [`docs/task-template.md`](task-template.md) 分流表先停下說明。（**2026-12-19 開發者追加拍板**：目標規劃改為納入改造裝備消耗（含鎖定提醒）與艦種篩選，於面板裝備格 hover 顯示單格限制，並讀取格納庫增設後的滿載機數（B6）。）
+- **不做**：不改 DB schema、備份格式與 projection 版本；不新增權限；不讀取 `api_max_slotplus`（列為評估）。執行中若發現必須動到上述任一項，依 [`docs/task-template.md`](../task-template.md) 分流表先停下說明。（**2026-12-19 開發者追加拍板**：目標規劃改為納入改造裝備消耗（含鎖定提醒）與艦種篩選，於面板裝備格 hover 顯示單格限制，並讀取格納庫增設後的滿載機數（B6）。）
 - **例外**：各項未逐條寫明的例外依 `docs/task-template.md` 分流表處理。缺證據的欄位（勝利等級、前置邊界、上游未收錄的加成與掉落）保留暫定值或不寫入，在第三節追蹤表登記查過的來源後繼續其他項目。
-- **完成判定**：階段 A、B1、B2 與「發版與文件收尾」完成，自動驗收全過、離線預覽三語經開發者確認、實機檢查步驟回報無誤，即算本次更新收斂。**B3（明石改修）**於 A2 後實跑一次：若 wikiwiki 解析乾淨即納入本輪，若因上游未補齊出現大量未定或解析衝突，則依 [`docs/task-template.md`](task-template.md) 範圍收斂標準切出下輪、不擋本次收斂。B4、B5、C 依外部事件另行開工，不擋本次收斂。全部完成後，現行事實已寫進 `docs/engineering/`，本檔移入 `docs/archive/` 或刪除，不保留為現行規格。
+- **完成判定**：階段 A、B1、B2 與「發版與文件收尾」完成，自動驗收全過、離線預覽三語經開發者確認、實機檢查步驟回報無誤，即算本次更新收斂。**B3（明石改修）**於 A2 後實跑一次：若 wikiwiki 解析乾淨即納入本輪，若因上游未補齊出現大量未定或解析衝突，則依 [`docs/task-template.md`](../task-template.md) 範圍收斂標準切出下輪、不擋本次收斂。B4、B5、C 依外部事件另行開工，不擋本次收斂。全部完成後，現行事實已寫進 `docs/engineering/`，本檔移入 `docs/archive/` 或刪除，不保留為現行規格。
 
 ### 階段 A：季節收尾與主檔更新
 
@@ -197,7 +199,7 @@ A1 與 A2 互不相依，可分開 commit。poi、EO、KC3 jp 任務表更新是
    - `utils/quest-goal-local.ts`：刪除已結束的 **`369`、`381`、`386`** 三筆本機進度條件（`314 冬季大演習` 已存在於該檔，不需新增）。
    - **道具捕撈頁的季末狀態**。保留 `tools/preview/item-catch-entry.ts` 原有的季中情境，另加官方截止後的時間與資料。分別帶入既有自填值、推算值，確認都顯示官方截止時間、隱藏自填欄位，且不再標為「進行中」。檢查 `entrypoints/overview/sections/item-catch.ts` 的 `drawChain()`，避免舊受注快照在季末仍提示可接受或進行中，保留已領獎紀錄與手動勾選。
    - **截止邊界與提醒**。以 `tests/item-catch-stats.test.ts` 核對截止前 1 毫秒、當下、後 1 毫秒。現行 `itemCatchStats()` 含上限（`ts <= to`），前兩筆計入，第三筆排除。「全部期間」不套季別限制。爆雷提醒在 `now >= end` 即停止，即使仍有庫存也不顯示（`tests/depth-charge.test.ts`）。自訂換海域提醒依指定道具的新掉落與滑動時窗觸發，沒有季末自動關閉機制。驗證未撈到指定道具時不發通知，保留玩家設定與其他道具的提醒（`tests/catch-alert.test.ts`）。
-   - **回收推算分開驗證**。依 [備份格式](../utils/backup.ts)，完整備份不含 `db.events`，`snapshot` 每條路徑只保留一筆。S1 可核對 `sorties` 的末次捕獲與維護後道具清單，無法還原三次兌換後至重新登入前的完整事件順序，也無法單憑持有量歸零判定回收原因。將可核對的事實與未驗證的實機行為分列於 `docs/saury-plan.md` §7。
+   - **回收推算分開驗證**。依 [備份格式](../../utils/backup.ts)，完整備份不含 `db.events`，`snapshot` 每條路徑只保留一筆。S1 可核對 `sorties` 的末次捕獲與維護後道具清單，無法還原三次兌換後至重新登入前的完整事件順序，也無法單憑持有量歸零判定回收原因。將可核對的事實與未驗證的實機行為分列於 `docs/saury-plan.md` §7。
    - **推算器測試**。在 `tests/catch-season.test.ts` 用 `end: null` 的獨立季別，依序傳入事件及套用前的持有數。兌換或領獎後未再確認持有，重新登入看到零應回傳 `null`。若之後有完整清單證明仍持有或再次捕獲，再經 `api_start2/getData` 與重新登入後的第一份完整清單確認零庫存，才可推算。另驗證填入官方截止時間後 `feed()` 一律回傳 `null`。若原始捕獲事件已裁剪，從 `sorties` 補下限是面板 `saveSeasonEnd()` 的行為，須與推算器分開核對。
 2. **主檔樣本、艦名譯名與覆蓋集合更新**
    - 執行 `python3 tools/start2-sample/refresh.py --backup <S13 最新存檔>` 更新 `samples/start2-master.json`（2026-12-19 覆核時為 `kanmusu-backup-2026-12-19-150033.json`，其 `api_start2/getData` 為 12/18 23:39 台灣時間擷取）。只納入去識別化主檔子集，完整備份留在專案外。檢查五條改造路徑（322→980、399→754、354→755、355→756、246→757）、裝備適性與搭載格數，保留舊活動海域及遠征。
@@ -257,7 +259,7 @@ A1 與 A2 互不相依，可分開 commit。poi、EO、KC3 jp 任務表更新是
    - **改修上限**。主檔中 `61cm四連装(酸素)魚雷五型改三` 的裝備 ID 為 `577`。依第一節第 5 項核對改修表的 ★4 上限。收錄後在 `tests/akashi-schedule.test.ts` 確認 `akashiMaxLevel(577, null)` 回傳的 `cap` 為 4，已有遊戲選單觀測值時以觀測為準。若配方已齊，同步核對 ★3→★4 可試算、未觀測到更高上限時不提供 ★4→★5。
    - 2026-11-24 公告的偵改裝 9 條新改修當時 wiki 尚未收錄，本次重跑時一併核對是否已補上。
 4. **配裝參考（`utils/equip-bonus-table.json`）**
-   - **分開核對新艦與潛高型**。依 [配裝參考的比對規則](../utils/equip-ref.ts)，未直接列出新艦 `shipId` 仍可透過 `shipBase`、`shipClass`、`shipType` 或 `shipCountry` 套用既有加成。更新主檔後先核對五艘實際符合的條件，再比對上游新增的專屬列。
+   - **分開核對新艦與潛高型**。依 [配裝參考的比對規則](../../utils/equip-ref.ts)，未直接列出新艦 `shipId` 仍可透過 `shipBase`、`shipClass`、`shipType` 或 `shipCountry` 套用既有加成。更新主檔後先核對五艘實際符合的條件，再比對上游新增的專屬列。
    - `34▼` 另查裝備 `457`、`461` 對潛高型（`shipClass` 含 `109`）的加成。本機表已有共用列與 `461` 的星等條件，須逐列比對數值、件數與星等，並在 `tests/equip-ref.test.ts` 驗證。公告未列出的加成數值不自行填入。
 5. **常規導航掉落資料（`utils/route-nodes-data.ts`）**
    - **已依 wikiwiki 期間限定邂逅整理表【Xmas2026】（開發者提供截圖，S18）寫入**：海域頁「ドロップ」表 2026-12-19 重抓 1-1～1-4、3-3 仍未收錄，所以在 `tools/route-nodes/generate.py` 新增 `SUPPLEMENTAL_LIMITED`，產生時與海域頁藍字合併去重：1-1 C 早波；1-2 E 狭霧・江風・択捉・平戸・福江・神威；1-3 J 朝雲・山雲・時津風・谷風・早霜・清霜・松輪・稲木；1-4 L 矢矧・酒匂・鵜来・第二十二号海防艦・Nevada・Mogador；3-3 M Eidsvold。整理表寫「1-2-L(ボス)」，1-2 只有 A～E、Boss 是 E，依（ボス）對到 E。西方海域的 Béarn 整理表尚未列節點，待補。活動結束、海域頁撤下後刪除 `SUPPLEMENTAL_LIMITED` 的條目並重跑。
@@ -705,8 +707,8 @@ A1 與 A2 互不相依，可分開 commit。poi、EO、KC3 jp 任務表更新是
 | S7 | 2026-12-18 維護時間公告轉錄（`disp.cc`／營運事前告知，2026-12-19 查證）：官方維護區間 `11:00 ～ 21:00 JST`。 |
 | S8 | KC3Kai（`kc3-translations` `data/en/quests.json`、`KC3Kai` `src/library/modules/RemodelDb.js`、`kancolle-replay` `js/data/mst_slotitem_bonus.json`）、poi（`assets/data/fcd/questgoal.json`）與 ElectronicObserverEN（`Data/QuestsMetadata.json`、`QuestTrackersV2.json`）raw 檔實查（2026-12-19）：取得 `#962`～`#965`（`2612B1`～`2612B4`）與 `#1054`（`B219`）的編號／代號／英譯／報酬條件，以及 5 艘新改造之資材／裝備消耗函式與英文名；並確認 jp／tcn 任務表、裝備加成表、poi 與 EO 尚未更新。 |
 | S9 | ぜかましねっと 2026-12-18～19 四篇任務攻略內之遊戲實機截圖逐字轉錄（2026-12-19 檢視圖片）：`#963`（`2026xmas-zyunnyoukan`）、`#964`（`2026xmas-syoukaitai`）、`#965`（`2026xmas-kidoubutai`）與 `#1054`（`tokitukaze-kaini`）的遊戲內日文任務說明原文與固定資源報酬。 |
-| S10 | [キトン「冬季大演習2026」](https://kitongame.com/【艦これ】任務『冬季大演習2026』攻略編成【期間/) 列 B 勝以上 8 次，與 [季節演習條件](../utils/quest-goal-local.ts) 及 [勝利等級判定](../utils/quest-goals.ts) 一致。[ぜかまし #962](https://zekamashi.net/kancolle-kouryaku/2026xmas-kenkoukutikutai/comment-page-1/) 列兩海域各 4 次，勝利等級標為未定。 |
-| S11 | wikiwiki [時津風改二](https://wikiwiki.jp/kancolle/時津風改二)、[伊201](https://wikiwiki.jp/kancolle/伊201) 核對同型艦序號與潛高型分類。[本機主檔](../samples/start2-master.json) 中伊201／伊203 的 `ctype` 為 109，伊400／伊401 為 44。 |
+| S10 | [キトン「冬季大演習2026」](https://kitongame.com/【艦これ】任務『冬季大演習2026』攻略編成【期間/) 列 B 勝以上 8 次，與 [季節演習條件](../../utils/quest-goal-local.ts) 及 [勝利等級判定](../../utils/quest-goals.ts) 一致。[ぜかまし #962](https://zekamashi.net/kancolle-kouryaku/2026xmas-kenkoukutikutai/comment-page-1/) 列兩海域各 4 次，勝利等級標為未定。 |
+| S11 | wikiwiki [時津風改二](https://wikiwiki.jp/kancolle/時津風改二)、[伊201](https://wikiwiki.jp/kancolle/伊201) 核對同型艦序號與潛高型分類。[本機主檔](../../samples/start2-master.json) 中伊201／伊203 的 `ctype` 為 109，伊400／伊401 為 44。 |
 | S12 | ぜかましねっと任務攻略的勝利等級記載。[#962](https://zekamashi.net/kancolle-kouryaku/2026xmas-kenkoukutikutai/)、[#963](https://zekamashi.net/kancolle-kouryaku/2026xmas-zyunnyoukan/)、[#964](https://zekamashi.net/kancolle-kouryaku/2026xmas-syoukaitai/) 未定，#963 明列含旗艦至少兩艘。[#965](https://zekamashi.net/kancolle-kouryaku/2026xmas-kidoubutai/) 對 S 勝標有疑問，[#1054](https://zekamashi.net/kancolle-kouryaku/tokitukaze-kaini/) 列 S 勝，A 勝能否計入未定。 |
 | S13 | 開發者存檔資料夾（2026-12-19 17:18 存檔另用於核對 `#962`／`#1054` 任務原文、`#314` 領獎紀錄與時津風改二數值） `~/Library/CloudStorage/CloudMounter-OneDrive/圖片/Kancolle/Fleet_Chronometer_backup/`：2026-12-19 覆核用 `kanmusu-backup-2026-12-15-025901.json`（維護前主檔）與 `kanmusu-backup-2026-12-19-150033.json`（最新，`api_start2/getData` 12/18 23:39 台灣時間）比對 `api_mst_ship`、`api_mst_shipupgrade`、`api_mst_stype`、`api_mst_mapbgm` 等主檔差異。之後需要存檔時一律取該資料夾最新檔。 |
 | S14 | KC3Kai commit `55605eb22e1c5aa0bd3291f382f44216ce5ce219` 的 `src/library/modules/RemodelDb.js`、`src/data/exp_ship.json`（raw 檔，2026-12-19）：9 艘改造的開發資材、高速建造材、工廠資源與裝備消耗函式。 |

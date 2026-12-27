@@ -211,6 +211,49 @@ describe('已查證的換日與指定艦資料修正', () => {
     });
 });
 
+describe('2026 年末年始任務本機條件', () => {
+    const fleetOf = (entries: Array<[id: number, stype: number]>): FleetFacts => ({
+        countsAs: entries.map(([id]) => [id]),
+        stype: entries.map(([, stype]) => stype),
+        ctype: entries.map(() => 0),
+    });
+    const ships = (stype: number, count: number): Array<[number, number]> => Array.from({ length: count }, (_, i) => [900 + i, stype]);
+
+    it('#361：第一艦隊 A 勝計入；輕空母 1＋驅逐 4 或海防艦 2（不需輕空母）；每日 05:00 JST 歸零', () => {
+        const def = localQuestGoalDef(361)!;
+        expect(def.resetInterval).toBe(1);
+        expect(def.subgoals).toHaveLength(1);
+        expect(def.subgoals[0]).toMatchObject({ event: 'practice_win_a', required: 4 });
+        const cvl = fleetOf([[1, 7], ...ships(2, 4)]);
+        const escorts = fleetOf([[1, 9], ...ships(1, 2)]);
+        const counted = (rank: string, fleet: FleetFacts, deck = 1) => judgePracticeGoals(def, [0], rank, { ...fleet, deck })?.counted;
+        expect(counted('A', cvl)).toEqual([0]);
+        expect(counted('S', escorts)).toEqual([0]);
+        expect(counted('B', cvl)).toEqual([]);
+        expect(counted('A', cvl, 2)).toEqual([]);
+        expect(counted('A', fleetOf([[1, 7], ...ships(2, 3)]))).toEqual([]);
+        expect(counted('A', fleetOf(ships(2, 5)))).toEqual([]);
+        expect(counted('A', fleetOf([[1, 7], ...ships(1, 1)]))).toEqual([]);
+    });
+
+    it('#1024：旗艦曙或對馬，驅逐 3 或海防艦 2（含旗艦，可交叉）；四海域 Boss S 勝各自累計', () => {
+        const def = localQuestGoalDef(1024)!;
+        const judge = (maparea: number, fleet: FleetFacts, rank = 'S', boss = true) =>
+            judgeBattleGoals(def, [0, 0, 0, 0], { maparea, mapcell: 1, boss, rank, fleet })?.counted;
+        const akebono = fleetOf([[15, 2], ...ships(2, 2)]);
+        [13, 15, 21, 31].forEach((area, index) => expect(judge(area, akebono)).toEqual([index]));
+        expect(judge(13, fleetOf([[540, 1], ...ships(1, 1)]))).toEqual([0]);
+        expect(judge(13, fleetOf([[15, 2], ...ships(1, 2)]))).toEqual([0]);
+        expect(judge(13, fleetOf([[540, 1], ...ships(2, 3)]))).toEqual([0]);
+        expect(judge(13, akebono, 'A')).toEqual([]);
+        expect(judge(13, akebono, 'S', false)).toEqual([]);
+        expect(judge(14, akebono)).toBeUndefined();
+        expect(judge(13, fleetOf([[15, 2], ...ships(2, 1)]))).toEqual([]);
+        expect(judge(13, fleetOf([[540, 1], ...ships(2, 2)]))).toEqual([]);
+        expect(judge(13, fleetOf([[1, 2], [15, 2], ...ships(2, 1)]))).toEqual([]);
+    });
+});
+
 describe('2026-12-18 冬季演習本機條件與 Xmas／時津風改二任務來源條件', () => {
     const fleetOf = (ids: number[], countsAs?: number[][]): FleetFacts => ({
         countsAs: countsAs ?? ids.map(id => [id]),
@@ -228,7 +271,7 @@ describe('2026-12-18 冬季演習本機條件與 Xmas／時津風改二任務來
     });
 
     it('#962：不限旗艦、名單 ≥ 4 艘；Boss A 勝計入、非 Boss A 勝與 Boss B 勝不計，1-2／1-3 各自累計', () => {
-        const def = questGoalFor(962, '【Xmas限定】Xmas健康偵察隊、抜錨です！')!;
+        const def = questGoalDef(962)!;
         const ok = fleetOf([1, 455, 17, 456, 190]);
         const short = fleetOf([455, 17, 456]);
         expect(judgeBattleGoals(def, [0, 0], { maparea: 12, mapcell: 1, boss: true, rank: 'A', fleet: ok })?.counted).toEqual([0]);
@@ -240,7 +283,7 @@ describe('2026-12-18 冬季演習本機條件與 Xmas／時津風改二任務來
 
     it('#963／#964／#965：旗艦須在名單內且總數足夠；非 Boss S 勝與 Boss A 勝不計', () => {
         // #963：矢矧改二乙(668) 透過改造鏈符合 663；未改(138/71) 不計；旗艦不符或數量不足皆不計
-        const d963 = questGoalFor(963, '【Xmas限定】聖夜の巡洋戦隊、南西諸島へ！')!;
+        const d963 = questGoalDef(963)!;
         expect(judgeBattleGoals(d963, [0, 0, 0], { maparea: 22, mapcell: 1, boss: true, rank: 'S', fleet: fleetOf([668, 188], [[668, 663], [188]]) })?.counted).toEqual([0]);
         expect(judgeBattleGoals(d963, [0, 0, 0], { maparea: 23, mapcell: 1, boss: true, rank: 'S', fleet: fleetOf([124, 125]) })?.counted).toEqual([1]);
         expect(judgeBattleGoals(d963, [0, 0, 0], { maparea: 24, mapcell: 1, boss: true, rank: 'S', fleet: fleetOf([124, 125]) })?.counted).toEqual([2]);
@@ -251,7 +294,7 @@ describe('2026-12-18 冬季演習本機條件與 Xmas／時津風改二任務來
         expect(judgeBattleGoals(d963, [0, 0, 0], { maparea: 22, mapcell: 1, boss: true, rank: 'A', fleet: fleetOf([124, 125]) })?.counted).toEqual([]);
 
         // #964：含丁型海防艦(637/638/898)
-        const d964 = questGoalFor(964, '【拡張作戦】Xmas哨戒隊、警戒を厳に！')!;
+        const d964 = questGoalDef(964)!;
         expect(judgeBattleGoals(d964, [0, 0], { maparea: 15, mapcell: 1, boss: true, rank: 'S', fleet: fleetOf([637, 898]) })?.counted).toEqual([0]);
         expect(judgeBattleGoals(d964, [0, 0], { maparea: 21, mapcell: 1, boss: true, rank: 'S', fleet: fleetOf([998, 638]) })?.counted).toEqual([1]);
         expect(judgeBattleGoals(d964, [0, 0], { maparea: 15, mapcell: 1, boss: true, rank: 'S', fleet: fleetOf([1, 637, 638]) })?.counted).toEqual([]);
@@ -260,7 +303,7 @@ describe('2026-12-18 冬季演習本機條件與 Xmas／時津風改二任務來
         expect(judgeBattleGoals(d964, [0, 0], { maparea: 15, mapcell: 1, boss: true, rank: 'A', fleet: fleetOf([998, 638]) })?.counted).toEqual([]);
 
         // #965：旗艦含至少 3 艘
-        const d965 = questGoalFor(965, '【拡張作戦】Xmas機動部隊、縦横無尽！')!;
+        const d965 = questGoalDef(965)!;
         expect(judgeBattleGoals(d965, [0, 0, 0], { maparea: 25, mapcell: 1, boss: true, rank: 'S', fleet: fleetOf([1055, 931, 925]) })?.counted).toEqual([0]);
         expect(judgeBattleGoals(d965, [0, 0, 0], { maparea: 35, mapcell: 1, boss: true, rank: 'S', fleet: fleetOf([1055, 931, 925]) })?.counted).toEqual([1]);
         expect(judgeBattleGoals(d965, [0, 0, 0], { maparea: 45, mapcell: 1, boss: true, rank: 'S', fleet: fleetOf([1055, 931, 925]) })?.counted).toEqual([2]);

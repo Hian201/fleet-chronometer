@@ -2469,6 +2469,16 @@
     },
     "otherJa": "選択報酬1\n・給糧艦「間宮」x1\n・補強増設 x1\n・熟練搭乗員 x1\n\n選択報酬2\n・10cm連装高角砲改＋増設機銃 x1\n・零式艦戦64型(制空戦闘機仕様) x1"
   },
+  "361": {
+    "sourceWikiId": "2612C1",
+    "resources": {
+      "fuel": 700,
+      "ammo": 300,
+      "steel": 300,
+      "bauxite": 300
+    },
+    "otherJa": "確定報酬\n・応急修理女神 x2\n\n選択報酬1\n・戦闘糧食 x4\n・改修資材 x4\n・九四式爆雷投射機 x5\n\n選択報酬2\n・二式爆雷★+4 x1\n・三式爆雷投射機 x6\n・鋼材 x3300"
+  },
   "362": {
     "sourceWikiId": "Cy10",
     "resources": {
@@ -6009,6 +6019,16 @@
     },
     "otherJa": "選択報酬1\n・改修資材 x9\n・新型兵装資材 x3\n・戦闘詳報 x1\n\n選択報酬2\n・13号対空電探改(後期型)★+3 x2\n・逆探(E27)＋22号対水上電探改四(後期調整型) x1\n・12.7cm連装砲D型改三 x1"
   },
+  "1024": {
+    "sourceWikiId": "2612B5",
+    "resources": {
+      "fuel": 500,
+      "ammo": 550,
+      "steel": 550,
+      "bauxite": 500
+    },
+    "otherJa": "選択報酬1\n・戦闘糧食 x3\n・改修資材 x3\n・新型兵装資材 x1\n\n選択報酬2\n・13号対空電探 x4\n・熟練見張員★+6 x1\n・勲章 x2"
+  },
   "1025": {
     "sourceWikiId": "B208",
     "resources": {
@@ -6419,6 +6439,16 @@
     },
     "otherJa": "選択報酬1\n・開発資材 x8\n・新型航空兵装資材 x1\n・改修資材 x3\n\n選択報酬2\n・紫電一一型 x3\n・紫電二一型 紫電改 x2\n・試製烈風 後期型 x2"
   },
+  "1121": {
+    "sourceWikiId": "2612F1",
+    "resources": {
+      "fuel": 0,
+      "ammo": 1000,
+      "steel": 1000,
+      "bauxite": 1000
+    },
+    "otherJa": "選択報酬1\n・応急修理要員 x3\n・勲章 x2\n・22号対水上電探 x6\n\n選択報酬2\n・家具箱(中) x30\n・工廠資源 x3\n・改修資材 x8"
+  },
   "1123": {
     "sourceWikiId": "Fy10",
     "resources": {
@@ -6598,6 +6628,26 @@
       "bauxite": 0
     },
     "otherJa": "選択報酬\n・零式小型水上機 x2\n・後期型艦首魚雷(6門) x3\n・潜水艦搭載電探＆水防式望遠鏡 x4\n\n確定報酬\n・零式小型水上機 x1"
+  },
+  "1146": {
+    "sourceWikiId": "2612F2",
+    "resources": {
+      "fuel": 0,
+      "ammo": 0,
+      "steel": 0,
+      "bauxite": 0
+    },
+    "otherJa": "選択報酬1\n・鋼材 x4800\n・燃料 x4800\n・高速建造材 x27\n\n選択報酬2\n・格納庫増設 x2\n・熟練搭乗員 x3\n・勲章 x3"
+  },
+  "1147": {
+    "sourceWikiId": "2612F3",
+    "resources": {
+      "fuel": 0,
+      "ammo": 0,
+      "steel": 0,
+      "bauxite": 0
+    },
+    "otherJa": "選択報酬1\n・弾薬 x5500\n・ボーキサイト x2027\n・装備運用枠+1装備分\n\n選択報酬2\n・装備運用枠+4装備分\n・FuMO25 レーダー★+1 x1\n・高速建造材 x70"
   },
   "1148": {
     "sourceWikiId": "F130",
@@ -6788,5 +6838,15 @@
       "bauxite": 0
     },
     "otherJa": "確定報酬\n・61cm五連装(酸素)魚雷★+10 x2\n\n選択報酬\n・装備運用枠+6装備分\n・61cm四連装(酸素)魚雷後期型★+4 x1\n・高速建造材 x28"
+  },
+  "1173": {
+    "sourceWikiId": "F145",
+    "resources": {
+      "fuel": 0,
+      "ammo": 0,
+      "steel": 0,
+      "bauxite": 0
+    },
+    "otherJa": "確定報酬\n・61cm四連装(酸素)魚雷五型改三 x1"
   }
 }

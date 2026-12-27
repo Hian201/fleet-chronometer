@@ -170,4 +170,52 @@ export const QUEST_GOAL_LOCAL: Readonly<Record<number, LocalQuestGoal>> = {
         written: '2026-11-03',
         goal: { type: 106, destory_item: { slotitemId: [125], required: 3, init: 0 } },
     },
+    // 2026 年末年始期間限定任務（12/27 實裝）：來源條件表收錄前自行撰寫；活動結束後刪除。
+    // 旗艦前兩格的應急修理要員只在達成領獎前需要，不列入每場計數條件。
+    361: {
+        title: '【年末年始】海上護衛部隊 特別演習！',
+        basis: [
+            '任務說明原文（開發者備份 questSeen，2026-12-27）',
+            'EO V2 QuestTrackersV2 與兩份攻略頁交叉核對（海防艦 2 隻以上的編成不需輕空母）',
+        ],
+        written: '2026-12-27',
+        goal: {
+            resetInterval: 1,
+            practice_win_a: {
+                deck: 1,
+                fleetAny: [
+                    { escortshiptype: [[[7], 1], [[2], 4]] },
+                    { escortshiptype: [[[1], 2]] },
+                ],
+                required: 4,
+                init: 0,
+            },
+        },
+    },
+    // 旗艦與隨伴條件各自獨立，可交叉組合（曙＋海防艦、對馬＋驅逐艦）。勝利等級採達成者記載的 S 勝；單靠 A 勝的結果尚無實測。
+    1024: {
+        title: '【年末年始】大掃除部隊、海上戦闘哨戒！',
+        basis: [
+            '任務說明原文（開發者備份 questSeen，2026-12-27）',
+            '達成者記載「1-3、1-5、2-1、3-1 S勝x1」（2026-12-27），與 EO V2 QuestTrackersV2 一致',
+            'samples/start2-master.json（曙 15、対馬 540）',
+        ],
+        written: '2026-12-27',
+        goal: {
+            fuzzy: true,
+            ...Object.fromEntries([13, 15, 21, 31].map(area => [
+                `battle_boss_win_rank_s@${area}`,
+                {
+                    maparea: [area],
+                    flagshipId: [15, 540],
+                    fleetAny: [
+                        { escortshiptype: [[[2], 3]] },
+                        { escortshiptype: [[[1], 2]] },
+                    ],
+                    required: 1,
+                    init: 0,
+                },
+            ])),
+        },
+    },
 };

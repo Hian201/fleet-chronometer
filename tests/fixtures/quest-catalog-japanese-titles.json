@@ -1,5 +1,5 @@
 {
-  "source": "https://github.com/KC3Kai/kc3-translations/blob/d25141c9b02288711d47839c5ec6bf1c9b3d7462/data/jp/quests.json",
+  "source": "https://github.com/KC3Kai/kc3-translations/blob/3db6d8fa03c1f236f73e6beb84cac8df27e43409/data/jp/quests.json",
   "titles": [
     [
       101,
@@ -2735,7 +2735,7 @@
     ],
     [
       1024,
-      "【年末年始】出撃！海防戦艦、海上戦闘哨戒！"
+      "【年末年始】大掃除部隊、海上戦闘哨戒！"
     ],
     [
       1025,
@@ -3144,6 +3144,10 @@
     [
       1172,
       "【雷装強化工廠任務】夜戦突撃装備の強化【I】"
+    ],
+    [
+      1173,
+      "【雷装強化工廠任務】夜戦突撃装備の強化【II】"
     ]
   ]
 }

@@ -66,13 +66,6 @@ export const QUEST_REVIEWED_RELATIONS: Readonly<Record<number, QuestReviewedRela
     // - 舰娘百科寫 B6（quest-planner 新版已刪除），查無同等證據，列為備考。
     894: { prerequisites: [303], remarks: [206], reviewed: '2026-09-28', incomplete: true },
 
-    // 2412B7【年末年始】大掃除後の見廻り！警戒を厳に！ ← 海上護衛部隊 特別演習！＋鎮守府大掃除！良いお年を！
-    // - ぜかまし 2024 年版攻略列這兩項；依使用者調查，2024-12～2025-01 wiki 留言逐項驗證、wikiwiki
-    //   任務表與舰娘百科同為「2412C1 及び 2412F1」。
-    // - 這兩個同名年末任務在 KC3 任務表只各有一筆（361＝2512C1、1121＝2512F1），推定每年沿用同一
-    //   api_no、只換 wiki 代號；未以封包驗證。KC3 開放邊的 910（L23B33，2023 年版任務）列為備考。
-    990: { prerequisites: [361, 1121], remarks: [910], reviewed: '2026-09-28' },
-
     // 2603D1【期間限定:拡張任務】水雷戦隊遠征作戦！：營運中途更新觸發條件。
     // - 2026-03-13 實裝至 2026-04-07 維護：2603G3【桃の節句拡張任務】菱餅特別改修2026（ぜかまし）。
     // - 2026-04-07 維護後：2604B1【春限定】春の近海哨戒お散歩！2026（KC3 開放邊；ぜかまし 2604B1 頁
@@ -99,4 +92,13 @@ export const QUEST_REVIEWED_RELATIONS: Readonly<Record<number, QuestReviewedRela
     369: { prerequisites: [866], remarks: [], reviewed: '2026-12-01' },
     867: { prerequisites: [369], remarks: [], reviewed: '2026-12-01' },
     868: { prerequisites: [867], remarks: [], reviewed: '2026-12-01' },
+
+    // 2026 年末年始期間限定任務（重用 2024／2025 編號，標題多半一字不差）：自動合併沒有 1024 的前置，1146、1147 只有往年文章的關係。
+    // - 依據：開發者備份 questSeen／questObserved（2026-12-27，領取前一項後的下一次清單首次出現），社群整理一致。
+    1024: { prerequisites: [361], remarks: [], reviewed: '2026-12-27' },
+    1146: { prerequisites: [1121], remarks: [], reviewed: '2026-12-27' },
+    1147: { prerequisites: [1146], remarks: [], reviewed: '2026-12-27' },
+
+    // F145 夜戦突撃装備の強化【II】 ← F144【I】：僅社群整理文一處記載，尚無排除實測；wikiwiki 或攻略頁佐證後移除本筆。
+    1173: { prerequisites: [1172], remarks: [], reviewed: '2026-12-27', incomplete: true },
 };

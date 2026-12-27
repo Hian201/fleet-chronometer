@@ -401,6 +401,10 @@ EQUIPMENT = {
                       slot(3, '61cm四連装(酸素)魚雷', star=STAR_MAX)],
                scrap=[scrap(10, '61cm四連装魚雷')],
                items={'開発資材': 60, '新型兵装資材': 2, '工廠資源': 2}, gate=True),
+    1173: dict(code='F145', flag=['吹雪改三護(六式)'],
+               slots=[slot(1, '61cm四連装(酸素)魚雷後期型', star=STAR_MAX)],
+               scrap=[scrap(8, '61cm四連装魚雷'), scrap(8, '61cm四連装(酸素)魚雷')],
+               items={'開発資材': 88, '新型兵装資材': 4, '工廠資源': 4}, gate=True),
 }
 
 # 海域攻略（量表擊破）：攻略後才受注也算達成（wikiwiki B176 備註）。

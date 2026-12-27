@@ -61,6 +61,14 @@ describe('資材收入：報酬數量', () => {
     it('964（2612B3）兩組高速建造材合計為擇一 88、確定 0', () => {
         expect(materialQuantity(964, '高速建造材')).toEqual({ fixed: 0, choice: 88 });
     });
+
+    it('2026 年末年始任務的擇一資材', () => {
+        expect(materialQuantity(361, '改修資材')).toEqual({ fixed: 0, choice: 4 });
+        expect(materialQuantity(1024, '改修資材')).toEqual({ fixed: 0, choice: 3 });
+        expect(materialQuantity(1121, '改修資材')).toEqual({ fixed: 0, choice: 8 });
+        expect(materialQuantity(1146, '高速建造材')).toEqual({ fixed: 0, choice: 27 });
+        expect(materialQuantity(1147, '高速建造材')).toEqual({ fixed: 0, choice: 70 });
+    });
 });
 
 describe('資材收入：清單', () => {

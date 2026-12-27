@@ -987,6 +987,10 @@
     "name": "Frontline Aircraft Carrier Houshou Kai Ni, Begin Exercises!",
     "detail": "Secure 5 S-Rank victories in Exercises within the same day using Houshou Kai Ni (Sen) as flagship, 3 DD and up to 2 additional ships."
   },
+  "361": {
+    "name": "[End-Of-Year] Maritime Escort Force, Special Exercises!",
+    "detail": "Equip the Fleet 1 flagship with Emergency Repair Personnel in slots 1 and 2, then secure 4 A-Rank+ victories in Exercises within the same day using Fleet 1 with a CVL and at least 4 DD, OR at least 2 DE (both Repair Personnel are consumed and must be unlocked)."
+  },
   "362": {
     "name": "Annual DesDiv 11 Exercises - April",
     "detail": "Secure 4 A-Rank+ victories in Exercises within the same day using Fubuki, Shirayuki, Hatsuyuki, Miyuki and up to 2 additional ships."
@@ -2403,6 +2407,10 @@
     "name": "DesDiv 32 Fujinami Kai Ni, Escort Choukai!",
     "detail": "Sortie Fujinami Kai Ni as flagship, Choukai, any one of DesDiv 32 (Tamanami, Suzunami, Hayanami, Hamanami), and up to 3 additional ships to [W2-4], [W2-5], [W7-2-M] and [W5-5]. S-Rank each boss node."
   },
+  "1024": {
+    "name": "[End-Of-Year] General Cleaning Unit, Maritime Combat Patrol!",
+    "detail": "Sortie Akebono or Tsushima as flagship with at least 3 DD or at least 2 DE (flagship included) to [W1-3], [W1-5], [W2-1] and [W3-1]. S-Rank each boss node."
+  },
   "1025": {
     "name": "Elite DesDiv 11 Shirayuki Kai Ni, Weigh Anchor!",
     "detail": "Sortie Shirayuki Kai Ni as flagship, a Fubuki-class DD and up to 4 additional ships to [W2-3], [W2-5], [W4-3] and [W5-3]. S-Rank each boss node."
@@ -2567,6 +2575,10 @@
     "name": "Annual Land Base Fighter - December",
     "detail": "Have three Type 0 Fighter Model 21, three Type 0 Fighter Model 52 and 1800 Bauxite. Scrap 4 Fighters, 4 Dive Bombers and 4 Torpedo Bombers."
   },
+  "1121": {
+    "name": "[End-Of-Year] Naval District General Cleaning! Happy New Year!",
+    "detail": "Have 8 Type 96 Fighters, 6 Type 94 Depth Charge Projectors and 2026 Fuel. Scrap 12 Small Caliber Main Guns, 12 Medium Caliber Main Guns and 12 Recon Seaplanes."
+  },
   "1123": {
     "name": "Annual Reconnaissance Seaplane - January",
     "detail": "Have two New Model Aviation Armament Materials, two Skilled Crew Members, 35 Development Materials and 950 Bauxite. Set Tone Kai Ni or Yura Kai Ni as secretary with a ★max Type 0 Reconnaissance Seaplane in her first slot. Scrap two Type 97 Torpedo Bomber (931 Air Group)."
@@ -2638,6 +2650,14 @@
   "1145": {
     "name": "I-Go Submarine Equipment Expansion",
     "detail": "Have 4 Type 93 Passive Sonars, a New Model Aviation Armament Material, 60 Development Materials and a New Model Armament Material. Set a SS(V) as secretary with a ★4+ Type 0 Reconnaissance Seaplane in her first slot. Scrap 8 Type 0 Reconnaissance Seaplanes and 15 Torpedoes."
+  },
+  "1146": {
+    "name": "[End-Of-Year] Extended Cleaning & Special Resource Export I",
+    "detail": "Have 6 Type 3 Depth Charge Projectors, 26 Furniture Boxes (Medium) and 2026 Steel. Scrap 9 Dive Bombers, 9 Torpedo Bombers and 18 Torpedoes."
+  },
+  "1147": {
+    "name": "[End-Of-Year] Extended Cleaning & Special Resource Export II",
+    "detail": "Have 6 Type 13 Air Radars, 6 Type 22 Surface Radars and 2026 Ammo. Scrap 8 Large Caliber Main Guns, 16 Medium Caliber Main Guns and 20 Recon Seaplanes."
   },
   "1148": {
     "name": "Increased Deployment of Type 94 Anti-Aircraft Fire Director",
@@ -2714,5 +2734,9 @@
   "1172": {
     "name": "[Torpedo Enhancement Arsenal] Strengthening Night Assault Equipment [I]",
     "detail": "Have 60 Development Materials, 2 New Model Armament Materials and 2 Arsenal Resources. Equip your flagship with 61cm Quintuple (Oxygen) Torpedo Mounts (any improvement level) in slots 1 and 2 and a ★max 61cm Quadruple (Oxygen) Torpedo Mount in slot 3. Scrap 10 61cm Quadruple Torpedo Mounts."
+  },
+  "1173": {
+    "name": "[Torpedo Enhancement Arsenal] Strengthening Night Assault Equipment [II]",
+    "detail": "Set Fubuki Kai San Go (Type 6) as Fleet 1 flagship with an unlocked ★max 61cm Quadruple (Oxygen) Torpedo Mount Late Model in slot 1 (it is converted). Scrap 8 61cm Quadruple Torpedo Mounts and 8 61cm Quadruple (Oxygen) Torpedo Mounts. Have 88 Development Materials, 4 New Model Armament Materials and 4 Arsenal Resources."
   }
 }

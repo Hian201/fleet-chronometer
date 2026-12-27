@@ -164,7 +164,7 @@ def other_prerequisites() -> dict[int, set[int]]:
     return result
 
 
-KC3_TRANSLATIONS_COMMIT = 'd25141c9b02288711d47839c5ec6bf1c9b3d7462'
+KC3_TRANSLATIONS_COMMIT = '3db6d8fa03c1f236f73e6beb84cac8df27e43409'
 KC3_QUESTS = Path(__file__).with_name('.cache') / f'kc3-quests-jp-{KC3_TRANSLATIONS_COMMIT[:12]}.json'
 
 
@@ -351,7 +351,8 @@ OFFICIAL_WINDOWS: dict[int, tuple[str, str | None]] = {
     **{no: ('2026-10-14', '2026-11-11') for no in (359, 984, 985, 986, 987, 1002, 1038, 1039, 1040, 1119, 1171)},
     **{no: ('2026-11-11', '2026-12-18') for no in (381, 386)},
     **{no: ('2026-11-24', '2026-12-18') for no in (369, 866, 867, 868, 1110, 1144)},
-    **{no: ('2026-12-18', None) for no in (962, 963, 964, 965)},
+    **{no: ('2026-12-18', '2026-12-27') for no in (962, 963, 964, 965)},
+    **{no: ('2026-12-27', None) for no in (361, 1024, 1121, 1146, 1147)},
 }
 IMPL_DATE = re.compile(r'(20\d\d)\s*(\d{1,2})/(\d{1,2})')
 
@@ -389,6 +390,7 @@ VERIFIED_RELEASE_DATE_OVERRIDES: dict[int, str] = {
     979: '2026-04-24',
     1009: '2026-04-24',
     1011: '2026-04-07',
+    1024: '2026-12-27',
     1032: '2026-05-29',
     1043: '2026-03-13',
     1046: '2026-05-01',
@@ -400,6 +402,7 @@ VERIFIED_RELEASE_DATE_OVERRIDES: dict[int, str] = {
     1165: '2026-04-07',
     1168: '2026-05-01',
     1169: '2026-05-01',
+    1173: '2026-12-27',
 }
 
 

@@ -263,6 +263,23 @@ describe('GameState 串接', () => {
         expect(s.quests_().find(q => q.no === 1172)?.tracking?.prep?.ready).toBe(true);
     });
 
+    it('F145（1173）：吹雪改三護(六式) 旗艦、第 1 格後期型 ★max 未鎖定、資材與兩款魚雷廢棄', () => {
+        const def = questPrepDef(1173)!;
+        const okSlots = [{ mst: 286, level: 10, alv: 0 }];
+        const okItems = new Map([[94, 4], [104, 4]]);
+        const okMats = [0, 0, 0, 0, 0, 0, 88, 0];
+        const ready = (over: Parameters<typeof facts>[0]) =>
+            checkPrep(def, facts({ fleets: [fleetOf([{ ids: [1040, 1035] }]), fleetOf([]), fleetOf([]), fleetOf([])], secretarySlots: okSlots, materials: okMats, useItems: okItems, ...over })).ready;
+        expect(ready({})).toBe(true);
+        expect(ready({ fleets: [fleetOf([{ ids: [1035] }]), fleetOf([]), fleetOf([]), fleetOf([])] })).toBe(false);
+        expect(ready({ secretarySlots: [{ mst: 286, level: 9, alv: 0 }] })).toBe(false);
+        expect(ready({ secretarySlots: [{ mst: 286, level: 10, alv: 0, locked: true }] })).toBe(false);
+        expect(ready({ materials: [0, 0, 0, 0, 0, 0, 87, 0] })).toBe(false);
+        expect(ready({ useItems: new Map([[94, 3], [104, 4]]) })).toBe(false);
+        expect(def.gate).toBe(true);
+        expect(questGoalFor(1173, undefined)!.subgoals.map(sub => [sub.slotitemId, sub.required])).toEqual([[[14], 8], [[15], 8]]);
+    });
+
     it('318 補強增設格：採計未鎖定增設格戰鬥糧食、鎖定標示 locked、資料缺失為 null；不影響既有任務', () => {
         const def318 = questPrepDef(318)!;
         const ration = { mst: 145, level: 0, alv: 0 };

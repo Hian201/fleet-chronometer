@@ -406,11 +406,18 @@ describe('任務前置的逐條證據', () => {
         expect(bq9.remarks.map(edge => edge.no)).toEqual([206]);
     });
 
-    it('人工裁決：2412B7 ← 海上護衛部隊 特別演習！＋鎮守府大掃除！良いお年を！', () => {
-        const relation = questRelation(990);
-        expect(relation.prerequisites).toEqual([361, 1121]);
-        expect(relation.operator).toBe('all');
-        expect(relation.remarks.map(edge => edge.no)).toEqual([910]);
+    it('2026 年末年始任務：361 → 1024、1121 → 1146 → 1147，不接往年的 990；1172 → 1173 另有未確認條件', () => {
+        expect(questRelation(1024).prerequisites).toEqual([361]);
+        expect(questRelation(1146).prerequisites).toEqual([1121]);
+        expect(questRelation(1147).prerequisites).toEqual([1146]);
+        const torpedo = questRelation(1173);
+        expect(torpedo.prerequisites).toEqual([1172]);
+        expect(torpedo.conditionUnknown).toBe(true);
+        const model = buildQuestFlow(new GameState());
+        expect(model.byNo.get(361)?.postrequisiteNos).toEqual([1024]);
+        expect(model.byNo.get(1121)?.postrequisiteNos).toEqual([1146]);
+        expect(model.byNo.get(1146)?.postrequisiteNos).toEqual([1147]);
+        expect(questRelation(990).prerequisites).toEqual([]);
     });
 
     it('人工裁決：2603D1 的觸發條件在 2026-04-07 維護時更新，依日期取對應前置', () => {
