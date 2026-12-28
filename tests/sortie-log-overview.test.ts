@@ -586,3 +586,37 @@ describe('出擊帳單', () => {
         expect(billSummaryHtml([], [], label)).toContain(t('ov.sbSumNone'));
     });
 });
+
+describe('戰鬥封包欄位不得變成 HTML', () => {
+    // 匯入與備份還原都把封包原樣放進 db.replays，所以每個欄位都可能是任意字串。
+    const PWN = '"><img data-pwn=1>';
+    const pathsOf = (value: any, path = '', out = new Set<string>()): Set<string> => {
+        if (value && typeof value === 'object') {
+            for (const key of Object.keys(value)) pathsOf(value[key], `${path}.${Array.isArray(value) ? '*' : key}`, out);
+        } else out.add(path);
+        return out;
+    };
+    const poison = (value: any, target: string, path = ''): any => {
+        if (!value || typeof value !== 'object') return path === target ? PWN : value;
+        if (Array.isArray(value)) return value.map(item => poison(item, target, `${path}.*`));
+        return Object.fromEntries(Object.entries(value).map(([key, item]) => [key, poison(item, target, `${path}.${key}`)]));
+    };
+
+    it('逐一把每個欄位換成惡意字串，摺疊列、展開內容與戰鬥紀錄都不多出標籤', () => {
+        const base = replay();
+        const targets = pathsOf(base.battles);
+        expect(targets.size).toBeGreaterThan(100);
+        const leaked: string[] = [];
+        for (const target of targets) {
+            if (target === '.*.node') continue; // 節點編號在匯入與還原時都已驗證為整數
+            const dirty: ReplayRow = { ...base, battles: poison(base.battles, target) };
+            const detail = buildSortieDetail(rows(), dirty);
+            const entry: Entry = {
+                key: 500, nth: 1, ts: base.ts, map: '61-3', world: 61, mapnum: 3, event: true, rows: rows(), replay: dirty,
+            };
+            const html = headHtml(entry, state, true) + detailHtml(detail, dirty, state) + battleLogHtml(detail, state);
+            if (html.includes('<img data-pwn')) leaked.push(target);
+        }
+        expect(leaked).toEqual([]);
+    });
+});

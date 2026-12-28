@@ -462,8 +462,9 @@ function searchLabel(v: number | undefined): string {
 /** 我方 vs 敵方的艦載機增減（KC3Kai 的「友方／深海方」兩欄）。 */
 function planeTable(b: BattleInfoView): string {
     const p = b.planes;
+    // 匯入與還原的戰鬥封包原樣保存、不驗每個欄位的型別，型別上的 number 實際可能是字串，顯示前一律跳脫。
     const cell = (v: { count: number; lost: number }) =>
-        `<span class="sl-pl">${v.count - v.lost}<i>/${v.count}</i>${v.lost > 0 ? `<b>-${v.lost}</b>` : ''}</span>`;
+        `<span class="sl-pl">${v.count - v.lost}<i>/${esc(String(v.count))}</i>${v.lost > 0 ? `<b>-${esc(String(v.lost))}</b>` : ''}</span>`;
     if (p.playerFighter.count + p.playerBomber.count + p.enemyFighter.count + p.enemyBomber.count === 0) return '';
     return `<div class="sl-planes">
         <span class="sl-dim">${esc(t('sortie.ourSide'))}</span>
@@ -483,7 +484,7 @@ function nodeLbas(waves: LbasWave[], state: SectionContext['state']): string {
             `<span class="sl-gear" title="${esc(state.gearName(p.mst))}">${gearIconHtml(state.gearIconId(p.mst), state.gearName(p.mst))}<i class="sl-cnt">${p.count}</i></span>`).join('');
         return `<div class="sl-line">
             <span class="sl-tag">${esc(t('ov.slBaseN', { n: w.baseId }))}</span>
-            ${w.seiku !== null ? `<span class="sl-seiku sk-${w.seiku}">${esc(seikuLabel(w.seiku))}</span>` : ''}
+            ${w.seiku !== null ? `<span class="sl-seiku sk-${esc(String(w.seiku))}">${esc(seikuLabel(w.seiku))}</span>` : ''}
             <span class="sl-gears">${planes}</span>
             <span class="sl-dim">${esc(t('ov.slPlaneLoss', { lost: w.fLost, total: w.fCount, elost: w.eLost, etotal: w.eCount }))}</span>
         </div>`;
@@ -572,7 +573,7 @@ function nodeCard(detail: SortieDetail, n: NodeDetail, state: SectionContext['st
                 <span class="sl-pill raid"${cellTip}><span class="sl-pill-node">${esc(label)}</span></span>
                 <span class="sl-tag alt raid">${alertIcon()}${esc(t('history.raid'))}</span>
                 ${kindTag(n)}
-                ${n.seiku !== null ? `<span class="sl-seiku sk-${n.seiku}">${esc(seikuLabel(n.seiku))}</span>` : ''}
+                ${n.seiku !== null ? `<span class="sl-seiku sk-${esc(String(n.seiku))}">${esc(seikuLabel(n.seiku))}</span>` : ''}
                 <span class="grow"></span>
                 <span class="sl-dim">${esc(airRaidLostKindLabel(n.raidLostKind))}</span>
             </div>
@@ -616,7 +617,7 @@ function nodeCard(detail: SortieDetail, n: NodeDetail, state: SectionContext['st
                 ${n.boss ? `<span class="sl-tag boss">${esc(t('sortie.boss'))}</span>` : ''}
                 ${kindTag(n)}
                 ${n.night ? `<span class="sl-tag">${esc(t('sortie.midnight'))}</span>` : ''}
-                ${seiku !== null ? `<span class="sl-seiku sk-${seiku}">${esc(seikuLabel(seiku))}</span>` : ''}
+                ${seiku !== null ? `<span class="sl-seiku sk-${esc(String(seiku))}">${esc(seikuLabel(seiku))}</span>` : ''}
                 ${n.support ? `<span class="sl-tag alt" title="${esc(t('ov.expedDeck', { n: n.support.deckId }))}">${esc(t('ov.slSupport'))}</span>` : ''}
                 ${n.lbas.length ? `<span class="sl-tag alt">${esc(t('ov.slLbasWaves', { n: n.lbas.length }))}</span>` : ''}
                 <span class="grow"></span>
@@ -675,7 +676,7 @@ function hpClass(view: BattleHpView | null | undefined): string {
 
 function hpCell(view: BattleHpView | null | undefined): string {
     if (!view) return `<span class="sl-bhp unknown">—</span>`;
-    return `<span class="sl-bhp ${hpClass(view)}">${Math.max(0, view.hp)}/${view.maxHp}</span>`;
+    return `<span class="sl-bhp ${hpClass(view)}">${Math.max(0, view.hp)}/${esc(String(view.maxHp))}</span>`;
 }
 
 function snapshotTotal(snapshot: BattleHpSnapshot, side: 'player' | 'enemy'): string {
