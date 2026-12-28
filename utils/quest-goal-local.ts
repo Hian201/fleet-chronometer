@@ -16,6 +16,8 @@ export interface LocalQuestGoal {
     basis: readonly string[];
     /** 撰寫日期（YYYY-MM-DD）。 */
     written: string;
+    /** 領取當下還要維持編成與裝備的任務：計數已滿、伺服器未達成時不判為多算。 */
+    claimCheck?: true;
     /** 與 QUEST_GOAL_RAW 相同格式的條件。 */
     goal: Record<string, unknown>;
 }
@@ -171,20 +173,24 @@ export const QUEST_GOAL_LOCAL: Readonly<Record<number, LocalQuestGoal>> = {
         goal: { type: 106, destory_item: { slotitemId: [125], required: 3, init: 0 } },
     },
     // 2026 年末年始期間限定任務（12/27 實裝）：來源條件表收錄前自行撰寫；活動結束後刪除。
-    // 旗艦前兩格的應急修理要員只在達成領獎前需要，不列入每場計數條件。
+    // 旗艦前兩格的應急修理要員不列入每場計數條件，但領取當下編成與要員都要維持，否則伺服器退回 80%（claimCheck）。
+    // 任務原文只寫「軽空母級」；秋津丸等三艘依 KC3 日文備註補註。KC3 英文表另列しまね丸，只有英文表一處，不計。
     361: {
         title: '【年末年始】海上護衛部隊 特別演習！',
         basis: [
             '任務說明原文（開發者備份 questSeen，2026-12-27）',
             'EO V2 QuestTrackersV2 與兩份攻略頁交叉核對（海防艦 2 隻以上的編成不需輕空母）',
+            'KC3Kai kc3-translations master（2026-12-28）：軽空母級含あきつ丸 161、山汐丸 900、熊野丸 943',
         ],
-        written: '2026-12-27',
+        written: '2026-12-28',
+        claimCheck: true,
         goal: {
             resetInterval: 1,
             practice_win_a: {
                 deck: 1,
                 fleetAny: [
                     { escortshiptype: [[[7], 1], [[2], 4]] },
+                    { escortshipId: [[[161, 900, 943], 1]], escortshiptype: [[[2], 4]] },
                     { escortshiptype: [[[1], 2]] },
                 ],
                 required: 4,
@@ -192,25 +198,26 @@ export const QUEST_GOAL_LOCAL: Readonly<Record<number, LocalQuestGoal>> = {
             },
         },
     },
-    // 旗艦與隨伴條件各自獨立，可交叉組合（曙＋海防艦、對馬＋驅逐艦）。勝利等級採達成者記載的 S 勝；單靠 A 勝的結果尚無實測。
+    // 旗艦綁定對應艦種，不可交叉組合：曙＋驅逐 ≥ 3 或 對馬＋海防 ≥ 2（12/28 ぜかまし留言三筆 1-5 曙＋海防×3 未計入實測，與 EO V2 一致）。
+    // 勝利等級為 S 勝（12/28 ぜかまし留言 2-1 A 勝不計、S 勝跳 80% 排除實測，及達成者截圖確認）。
     1024: {
         title: '【年末年始】大掃除部隊、海上戦闘哨戒！',
         basis: [
             '任務說明原文（開發者備份 questSeen，2026-12-27）',
-            '達成者記載「1-3、1-5、2-1、3-1 S勝x1」（2026-12-27），與 EO V2 QuestTrackersV2 一致',
+            '達成者記載「1-3、1-5、2-1、3-1 S勝x1」（2026-12-27），與 EO V2 QuestTrackersV2 及ぜかまし 12/28 A 勝排除實測一致',
+            'ぜかまし 12/28 留言區三筆 1-5「曙旗艦＋海防×3」未計入實測（不可交叉組合），與 EO V2 一致',
             'samples/start2-master.json（曙 15、対馬 540）',
         ],
-        written: '2026-12-27',
+        written: '2026-12-28',
         goal: {
             fuzzy: true,
             ...Object.fromEntries([13, 15, 21, 31].map(area => [
                 `battle_boss_win_rank_s@${area}`,
                 {
                     maparea: [area],
-                    flagshipId: [15, 540],
                     fleetAny: [
-                        { escortshiptype: [[[2], 3]] },
-                        { escortshiptype: [[[1], 2]] },
+                        { flagshipId: [15], escortshiptype: [[[2], 3]] },
+                        { flagshipId: [540], escortshiptype: [[[1], 2]] },
                     ],
                     required: 1,
                     init: 0,

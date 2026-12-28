@@ -42,6 +42,8 @@ describe('制空線', () => {
     it('期間限定掉落補充表：寫入 Boss 點，艦名搜尋找得到', () => {
         expect(ROUTE_NODES['3-3'].M.limited).toContain(999); // Eidsvold
         expect(findDrops('Eidsvold').find(match => match.id === 999)?.hits).toContainEqual({ map: '3-3', node: 'M', limited: true });
+        expect(ROUTE_NODES['4-5'].T.limited).toContain(1055); // Béarn
+        expect(findDrops('Béarn').find(match => match.id === 1055)?.hits).toContainEqual({ map: '4-5', node: 'T', limited: true });
     });
 
     it('節點取各編成最高的敵制空值；沒有敵機的點為 null', () => {

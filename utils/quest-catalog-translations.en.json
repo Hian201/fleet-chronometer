@@ -989,7 +989,7 @@
   },
   "361": {
     "name": "[End-Of-Year] Maritime Escort Force, Special Exercises!",
-    "detail": "Equip the Fleet 1 flagship with Emergency Repair Personnel in slots 1 and 2, then secure 4 A-Rank+ victories in Exercises within the same day using Fleet 1 with a CVL and at least 4 DD, OR at least 2 DE (both Repair Personnel are consumed and must be unlocked)."
+    "detail": "Equip the Fleet 1 flagship with Emergency Repair Personnel in slots 1 and 2, then secure 4 A-Rank+ victories in Exercises within the same day using Fleet 1 with a CVL and at least 4 DD, OR at least 2 DE. (Note: Akitsu Maru, Yamashio Maru and Kumano Maru also count as a CVL. Both Repair Personnel must be unlocked and are consumed; keep the fleet and equipment in place when claiming.)"
   },
   "362": {
     "name": "Annual DesDiv 11 Exercises - April",
@@ -2409,7 +2409,7 @@
   },
   "1024": {
     "name": "[End-Of-Year] General Cleaning Unit, Maritime Combat Patrol!",
-    "detail": "Sortie Akebono or Tsushima as flagship with at least 3 DD or at least 2 DE (flagship included) to [W1-3], [W1-5], [W2-1] and [W3-1]. S-Rank each boss node."
+    "detail": "Sortie Akebono or Tsushima as flagship with at least 3 DD or at least 2 DE (flagship included) to patrol [W1-3], [W1-5], [W2-1] and [W3-1]. (Note: S-Rank each boss node once. Akebono needs the DDs and Tsushima needs the DEs; they cannot be mixed.)"
   },
   "1025": {
     "name": "Elite DesDiv 11 Shirayuki Kai Ni, Weigh Anchor!",

@@ -329,7 +329,7 @@ export class QuestTracker {
         const previous = record.server.at(-1);
         const sameDay = def?.resetInterval !== 1 || !previous || questDay(previous.ts) === questDay(ts);
         if (previous && sameDay && previous.flag === flag && previous.done === done && previous.local === (local?.count ?? null)) return;
-        // 裝備準備類：計數已滿而伺服器未達成是正常的（尚待裝備、持有條件或伺服器確認），
+        // 裝備準備類與領取時要維持編成的任務：計數已滿而伺服器未達成是正常的（尚待編成、裝備、持有條件或伺服器確認），
         // 採獨立 pendingPrep 狀態：不判多算，亦不構成 isVerified() 的驗證證據。
         const prepExtra = this.questPrepHasExtra(no);
         record.server.push({
@@ -337,7 +337,7 @@ export class QuestTracker {
             local: local?.count ?? null,
             target: local?.target ?? null,
             status: !local ? null
-                : prepExtra && !done && local.count >= local.target ? 'pendingPrep'
+                : (prepExtra || def?.claimCheck) && !done && local.count >= local.target ? 'pendingPrep'
                     : compareWithServer(local.count, local.target, flag, done, local.single && !prepExtra, no),
         });
         if (record.server.length > QUEST_SERVER_CAP) record.server.splice(0, record.server.length - QUEST_SERVER_CAP);

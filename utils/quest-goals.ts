@@ -83,6 +83,8 @@ export interface QuestGoalDef {
     subgoals: GoalSubgoal[];
     /** 所有子目標的事件與篩選欄位都認得，且事件已支援。 */
     supported: boolean;
+    /** 領取當下還要維持編成與裝備（見 LocalQuestGoal.claimCheck）。 */
+    claimCheck?: true;
 }
 
 const FLEET_BRANCH_KEYS: readonly (keyof FleetBranch)[] = [
@@ -160,7 +162,7 @@ export function localQuestGoalDef(no: number): QuestGoalDef | null {
     const local = QUEST_GOAL_LOCAL[no];
     if (!local) return null;
     let def = localCache.get(no);
-    if (!def) { def = parseGoalDef(no, local.goal); localCache.set(no, def); }
+    if (!def) { def = { ...parseGoalDef(no, local.goal), ...(local.claimCheck ? { claimCheck: true } : {}) }; localCache.set(no, def); }
     return def;
 }
 

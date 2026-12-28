@@ -277,11 +277,13 @@ def extract_drops(map_key: str, page: str, nodes: dict, names: dict[str, int], p
                 bucket.extend(i for i in ids if i not in bucket)
 
 
-# 海域頁「ドロップ」表尚未收錄、但 wikiwiki 期間限定邂逅整理已列明節點的限定掉落（艦名以空白分隔）。
+# 海域頁「ドロップ」表尚未收錄、但社群整理已列明節點的限定掉落（艦名以空白分隔）。
 # - 3-3 Eidsvold（2026/12/18～，開發者提供的 wikiwiki 截圖，2026-12-19）：12/27 公告只寫鎮守府海域的 Xmas 邂逅結束，是否一併結束待確認。
+# - 4-5 Béarn（2026/12/18～，ぜかまし「通常海域の期間限定ドロップ」2026-12-21 確認列為 T 點 Boss）：12/28 仍有維護後的邂逅回報。
 # 海域頁收錄後重跑會與表內藍字合併去重；活動結束、海域頁撤下後一併刪除這裡的條目。
 SUPPLEMENTAL_LIMITED: dict[str, dict[str, str]] = {
     '3-3': {'M': 'Eidsvold'},
+    '4-5': {'T': 'Béarn'},
 }
 
 

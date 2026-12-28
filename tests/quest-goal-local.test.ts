@@ -212,23 +212,29 @@ describe('已查證的換日與指定艦資料修正', () => {
 });
 
 describe('2026 年末年始任務本機條件', () => {
-    const fleetOf = (entries: Array<[id: number, stype: number]>): FleetFacts => ({
-        countsAs: entries.map(([id]) => [id]),
+    const fleetOf = (entries: Array<[id: number, stype: number]>, countsAs?: number[][]): FleetFacts => ({
+        countsAs: countsAs ?? entries.map(([id]) => [id]),
         stype: entries.map(([, stype]) => stype),
         ctype: entries.map(() => 0),
     });
-    const ships = (stype: number, count: number): Array<[number, number]> => Array.from({ length: count }, (_, i) => [900 + i, stype]);
+    const ships = (stype: number, count: number): Array<[number, number]> => Array.from({ length: count }, (_, i) => [9000 + i, stype]);
 
-    it('#361：第一艦隊 A 勝計入；輕空母 1＋驅逐 4 或海防艦 2（不需輕空母）；每日 05:00 JST 歸零', () => {
+    it('#361：第一艦隊 A 勝計入；輕空母級（含秋津丸／山汐丸／熊野丸）1＋驅逐 4 或海防艦 2；每日 05:00 JST 歸零', () => {
         const def = localQuestGoalDef(361)!;
         expect(def.resetInterval).toBe(1);
         expect(def.subgoals).toHaveLength(1);
         expect(def.subgoals[0]).toMatchObject({ event: 'practice_win_a', required: 4 });
         const cvl = fleetOf([[1, 7], ...ships(2, 4)]);
         const escorts = fleetOf([[1, 9], ...ships(1, 2)]);
+        const akitsu = fleetOf([[161, 17], ...ships(2, 4)]);
+        const yamashioKai = fleetOf([[717, 22], ...ships(2, 4)], [[717, 900], ...ships(2, 4).map(([id]) => [id])]);
+        const kumanoMaru = fleetOf([[943, 17], ...ships(2, 4)]);
         const counted = (rank: string, fleet: FleetFacts, deck = 1) => judgePracticeGoals(def, [0], rank, { ...fleet, deck })?.counted;
         expect(counted('A', cvl)).toEqual([0]);
         expect(counted('S', escorts)).toEqual([0]);
+        expect(counted('A', akitsu)).toEqual([0]);
+        expect(counted('A', yamashioKai)).toEqual([0]);
+        expect(counted('A', kumanoMaru)).toEqual([0]);
         expect(counted('B', cvl)).toEqual([]);
         expect(counted('A', cvl, 2)).toEqual([]);
         expect(counted('A', fleetOf([[1, 7], ...ships(2, 3)]))).toEqual([]);
@@ -236,15 +242,17 @@ describe('2026 年末年始任務本機條件', () => {
         expect(counted('A', fleetOf([[1, 7], ...ships(1, 1)]))).toEqual([]);
     });
 
-    it('#1024：旗艦曙或對馬，驅逐 3 或海防艦 2（含旗艦，可交叉）；四海域 Boss S 勝各自累計', () => {
+    it('#1024：旗艦曙＋驅逐 3 或旗艦對馬＋海防艦 2（不可交叉）；四海域 Boss S 勝各自累計', () => {
         const def = localQuestGoalDef(1024)!;
         const judge = (maparea: number, fleet: FleetFacts, rank = 'S', boss = true) =>
             judgeBattleGoals(def, [0, 0, 0, 0], { maparea, mapcell: 1, boss, rank, fleet })?.counted;
         const akebono = fleetOf([[15, 2], ...ships(2, 2)]);
         [13, 15, 21, 31].forEach((area, index) => expect(judge(area, akebono)).toEqual([index]));
         expect(judge(13, fleetOf([[540, 1], ...ships(1, 1)]))).toEqual([0]);
-        expect(judge(13, fleetOf([[15, 2], ...ships(1, 2)]))).toEqual([0]);
-        expect(judge(13, fleetOf([[540, 1], ...ships(2, 3)]))).toEqual([0]);
+        // 不可交叉組合：曙＋海防 2／3、對馬＋驅逐 3 皆不計
+        expect(judge(15, fleetOf([[15, 2], ...ships(1, 2)]))).toEqual([]);
+        expect(judge(15, fleetOf([[15, 2], ...ships(1, 3)]))).toEqual([]);
+        expect(judge(13, fleetOf([[540, 1], ...ships(2, 3)]))).toEqual([]);
         expect(judge(13, akebono, 'A')).toEqual([]);
         expect(judge(13, akebono, 'S', false)).toEqual([]);
         expect(judge(14, akebono)).toBeUndefined();

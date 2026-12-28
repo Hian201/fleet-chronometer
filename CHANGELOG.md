@@ -8,7 +8,7 @@ Changes for each Chrome Web Store release. While a version is in store review, i
 - Improved Backup & Restore for cross-browser and multi-device handoff: added a standalone `Download Viewer (viewer.html)` button under File export / import (works without File System Access API), disabled regular import with a persistent notice when local data already exists, and added `Replace Local Data` with a side-by-side comparison dialog, older/smaller backup warning, automatic pre-replace safety backup download (`kanmusu-before-replace-*.json`), and single-transaction atomic replacement.
 - Updated the 2026 Christmas quest prerequisites and tracking: `#964` (2612B3) now requires daily `#226` in addition to `#963`, `#962` (2612B1) counts boss A-rank or higher (others remain boss S-rank), and tentative prerequisite notes were updated for `#963` and `#1054`.
 - Added the 2026 year-end limited quests (exercise `#361`, sortie `#1024`, arsenal `#1121` / `#1146` / `#1147`) and the permanent arsenal quest `#1173` (F145), with titles, prerequisites, rewards and text in all three languages. `#361` and `#1024` track progress, and `#1173` checks the equipment and materials you need to prepare.
-- Closed the 2026 Christmas quests (ended 2026-12-27) and removed the Christmas limited drops of 1-1 to 1-4 from Normal Map Routes.
+- Closed the 2026 Christmas quests (ended 2026-12-27) and removed the Christmas limited drops of 1-1 to 1-4 from Normal Map Routes. Added Béarn at the 4-5 boss node.
 - Fixed a blank card in the panel's list of enemy fleets met at a node: drops imported from CSV carry no enemy data and are no longer counted as an enemy fleet.
 
 ## [1.1.1.4] - 2026-12-19

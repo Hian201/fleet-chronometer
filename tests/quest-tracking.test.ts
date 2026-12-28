@@ -677,6 +677,19 @@ describe('GameState：任務判定與伺服器對照', () => {
         expect(detailAfter.tier).toBe('unchecked');
     });
 
+    it('361 領取時要維持編成：4 勝後伺服器退回 80% 記為 pendingPrep，不判需重核', () => {
+        const s = stateWithFleet([540, 1, 2]);
+        const day = Date.UTC(2026, 11, 28, 3);
+        const q361 = { api_no: 361, api_state: 2, api_title: '【年末年始】海上護衛部隊 特別演習！', api_detail: '…', api_progress_flag: 0 };
+        s.questTracking.clear();
+        questlist(s, [q361], day);
+        s.questTracking.get(361)!.goalCounts = [4];
+        questlist(s, [{ ...q361, api_progress_flag: 2 }], day + 1_000);
+        const detail = s.questTrackingDetail(361, day + 1_000)!;
+        expect(detail.latestServer).toMatchObject({ local: 4, status: 'pendingPrep' });
+        expect(detail.recheck).toBe(false);
+    });
+
     it('艦隊缺一艘資料（含缺失旗艦）與空槽區分：演習與出擊均判 fleetUnknown、條件核對回傳空列', () => {
         const s = stateWithFleet([1034, 69, 674, 1, 2]); // 正常五艘（第 6 槽 -1 空槽）
         questlist(s, [
