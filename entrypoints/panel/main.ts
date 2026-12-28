@@ -70,6 +70,7 @@ import { currentSeasonRange, latestSeason, onSeasonEndChange, SAURY_ITEM, saveIn
 import { catchAlertQueryFrom, catchAlertsToFire, loadCatchAlertFired, loadCatchAlertRule, saveCatchAlertFired } from '@/utils/catch-alert';
 import { replyWhenSettled } from '@/utils/runtime-reply';
 import { downloadBlob } from '@/utils/download';
+import { setHtml } from '@/utils/safe-html';
 const $ = (id: string) => document.getElementById(id)!;
 const headerEl = $('header'), noticeEl = $('notice'), tabsEl = $('tabs'), generalEl = $('tab-general'), activityEl = $('tab-activity'),
     log = $('log'), fleetnavEl = $('fleetnav'), fleetsEl = $('fleets'), airBasesEl = $('air-bases'),
@@ -314,14 +315,14 @@ function setNotice(kind: NoticeKind, text = '', hint = '') {
         : kind === 'skipped' ? skippedDetail() : '';
     if (kind === 'none') {
         noticeEl.hidden = true;
-        noticeEl.innerHTML = '';
+        setHtml(noticeEl, '');
         return;
     }
     noticeEl.hidden = false;
     noticeEl.className = kind === 'fatal' || kind === 'capture' ? 'err' : '';
-    noticeEl.innerHTML = `<span class="grow">${esc(text)}${hint ? ` ${esc(hint)}` : ''}</span>` +
+    setHtml(noticeEl, `<span class="grow">${esc(text)}${hint ? ` ${esc(hint)}` : ''}</span>` +
         (kind === 'fatal' ? `<button data-reload="1">${esc(t('panel.reload'))}</button>` : '') +
-        (kind === 'skipped' ? `<button data-dismiss-skips="1">${esc(t('panel.dismiss'))}</button>` : '');
+        (kind === 'skipped' ? `<button data-dismiss-skips="1">${esc(t('panel.dismiss'))}</button>` : ''));
 }
 function applyCaptureHealth(value: unknown) {
     const next = parseCaptureHealthSummary(value);
@@ -398,7 +399,7 @@ function renderHeader() {
             ? (active.id === 'points' ? '#points' : active.dataset.photo ? '[data-photo]' : null)
             : null;
         lastHeaderHtml = html;
-        headerEl.innerHTML = html;
+        setHtml(headerEl, html);
         if (focusSel) headerEl.querySelector<HTMLElement>(focusSel)?.focus();
     }
     fitHeader();
@@ -438,13 +439,13 @@ function renderTabs() {
     const on = (name: typeof tab) => (tab === name && !trayOpen ? 'on' : '');
     // 演習從遊戲的出擊選單進入，本輪剩餘場數的閒置圓點掛在出擊分頁（不可考時不標）。
     const practiceLeft = idleMarks(state, Date.now()).practice;
-    tabsEl.innerHTML = `
+    setHtml(tabsEl, `
       <button data-t="general" class="${on('general')}">${t('tab.general')}</button>
       <button data-t="sortie" class="${on('sortie')}">${idleLabelHtml(t('tab.sortie'), practiceLeft ? t('idle.practice', { n: practiceLeft }) : null)}</button>
       <button data-t="exped" class="${on('exped')}">${t('tab.exped')}</button>
       <button data-t="factory" class="${on('factory')}">${t('tab.factory')}</button>
       <button data-t="order" class="${on('order')}">${t('tab.order')}</button>
-      ${activityBtn}`;
+      ${activityBtn}`);
 }
 // 切換分頁的共用函式（manual=true 代表使用者手動點選，會暫停自動切換）
 function setTab(next: typeof tab, manual: boolean) {
@@ -664,8 +665,7 @@ function renderFleetNav() {
     const combinedTitle = state.combinedFlag
         ? `${t(`fleet.combinedType.${state.combinedFlag}`)}\n${t('fleet.combinedTitle')}`
         : t('fleet.combinedTitle');
-    fleetnavEl.innerHTML =
-        names.map((n, i) => {
+    setHtml(fleetnavEl, names.map((n, i) => {
             const visible = !showLbas && view.includes(i);
             const marks = fleetOpsMarks(all[i], i + 1);
             // 大破／未補給只以編成編號的紅框提醒，故目前正在顯示的艦隊也要保留紅框；
@@ -681,7 +681,7 @@ function renderFleetNav() {
         `<button data-combined="1" class="${!showLbas && isCombinedView() ? 'on' : ''}" title="${esc(combinedTitle)}">${combinedLabel}</button>` +
         // 疲勞（中隊 cond）與未補給（機數耗損）是兩種不同的提醒，各走各的 class：
         // 前者染文字與外框（分黃/紅兩段），後者維持既有的紅框。兩者可同時成立。
-        `<span class="grow"></span><button data-lbas="1" class="${[showLbas ? 'on' : '', lbasNeedsAttention() ? 'attn' : '', lbasCond ? `cond-${lbasCond}` : ''].filter(Boolean).join(' ')}" ${state.airBases.size === 0 ? `title="${esc(t('lbas.selectAreaFirst'))}"` : ''}>${t('lbas.button')}</button>`;
+        `<span class="grow"></span><button data-lbas="1" class="${[showLbas ? 'on' : '', lbasNeedsAttention() ? 'attn' : '', lbasCond ? `cond-${lbasCond}` : ''].filter(Boolean).join(' ')}" ${state.airBases.size === 0 ? `title="${esc(t('lbas.selectAreaFirst'))}"` : ''}>${t('lbas.button')}</button>`);
 }
 fleetnavEl.addEventListener('click', e => {
     const b = (e.target as HTMLElement).closest('button');
@@ -935,7 +935,7 @@ function renderExped() {
     // 時間都在選項文字裡，不重建的話整個下拉會停在切換前的語言）。
     if (expedSel.options.length === 0 || expedSelLang !== getLang()) {
         if (cat.length === 0) {
-            expedCheckEl.innerHTML = `<div class="empty">${t('exped.masterNotLoaded')}</div>`;
+            setHtml(expedCheckEl, `<div class="empty">${t('exped.masterNotLoaded')}</div>`);
             return;
         }
         let area = -1, html = '';
@@ -950,7 +950,7 @@ function renderExped() {
             const timeStr = m.time ? ` (${Math.floor(m.time / 60)}:${String(m.time % 60).padStart(2, '0')})` : '';
             html += `<option value="${m.id}">[${esc(m.dispNo)}] ${esc(expedDisplayName(m.id, m.name))}${timeStr}</option>`;
         }
-        expedSel.innerHTML = html + '</optgroup>';
+        setHtml(expedSel, html + '</optgroup>');
         expedSelLang = getLang();
         // 重建會把選取洗掉：把使用者目前選的遠征選回來，不要因為換語言就跳回第一項。
         if (expedId !== null && expedSel.querySelector(`option[value="${expedId}"]`)) {
@@ -1077,7 +1077,7 @@ function renderExped() {
             ${renderTier(t('exped.gsThreshold'), gsRows)}
         </div>`;
 
-    expedCheckEl.innerHTML = yieldGridHtml + conditionsHtml;
+    setHtml(expedCheckEl, yieldGridHtml + conditionsHtml);
 }
 expedSel.addEventListener('change', () => {
     expedId = Number(expedSel.value);
@@ -1182,7 +1182,7 @@ function renderCombinedFleets() {
         // 不佔版面。出擊中的完整大破警告本來就在出擊分頁，不靠這顆徽章。
         return `<section class="fleet compact">${f.ships.map(s => compactShipRow(s, undefined, i + 1)).join('')}</section>`;
     }).join('');
-    fleetsEl.innerHTML = `<div class="combined-wrap">${totalHead}<div class="c-fleet-row">${cols}</div></div>`;
+    setHtml(fleetsEl, `<div class="combined-wrap">${totalHead}<div class="c-fleet-row">${cols}</div></div>`);
 }
 function renderFleets() {
     if (isCombinedView()) { renderCombinedFleets(); return; }
@@ -1191,7 +1191,7 @@ function renderFleets() {
     // 行數／高度——若只算目前顯示的艦隊，切換單隊↔聯合檢視時列高會跳動。
     // 只算一般槽：打洞格已獨立成列尾固定位置（見 shipRow 的 exChip），不佔左側裝備流。
     const maxSlots = FLEET_REGULAR_SLOTS;
-    fleetsEl.innerHTML = [...view].sort((a, b) => a - b).map(i => {
+    setHtml(fleetsEl, [...view].sort((a, b) => a - b).map(i => {
         const f = all[i];
         if (!f) return '';
         const sum = state.fleetSummary(i, cn);
@@ -1204,7 +1204,7 @@ function renderFleets() {
           </div>` : '';
         const fleetClass = `${f.ships.length === 6 ? ' fleet-six' : ''}${f.ships.length >= 7 ? ' fleet-seven' : ''}${ops ? ' fleet-ops' : ' fleet-no-ops'}`;
         return `<section class="fleet${fleetClass}">${summary}${f.ships.map((s, idx) => shipRow(s, maxSlots, repairMarks(idx, rep, mor), i + 1)).join('')}</section>`;
-    }).join('');
+    }).join(''));
 }
 fleetsEl.addEventListener('change', e => {
     const sel = (e.target as HTMLElement).closest('select.cn') as HTMLSelectElement | null;
@@ -1272,7 +1272,7 @@ function condMarkHtml(
 function renderAirBases() {
     const bases = state.airBases_();
     if (bases.length === 0) {
-        airBasesEl.innerHTML = `<div class="empty">${t('lbas.noData')}</div>`;
+        setHtml(airBasesEl, `<div class="empty">${t('lbas.noData')}</div>`);
         return;
     }
     const areas = [...new Set(bases.map(b => b.areaId))].sort((a, b) => b - a);
@@ -1332,7 +1332,7 @@ function renderAirBases() {
         }
         html += '</div></div>';
     }
-    airBasesEl.innerHTML = html;
+    setHtml(airBasesEl, html);
 }
 airBasesEl.addEventListener('click', e => {
     const b = (e.target as HTMLElement).closest('button');
@@ -1486,7 +1486,7 @@ function syncEncounterDom(sortieEl: HTMLElement, previous: HTMLElement | null) {
         .finally(() => {
             if (encounterLoadingKey === key) encounterLoadingKey = null;
             const target = document.querySelector<HTMLElement>(`#battle-content .s-encounters[data-enc-key="${CSS.escape(key)}"]`);
-            if (target && encounterCache?.key === key) target.innerHTML = encounterCache.html;
+            if (target && encounterCache?.key === key) setHtml(target, encounterCache.html);
         });
 }
 
@@ -1502,8 +1502,8 @@ function renderSortie() {
     if (!sortie && !(practice && info)) {
         renderedBattleEngagementId = null;
         openTacticalCard = null;
-        sortieEl.innerHTML = practiceListHtml(rows, idleMarks(state, now).practice, formatTime(nextPracticeReset(now), false),
-            rows ? state.practiceList_()?.createKind ?? null : null);
+        setHtml(sortieEl, practiceListHtml(rows, idleMarks(state, now).practice, formatTime(nextPracticeReset(now), false),
+            rows ? state.practiceList_()?.createKind ?? null : null));
         return;
     }
     // 以 GameState 的交戰識別值判斷是否仍在同一場交戰：同場原地修補 DOM，保留既有的戰術卡
@@ -1527,7 +1527,7 @@ function renderSortie() {
     if (!info) openTacticalCard = null;
     const previousEncounters = sortieEl.querySelector<HTMLElement>('.s-encounters[data-enc-key]');
     if (!sameEngagement || !patchSortieInPlace(sortieEl, html)) {
-        sortieEl.innerHTML = html;
+        setHtml(sortieEl, html);
     }
     syncEncounterDom(sortieEl, previousEncounters);
     renderedBattleEngagementId = engagementId;
@@ -1605,7 +1605,7 @@ async function renderWanted() {
         <button data-clear="1">${t('wanted.clearAll')}</button>
       </div>` : '';
     const skipped = wantedSkipped ? `<div class="wanted-foot warn">${esc(t('wanted.limitHit'))}</div>` : '';
-    wantedEl.innerHTML = (list || `<div class="empty">${t('wanted.empty')}</div>`) + skipped + foot;
+    setHtml(wantedEl, (list || `<div class="empty">${t('wanted.empty')}</div>`) + skipped + foot);
 }
 /** 按鈕短暫顯示結果文字後復原（複製成功／原始事件已不在／複製失敗共用）。 */
 // 連點時原標籤只在第一次記下、計時器重設，暫態文字不會被當成原標籤存回去。
@@ -1691,12 +1691,12 @@ function updateTimingCount() {
 }
 function mountTiming() {
     if (!isDebugUiEnabled()) return;
-    timingEl.innerHTML = `
+    setHtml(timingEl, `
       <div class="wanted-foot">
         <span class="grow timing-count"></span>
         <button data-timing="copy" title="${esc(t('timing.copyTitle'))}">${esc(t('timing.copy'))}</button>
         <button data-timing="reset">${esc(t('timing.reset'))}</button>
-      </div>`;
+      </div>`);
     updateTimingCount();
 }
 function relabelTiming() {
@@ -1811,7 +1811,7 @@ function renderFactoryLive() {
             <span class="badge">${k.state === 3 ? t('kdock.complete') : fmt(k.completeAt)}</span>
           </div>`).join('') + '</div>';
     }
-    facLiveEl.innerHTML = live || `<div class="empty">${t('factory.noLive')}</div>`;
+    setHtml(facLiveEl, live || `<div class="empty">${t('factory.noLive')}</div>`);
 }
 // 歷史紀錄清單（開發/建造/改修）已移至「鎮守府情報總括」分頁（讀 db.factory）；
 // 面板只留這份「當下」看板（renderFactoryLive：最新開發/改修結果＋建造中渠倒數）。

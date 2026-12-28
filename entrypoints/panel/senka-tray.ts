@@ -14,6 +14,7 @@ import {
     type SenkaMonthView, type SenkaObservedSummary,
 } from '@/utils/senka-view';
 import { getLang, tFor } from '@/utils/ui-i18n';
+import { setHtml } from '@/utils/safe-html';
 
 export type SenkaTrayFocusTarget = 'points' | 'close';
 
@@ -200,7 +201,7 @@ export function mountSenkaTray(deps: SenkaTrayDeps): SenkaTrayController {
     function render() {
         if (!open) return;
         const keepCloseFocus = root.ownerDocument.activeElement?.id === 'senka-close';
-        root.innerHTML = senkaTrayInnerHtml(summary, getLang(), { loading, error });
+        setHtml(root, senkaTrayInnerHtml(summary, getLang(), { loading, error }));
         if (keepCloseFocus) root.querySelector<HTMLElement>('#senka-close')?.focus();
     }
 

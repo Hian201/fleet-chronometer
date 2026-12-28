@@ -47,11 +47,18 @@ queued or stored. Private windows are disabled with `incognito: "not_allowed"`.
 See “Firefox package” in `README.md`. Node.js 26, then `npm ci` and
 `npm run build-for-amo`. Output: `.output/firefox-mv3`.
 
-## Linter warnings
+## HTML insertion
 
-The `innerHTML` / `insertAdjacentHTML` warnings come from the extension's own
-templates. Text from game responses and imported files is escaped with `esc()`
-before it is inserted. No remote code is loaded, and there is no `eval`.
+The extension pages build their UI from HTML templates. Text from game responses
+and imported files is escaped with `esc()`. The panel and overview insert the
+result only through `utils/safe-html.ts`, which parses it with `DOMParser` and
+removes scripts, event handler attributes, frames, unsafe links and remote
+images. `tests/safe-html.test.ts` covers this. The two exceptions are a fixed
+template in `entrypoints/theater.content.ts` and the downloadable offline viewer
+(`entrypoints/overview/viewer-html.ts`), which escapes its own values. No remote
+code is loaded, and there is no `eval`.
+
+## Linter warnings
 
 The Android warning can be ignored: the add-on is for desktop only.
 

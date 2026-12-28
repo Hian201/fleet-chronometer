@@ -6,6 +6,7 @@ import { gearMatchesQuery, shipMatchesQuery } from '@/utils/name-search';
 import {
     dateEnd, dateStart, esc, fmtTs, loadJsonPrefs, paginate, parseColumnIds, parsePageSize, saveJsonPrefs,
 } from '../lib';
+import { insertHtml, setHtml } from '@/utils/safe-html';
 
 const PREFS_KEY = 'kc-dev-log-view';
 type ColumnId = 'time' | 'result' | 'fuel' | 'ammo' | 'steel' | 'bauxite' | 'devmat' | 'secretary';
@@ -173,7 +174,7 @@ export const devLogSection: OverviewSection = {
         const deletes = new Set<number>();
         const recipes = new Map<number, number[]>();
         let originals = new Map<number, number[]>();
-        el.innerHTML = `<div class="vl"><div class="ov-toolbar vl-bar">
+        setHtml(el, `<div class="vl"><div class="ov-toolbar vl-bar">
             <span class="vl-count"></span>
             <input class="rs-search vl-secretary" type="search" autocomplete="off" list="vl-secretaries" placeholder="${esc(t('ov.buildFilterSecretary'))}">
             <input class="rs-search vl-result-filter" type="search" autocomplete="off" list="vl-results" placeholder="${esc(t('ov.devFilterResult'))}">
@@ -185,7 +186,7 @@ export const devLogSection: OverviewSection = {
             <button type="button" class="ov-btn vl-edit-toggle" aria-pressed="false" hidden>${esc(t('ov.devEdit'))}</button>
             <details class="rs-colmenu vl-colmenu"><summary class="ov-btn">${esc(t('ov.devColumns'))}</summary>
                 <div class="rs-colbox">${COLUMNS.map(column => `<label class="eo-chip"><input type="checkbox" class="vl-col" value="${column.id}" ${prefs.cols.includes(column.id) ? 'checked' : ''}>${esc(t(column.labelKey))}</label>`).join('')}</div>
-            </details></div><p class="vl-edit-hint" hidden>${esc(t('ov.devEditHint'))}</p><div class="vl-body"><div class="ov-empty">${esc(t('ov.loading'))}</div></div><div class="rs-pager vl-pager" hidden></div></div>`;
+            </details></div><p class="vl-edit-hint" hidden>${esc(t('ov.devEditHint'))}</p><div class="vl-body"><div class="ov-empty">${esc(t('ov.loading'))}</div></div><div class="rs-pager vl-pager" hidden></div></div>`);
         const body = el.querySelector<HTMLElement>('.vl-body')!;
         const count = el.querySelector<HTMLElement>('.vl-count')!;
         const pager = el.querySelector<HTMLElement>('.vl-pager')!;
@@ -231,10 +232,10 @@ export const devLogSection: OverviewSection = {
             const p = paginate(filtered, prefs.size, page);
             page = p.page;
             count.textContent = t('ov.devCount', { n: filtered.length });
-            body.innerHTML = p.rows.length
+            setHtml(body, p.rows.length
                 ? devLogTableHtml(p.rows, cols, ctx, editing ? { deletes, recipes } : undefined)
-                : `<div class="ov-empty">${esc(t('factory.none'))}</div>`;
-            pager.innerHTML = p.pageCount > 1 ? `<button type="button" class="ov-btn vl-page" data-page="prev" ${page <= 1 ? 'disabled' : ''}>‹</button><span class="rs-pageno">${esc(t('ov.rsPageOf', { page, pages: p.pageCount }))}</span><button type="button" class="ov-btn vl-page" data-page="next" ${page >= p.pageCount ? 'disabled' : ''}>›</button>` : '';
+                : `<div class="ov-empty">${esc(t('factory.none'))}</div>`);
+            setHtml(pager, p.pageCount > 1 ? `<button type="button" class="ov-btn vl-page" data-page="prev" ${page <= 1 ? 'disabled' : ''}>‹</button><span class="rs-pageno">${esc(t('ov.rsPageOf', { page, pages: p.pageCount }))}</span><button type="button" class="ov-btn vl-page" data-page="next" ${page >= p.pageCount ? 'disabled' : ''}>›</button>` : '');
             pager.hidden = p.pageCount <= 1;
             syncEditBar();
         };
@@ -243,8 +244,8 @@ export const devLogSection: OverviewSection = {
             load((await db.factory.where('kind').equals('develop').toArray()).reverse());
             const options = (names: string[]) => [...new Set(names.filter(Boolean))]
                 .map(name => `<option value="${esc(name)}"></option>`).join('');
-            secretaryFilter.insertAdjacentHTML('afterend', `<datalist id="vl-secretaries">${options(rows.map(row => ctx.state.shipName(row.secretary)))}</datalist>`);
-            resultFilter.insertAdjacentHTML('afterend', `<datalist id="vl-results">${options(rows.map(row => resultName(row, ctx)))}</datalist>`);
+            insertHtml(secretaryFilter, 'afterend', `<datalist id="vl-secretaries">${options(rows.map(row => ctx.state.shipName(row.secretary)))}</datalist>`);
+            insertHtml(resultFilter, 'afterend', `<datalist id="vl-results">${options(rows.map(row => resultName(row, ctx)))}</datalist>`);
             draw();
             const changed = () => { page = 1; draw(); };
             [secretaryFilter, resultFilter, fromFilter, toFilter].forEach(input => input.addEventListener('input', changed));
@@ -309,6 +310,6 @@ export const devLogSection: OverviewSection = {
                     draw();
                 }
             });
-        } catch (error) { count.textContent = ''; body.innerHTML = `<div class="ov-empty">${esc(String(error))}</div>`; }
+        } catch (error) { count.textContent = ''; setHtml(body, `<div class="ov-empty">${esc(String(error))}</div>`); }
     },
 };

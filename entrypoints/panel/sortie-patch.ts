@@ -2,6 +2,7 @@
 // 沿 DOM 樹自動比對，不寫死版面選擇器清單；不含戰術卡觸發鈕的子樹直接替換，
 // 已存在的戰術卡 host（[data-tac-toggle]＋.s-tac-card）保留節點本體只更新內容，
 // 讓瀏覽器原生維持 :hover、.tac-dismissed、捲動位置與焦點。
+import { setHtml } from '../../utils/safe-html';
 
 function directChild(el: Element, match: (child: Element) => boolean): HTMLElement | null {
     for (const child of el.children) {
@@ -30,7 +31,7 @@ export function patchTacticalHost(oldHost: HTMLElement, newHost: HTMLElement): b
     }
     const nextAria = newBtn.getAttribute('aria-label') ?? '';
     if (oldBtn.getAttribute('aria-label') !== nextAria) oldBtn.setAttribute('aria-label', nextAria);
-    if (oldBtn.innerHTML !== newBtn.innerHTML) oldBtn.innerHTML = newBtn.innerHTML;
+    if (oldBtn.innerHTML !== newBtn.innerHTML) setHtml(oldBtn, newBtn.innerHTML);
     const nextCardAria = newCard.getAttribute('aria-label') ?? '';
     if (oldCard.getAttribute('aria-label') !== nextCardAria) oldCard.setAttribute('aria-label', nextCardAria);
     const oldHead = directChild(oldCard, c => c.classList.contains('s-tac-head'));
@@ -39,7 +40,7 @@ export function patchTacticalHost(oldHost: HTMLElement, newHost: HTMLElement): b
         const oldHeadL = directChild(oldHead, c => c.classList.contains('s-tac-head-l'));
         const newHeadL = directChild(newHead, c => c.classList.contains('s-tac-head-l'));
         if (oldHeadL && newHeadL && oldHeadL.innerHTML !== newHeadL.innerHTML) {
-            oldHeadL.innerHTML = newHeadL.innerHTML;
+            setHtml(oldHeadL, newHeadL.innerHTML);
         }
         const oldKpis = directChild(oldHead, c => c.classList.contains('s-tac-kpis'));
         const newKpis = directChild(newHead, c => c.classList.contains('s-tac-kpis'));
@@ -53,7 +54,7 @@ export function patchTacticalHost(oldHost: HTMLElement, newHost: HTMLElement): b
                 for (const el of [...oldKpis.children]) if (el !== oldClose) el.remove();
                 for (const el of [...newKpis.children]) if (el !== newClose) oldKpis.insertBefore(el, oldClose);
             } else {
-                oldKpis.innerHTML = newKpis.innerHTML;
+                setHtml(oldKpis, newKpis.innerHTML);
             }
         }
     }
@@ -61,7 +62,7 @@ export function patchTacticalHost(oldHost: HTMLElement, newHost: HTMLElement): b
     const newBody = directChild(newCard, c => c.classList.contains('s-tac-body'));
     if (oldBody && newBody) {
         if (oldBody.className !== newBody.className) oldBody.className = newBody.className;
-        if (oldBody.innerHTML !== newBody.innerHTML) oldBody.innerHTML = newBody.innerHTML;
+        if (oldBody.innerHTML !== newBody.innerHTML) setHtml(oldBody, newBody.innerHTML);
     }
     return true;
 }
@@ -93,7 +94,7 @@ export function patchSortieInPlace(sortieEl: HTMLElement, html: string): boolean
     const cur = sortieEl.firstElementChild as HTMLElement | null;
     if (!cur || !cur.classList.contains('sortie-container')) return false;
     const holder = sortieEl.ownerDocument.createElement('div');
-    holder.innerHTML = html;
+    setHtml(holder, html);
     const next = holder.firstElementChild as HTMLElement | null;
     if (!next || !next.classList.contains('sortie-container')) return false;
     return patchElementTree(cur, next);

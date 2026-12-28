@@ -31,6 +31,7 @@ import { loadSauryMarks, SAURY_CHAINS, saveSauryMarks, sauryNeed, type SauryNeed
 import { getLang, t } from '@/utils/ui-i18n';
 import { dateEnd, dateStart, esc, eventDisplayName, fmtShortTs, fmtTs, toDateInputValue } from '../lib';
 import type { OverviewSection, SectionContext } from './types';
+import { setHtml } from '@/utils/safe-html';
 
 /** 秋刀魚（useitem 68）。 */
 export const DEFAULT_CATCH_ITEM = 68;
@@ -339,7 +340,7 @@ export const itemCatchSection: OverviewSection = {
         listeners = new AbortController();
         const { signal } = listeners;
         // 先畫殼、綁事件，再讀 IndexedDB；讀取被阻塞時也不留白。
-        el.innerHTML = `<div class="ic">
+        setHtml(el, `<div class="ic">
             <div class="ov-toolbar dl-bar ic-bar">
                 <label class="rs-inline"><span>${esc(t('ov.icSeason'))}</span><select class="ic-season">${[...CATCH_SEASONS].reverse().map(sn =>
                     `<option value="${esc(sn.id)}">${esc(t('ov.icSeasonOpt', { year: sn.id }))}</option>`).join('')}<option value="">${esc(t('ov.icSeasonAll'))}</option></select></label>
@@ -411,7 +412,7 @@ export const itemCatchSection: OverviewSection = {
                     </details>
                 </aside>
             </div>
-        </div>`;
+        </div>`);
 
         const itemSel = el.querySelector<HTMLSelectElement>('.ic-item')!;
         const fromInput = el.querySelector<HTMLInputElement>('.ic-from')!;
@@ -540,8 +541,8 @@ export const itemCatchSection: OverviewSection = {
             if (catchOn) footNote.before(excluded);
             else hero.before(excluded);
             const mapSep = getLang() === 'en' ? ', ' : '、';
-            excluded.innerHTML = maps.length
-                ? `${esc(t(key, { maps: maps.join(mapSep) }))} <a href="#/sortie-log">${esc(t('ov.icExcludedLink'))}</a>` : '';
+            setHtml(excluded, maps.length
+                ? `${esc(t(key, { maps: maps.join(mapSep) }))} <a href="#/sortie-log">${esc(t('ov.icExcludedLink'))}</a>` : '');
         };
         drawExcluded();
         const onExcludeChange = () => {
@@ -564,8 +565,8 @@ export const itemCatchSection: OverviewSection = {
             const sorted = [...ids].sort((a, b) => a - b);
             if (sorted.join() === itemKey) return;
             itemKey = sorted.join();
-            itemSel.innerHTML = sorted.map(id =>
-                `<option value="${id}"${id === itemId ? ' selected' : ''}>${esc(itemName(id))}</option>`).join('');
+            setHtml(itemSel, sorted.map(id =>
+                `<option value="${id}"${id === itemId ? ' selected' : ''}>${esc(itemName(id))}</option>`).join(''));
         };
 
         // 提醒進度與徽章只看「現在」：歷史檢視（選了截止日）或載入範圍晚於時窗起點時不標。
@@ -653,7 +654,7 @@ export const itemCatchSection: OverviewSection = {
             const rawMarks = loadSauryMarks(season.id);
             if (chainSeason !== season.id) {
                 chainSeason = season.id;
-                chainBody.innerHTML = chainBodyHtml(steps, rawMarks);
+                setHtml(chainBody, chainBodyHtml(steps, rawMarks));
             }
             const model = buildQuestFlow(ctx.state, new Set(readQuestFlowBackupPrefs().manualComplete));
             const range = currentSeasonRange(season);
@@ -751,14 +752,14 @@ export const itemCatchSection: OverviewSection = {
             if (!chainInfo) {
                 const chip = (label: string, value: string, tip?: string) =>
                     `<span class="ic-chip"${tip ? ` title="${esc(tip)}"` : ''}><span class="ic-chip-label">${esc(label)}</span>${value}</span>`;
-                hero.innerHTML = `<div class="ic-summary">${[
+                setHtml(hero, `<div class="ic-summary">${[
                     chip(t('ov.icCaught'), `<b>${num(stats.caught)}</b>`, t('ov.icCaughtTip')),
                     scHtml ? chip(t('ov.icSeasonRange'), scHtml, t('ov.icSeasonRangeTip')) : '',
                     chip(t('ov.icHeld'), held === null ? esc(t('ov.dropUnknown')) : `<b>${num(held)}</b>`),
                     chip(t('ov.icObserved'), obsText),
                     stats.firstCatchTs === null ? '' : chip(t('ov.icFirstCatch'), esc(sameYear ? fmtShortTs(stats.firstCatchTs) : fmtTs(stats.firstCatchTs))),
                     stats.unknown ? chip(t('ov.icColUnknown'), num(stats.unknown), t('ov.icColUnknownTip')) : '',
-                ].join('')}</div>`;
+                ].join('')}</div>`);
                 return;
             }
 
@@ -784,7 +785,7 @@ export const itemCatchSection: OverviewSection = {
                 return { fish: s.fish, pct, cls, edgeCls };
             });
 
-            hero.innerHTML = `
+            setHtml(hero, `
                 <div class="ic-hero-top">
                     <div class="ic-hero-main">
                         <span class="ic-kpi">${kpiHtml}</span>
@@ -804,13 +805,13 @@ export const itemCatchSection: OverviewSection = {
                     <div class="ic-ticks-labels">
                         ${ticks.map(tk => `<span class="ic-tick-lbl ${tk.cls}${tk.edgeCls}" style="left:${tk.pct}%">${esc(t('ov.icTickHold', { n: tk.fish }))}</span>`).join('')}
                     </div>
-                </div>`;
+                </div>`);
         };
 
         const drawCandidates = (likely: Record<string, CatchGroundScope> | undefined, areas: readonly AreaCatchStat[]) => {
             const entries = Object.entries(likely ?? {});
             candidates.hidden = !entries.length;
-            if (!entries.length) { candidates.innerHTML = ''; return; }
+            if (!entries.length) { setHtml(candidates, ''); return; }
             const visited = new Set(areas.flatMap(a => a.maps.map(m => m.map)));
             const nodeSep = getLang() === 'en' ? ', ' : '・';
             const mapSep = getLang() === 'en' ? ', ' : '、';
@@ -830,7 +831,7 @@ export const itemCatchSection: OverviewSection = {
                     `<span class="ic-cand-pill" title="${esc(formatGround(map, scope))}">${esc(map)}</span>`).join('')}</div>`
                 : '';
             const allText = entries.map(([map, scope]) => `<span class="ic-nowrap">${esc(formatGround(map, scope))}</span>`).join(mapSep);
-            candidates.innerHTML = `${pillsHtml}<details class="ic-cand-all"><summary>${esc(t('ov.icCandAllSummary', { n: entries.length }))}</summary><p class="ic-cand-list">${allText}</p></details>`;
+            setHtml(candidates, `${pillsHtml}<details class="ic-cand-all"><summary>${esc(t('ov.icCandAllSummary', { n: entries.length }))}</summary><p class="ic-cand-list">${allText}</p></details>`);
         };
 
         const draw = () => {
@@ -855,7 +856,7 @@ export const itemCatchSection: OverviewSection = {
             toggleAllBtn.hidden = !stats.areas.length;
 
             if (!stats.areas.length) {
-                body.innerHTML = `<div class="ov-empty">${esc(t('ov.icNone'))}</div>`;
+                setHtml(body, `<div class="ov-empty">${esc(t('ov.icNone'))}</div>`);
                 return;
             }
             const open = new Set([...body.querySelectorAll<HTMLDetailsElement>('details[open]')].map(d => d.dataset.key!));
@@ -876,8 +877,8 @@ export const itemCatchSection: OverviewSection = {
                 ? new Map([...wMap].filter(([, n]) => n >= alertRule!.count))
                 : new Map();
             const historical = to !== null && to < now;
-            body.innerHTML = (stats.caught ? '' : `<p class="ov-note dim">${esc(t('ov.icNoCatch', { item: itemName(itemId) }))}</p>`)
-                + statsHtml(stats.areas, ctx, open, new Set(rows.filter(r => !r.catchOnly).map(r => r.ts)), hits, wMap, alertRule, sortMode, now, historical, sameYear);
+            setHtml(body, (stats.caught ? '' : `<p class="ov-note dim">${esc(t('ov.icNoCatch', { item: itemName(itemId) }))}</p>`)
+                + statsHtml(stats.areas, ctx, open, new Set(rows.filter(r => !r.catchOnly).map(r => r.ts)), hits, wMap, alertRule, sortMode, now, historical, sameYear));
         };
 
         for (const btn of sortBtns) {
@@ -951,7 +952,7 @@ export const itemCatchSection: OverviewSection = {
                 draw();
             } catch (error) {
                 if (token !== query) return;
-                body.innerHTML = `<div class="ov-empty">${esc(t('ov.loadFailed', { msg: String((error as Error)?.message ?? error) }))}</div>`;
+                setHtml(body, `<div class="ov-empty">${esc(t('ov.loadFailed', { msg: String((error as Error)?.message ?? error) }))}</div>`);
             }
         };
 

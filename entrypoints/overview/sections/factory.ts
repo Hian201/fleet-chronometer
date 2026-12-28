@@ -17,6 +17,7 @@ import { devLogSection } from './dev-log';
 import { CALC_SHORTCUT_EVENT, improvePlanSection } from './improve-plan';
 import { AKASHI_CALC_GEAR_EVENT, akashiCalcSection } from './akashi-calc';
 import { remodelLogSection } from './remodel-log';
+import { setHtml } from '@/utils/safe-html';
 
 export const FACTORY_SECTION_ID = 'factory';
 export const FACTORY_PREFS_KEY = 'kc-factory-view';
@@ -53,8 +54,8 @@ export const factorySection: OverviewSection = {
     async render(el, ctx: SectionContext) {
         let active = resolveFactorySub(hashParams().get('sub'),
             loadJsonPrefs<unknown>(FACTORY_PREFS_KEY, null, raw => raw));
-        el.innerHTML = `<div class="fa"><nav class="fa-nav" role="tablist" aria-label="${esc(t('ov.factory'))}">${factoryNavHtml(active)}</nav>${FACTORY_SUBS.map(sub =>
-            `<div class="fa-page" id="fa-page-${sub.key}" role="tabpanel" aria-labelledby="fa-tab-${sub.key}" hidden></div>`).join('')}</div>`;
+        setHtml(el, `<div class="fa"><nav class="fa-nav" role="tablist" aria-label="${esc(t('ov.factory'))}">${factoryNavHtml(active)}</nav>${FACTORY_SUBS.map(sub =>
+            `<div class="fa-page" id="fa-page-${sub.key}" role="tabpanel" aria-labelledby="fa-tab-${sub.key}" hidden></div>`).join('')}</div>`);
         const rendered = new Map<FactorySub, Promise<void>>();
         // 子頁自己的 render 例外只影響該子頁，顯示原因而不是留白。
         const open = (key: FactorySub) => {
@@ -63,7 +64,7 @@ export const factorySection: OverviewSection = {
             const sub = FACTORY_SUBS.find(item => item.key === key)!;
             const job = Promise.resolve().then(() => sub.section.render(host, ctx)).catch(error => {
                 console.error(`[overview] 工廠子頁 ${key} render 失敗`, error);
-                host.innerHTML = `<div class="ov-empty">${esc(t('ov.loadFailed', { msg: String((error as Error)?.message ?? error) }))}</div>`;
+                setHtml(host, `<div class="ov-empty">${esc(t('ov.loadFailed', { msg: String((error as Error)?.message ?? error) }))}</div>`);
                 // 失敗的子頁不記成已載入：切走再切回會重試。
                 rendered.delete(key);
             });

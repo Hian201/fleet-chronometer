@@ -413,7 +413,8 @@ Dexie 或備份；至少保留一欄，避免使用者把表格變成無內容�
 
 ### 4.2 全量重繪，非局部 diff（現況的結構限制）
 
-`panel/main.ts`、`overview/sections/*.ts` 目前都是整塊 `innerHTML` 替換式渲染。
+`panel/main.ts`、`overview/sections/*.ts` 目前都是整塊替換式渲染，一律經 `utils/safe-html.ts` 的
+`setHtml()`／`insertHtml()` 寫入，不直接指定 `innerHTML`（`tests/safe-html.test.ts` 把關）。
 這個事實限制了動效能做到什麼程度（見 3.3 第 1 點）——**在討論任何「進場/離場轉場」
 「元素從 A 移到 B 的動畫」之前，先確認這塊有沒有變（改成局部 diff）**，否則討論會
 建立在錯誤的前提上。

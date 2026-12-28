@@ -27,6 +27,7 @@ import { fsaSupported, pickBackupDir, savedBackupDir, forgetBackupDir, ensureRw,
 import { viewerHtml } from '../viewer-html';
 import { computePrunableKeys, DEFAULT_RETENTION, type RetentionConfig } from '@/utils/retention';
 import type { GameState } from '@/utils/state';
+import { setHtml } from '@/utils/safe-html';
 
 const RETENTION_CFG_KEY = 'kc-retention-cfg';
 
@@ -72,7 +73,7 @@ export const backupSection: OverviewSection = {
             <p id="backup-folder-status" class="ov-note dim"></p>`
             : `<p class="ov-note dim">${esc(t('ov.backupNoFsa'))}</p>`;
 
-        el.innerHTML = `
+        setHtml(el, `
             <p class="ov-note">${esc(t('ov.backupIntro'))}</p>
             ${folderBlock}
             <h3 class="ov-subhead">${esc(t('ov.backupFileTitle'))}</h3>
@@ -129,7 +130,7 @@ export const backupSection: OverviewSection = {
             <div class="ov-toolbar">
                 <button class="ov-btn danger" id="backup-prune">${esc(t('ov.retPrune'))}</button>
             </div>
-            <p id="backup-retention-status" class="ov-note dim"></p>`;
+            <p id="backup-retention-status" class="ov-note dim"></p>`);
 
         const status = el.querySelector<HTMLElement>('#backup-status')!;
         const importLock = el.querySelector<HTMLElement>('#backup-import-lock')!;

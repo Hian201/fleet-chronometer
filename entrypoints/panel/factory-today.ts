@@ -21,6 +21,7 @@ import {
 } from '@/utils/improve-pins';
 import { gearMatchesQuery } from '@/utils/name-search';
 import { t } from '@/utils/ui-i18n';
+import { setHtml } from '@/utils/safe-html';
 
 /** 右側最多直接顯示幾艘改修秘書艦；其餘只收進 title，列高不因艦名多寡而變。 */
 export const TODAY_HELPER_LIMIT = 3;
@@ -255,18 +256,18 @@ export function mountFactoryTabs(root: HTMLElement, state: GameState, now: () =>
     const paint = (el: HTMLElement, key: keyof typeof painted, html: string) => {
         if (painted[key] === html) return;
         painted[key] = html;
-        el.innerHTML = html;
+        setHtml(el, html);
     };
     const setAttr = (el: HTMLElement, name: string, value: string) => { if (el.getAttribute(name) !== value) el.setAttribute(name, value); };
 
     // 圖示分類列只建一次 10 顆鈕，之後只就地更新數字、停用與選中屬性。
-    catBar.innerHTML = [
+    setHtml(catBar, [
         `<button type="button" class="fac-cat-btn" data-cat="pinned" aria-pressed="false">${pinIconHtml('fac-cat-pin')}<span class="fac-cat-n">0</span></button>`,
         ...AKASHI_CATEGORIES.map(cat => {
             const glyph = cat.icon ? gearIconHtml(cat.icon) : '<span class="fac-cat-glyph" aria-hidden="true">⋯</span>';
             return `<button type="button" class="fac-cat-btn" data-cat="${cat.id}" aria-pressed="false">${glyph}<span class="fac-cat-n">0</span></button>`;
         }),
-    ].join('');
+    ].join(''));
     const catButtons = new Map<string, HTMLButtonElement>(
         [...catBar.querySelectorAll<HTMLButtonElement>('[data-cat]')].map(btn => [btn.dataset.cat!, btn]),
     );

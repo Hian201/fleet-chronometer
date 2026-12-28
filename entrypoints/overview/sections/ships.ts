@@ -35,6 +35,7 @@ import type { Nation } from '../../../utils/ship-nationality';
 import { copyWithFeedback, downloadText, esc, gearIconHtml, loadJsonPrefs, parsePageSize, saveJsonPrefs, toDateInputValue } from '../lib';
 import { bindCsvMenu, csvMenuHtml } from '../csv-menu';
 import { csvCell } from '../../../utils/csv';
+import { insertHtml, setHtml } from '../../../utils/safe-html';
 
 export interface OwnedShipRow extends OwnedShipView {
     obtained?: ShipObtainedRow;
@@ -610,7 +611,7 @@ export const shipsSection: OverviewSection = {
             remodelable: masterId => remodelTargets(ctx.state, masterId).length > 0,
         };
 
-        el.innerHTML = `
+        setHtml(el, `
         <div class="rs">
             <div class="rs-bar">
                 <input class="rs-search" type="search" autocomplete="off" placeholder="${esc(t('ov.shipsSearchPlaceholder'))}">
@@ -678,7 +679,7 @@ export const shipsSection: OverviewSection = {
             <div class="rs-pager"></div>
             <p class="ov-note dim">${esc(t('ov.shipsDateNote'))}</p>
             <p class="rs-status ov-note dim"></p>
-        </div>`;
+        </div>`);
 
         const q = <T extends HTMLElement>(sel: string) => el.querySelector<T>(sel)!;
         const drawerEl = q<HTMLDivElement>('.rs-drawer');
@@ -741,15 +742,15 @@ export const shipsSection: OverviewSection = {
             }
             ctypeListSig = sig;
             if (!matched.length) {
-                ctypeListEl.innerHTML = `<span class="rs-ctype-empty">${esc(t('ov.rsCtypeNoMatch'))}</span>`;
+                setHtml(ctypeListEl, `<span class="rs-ctype-empty">${esc(t('ov.rsCtypeNoMatch'))}</span>`);
                 return;
             }
             const en = getLang() === 'en';
-            ctypeListEl.innerHTML = matched.map(o => {
+            setHtml(ctypeListEl, matched.map(o => {
                 const countTxt = en ? ` (${o.count})` : `（${o.count}）`;
                 const cls = ['eo-chip', o.selected ? 'on' : '', o.count === 0 ? 'zero' : ''].filter(Boolean).join(' ');
                 return `<label class="${cls}"><input type="checkbox" class="rs-ctype-cb" value="${o.ctype}" ${o.selected ? 'checked' : ''}>${esc(o.label)}${countTxt}</label>`;
-            }).join('');
+            }).join(''));
         }
 
         function draw() {
@@ -774,18 +775,18 @@ export const shipsSection: OverviewSection = {
             const active = describeFilter(filter, stypeLabel, tagLabel, classLabel, ctypeCounts);
             badgeEl.textContent = active.length ? String(active.length) : '';
             badgeEl.hidden = !active.length;
-            chipsEl.innerHTML = active.map(a =>
-                `<button type="button" class="rs-chip" data-clear="${esc(a.key)}">${esc(a.label)}<span aria-hidden="true">×</span></button>`).join('');
+            setHtml(chipsEl, active.map(a =>
+                `<button type="button" class="rs-chip" data-clear="${esc(a.key)}">${esc(a.label)}<span aria-hidden="true">×</span></button>`).join(''));
             chipsEl.hidden = !active.length;
 
             summaryEl.textContent = t('ov.rsSummary', {
                 from: p.from, to: p.to, shown: p.total, total: roster.length,
             });
-            tableEl.innerHTML = rosterTableHtml(p.rows, view(), renderCtx);
-            pagerEl.innerHTML = p.pageCount <= 1 ? '' : `
+            setHtml(tableEl, rosterTableHtml(p.rows, view(), renderCtx));
+            setHtml(pagerEl, p.pageCount <= 1 ? '' : `
                 <button type="button" class="ov-btn rs-page" data-page="prev" ${p.page <= 1 ? 'disabled' : ''}>‹</button>
                 <span class="rs-pageno">${t('ov.rsPageOf', { page: p.page, pages: p.pageCount })}</span>
-                <button type="button" class="ov-btn rs-page" data-page="next" ${p.page >= p.pageCount ? 'disabled' : ''}>›</button>`;
+                <button type="button" class="ov-btn rs-page" data-page="next" ${p.page >= p.pageCount ? 'disabled' : ''}>›</button>`);
             pagerEl.hidden = p.pageCount <= 1;
         }
 
@@ -1035,7 +1036,7 @@ export const shipsSection: OverviewSection = {
         try {
             rows = await loadOwnedShipRows(ctx.state);
             if (!rows.length) {
-                tableEl.innerHTML = `<div class="ov-empty">${esc(t('ov.shipsNone'))}</div>`;
+                setHtml(tableEl, `<div class="ov-empty">${esc(t('ov.shipsNone'))}</div>`);
                 return;
             }
             // 目標讀不到只影響「目標」欄的標示（全部顯示為可加入），不擋名冊。
@@ -1046,18 +1047,18 @@ export const shipsSection: OverviewSection = {
             // 艦種／國籍／標籤選項依名冊填充（殼上先留空容器，避免 await 前整區空白）。
             const stypeOps = stypeChipsEl.querySelector('.rs-stype-ops')!;
             for (const id of stypeOptions(roster)) {
-                stypeOps.insertAdjacentHTML('beforebegin',
+                insertHtml(stypeOps, 'beforebegin',
                     `<label class="eo-chip"><input type="checkbox" class="rs-stype" value="${id}">${esc(stypeLabel.get(id) ?? String(id))}</label>`);
             }
-            nationChipsEl.innerHTML = nationOptions(roster).map(o =>
-                `<label class="eo-chip"><input type="checkbox" class="rs-nation" value="${o.nation}">${esc(t(`nation.${o.nation}`))}（${o.count}）</label>`).join('');
-            sallyEl.innerHTML = [`<option value="">${esc(t('ov.spAll'))}</option>`]
+            setHtml(nationChipsEl, nationOptions(roster).map(o =>
+                `<label class="eo-chip"><input type="checkbox" class="rs-nation" value="${o.nation}">${esc(t(`nation.${o.nation}`))}（${o.count}）</label>`).join(''));
+            setHtml(sallyEl, [`<option value="">${esc(t('ov.spAll'))}</option>`]
                 .concat(sallyOptions(roster).map(o =>
                     `<option value="${o.sallyArea}">${esc(o.sallyArea === 0 ? t('ov.spFree') : tagLabel(o.sallyArea))}（${o.count}）</option>`))
-                .join('');
+                .join(''));
             draw();
         } catch (error) {
-            tableEl.innerHTML = `<div class="ov-empty">${esc(t('ov.loadFailed', { msg: String((error as Error)?.message ?? error) }))}</div>`;
+            setHtml(tableEl, `<div class="ov-empty">${esc(t('ov.loadFailed', { msg: String((error as Error)?.message ?? error) }))}</div>`);
         }
     },
 };

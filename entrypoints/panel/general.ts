@@ -19,6 +19,7 @@ import {
 import { fleetSupplyProgress } from '@/utils/cond';
 import { formatTime } from '@/utils/date-format';
 import type { FleetView } from '@/utils/state';
+import { setHtml } from '@/utils/safe-html';
 
 type Page = 'harbor' | 'quests' | 'items';
 // anchor＝泊地修理／給糧：只在有艦隊運作時出現（見 render 的 upkeep）。
@@ -397,7 +398,7 @@ export function mountGeneral(state: GameState, countdown: (time: number) => stri
         const navHtml = inventoryKeys.map(key =>
             `<button type="button" data-inventory="${key}" role="tab" aria-selected="${key === inventory}" tabindex="${key === inventory ? 0 : -1}"><span>${esc(l[key])}</span><span class="capacity matches">${counts.get(key) ?? 0}</span></button>`).join('');
         if (navHtml !== inventoryNavHtml) {
-            inventoryNav.innerHTML = navHtml;
+            setHtml(inventoryNav, navHtml);
             inventoryNavHtml = navHtml;
         }
         const shown = sortPinnedFirst(matches.filter(item => item.inventory === inventory), itemIdentity, pins);
@@ -408,7 +409,7 @@ export function mountGeneral(state: GameState, countdown: (time: number) => stri
         if (signature === itemSignature) return;
         const scrollTop = results.querySelector('.ledger-item-grid')?.scrollTop ?? 0;
         // 「持有量依最近取得的遊戲資料」只放在數量提示，不另佔一列說明。
-        results.innerHTML = shown.length ? `<div class="ledger-item-grid" role="list">${shown.map(item => {
+        setHtml(results, shown.length ? `<div class="ledger-item-grid" role="list">${shown.map(item => {
             const identity = itemIdentity(item);
             const key = item.inventory + ':' + identity;
             const pinned = pins.includes(identity);
@@ -418,7 +419,7 @@ export function mountGeneral(state: GameState, countdown: (time: number) => stri
             const countText = item.count === null ? '—' : item.count.toLocaleString();
             const countLabel = item.count === null ? l.unavailable : item.count.toLocaleString();
             return `<details class="ledger-item-row${pinned ? ' pinned' : ''}" role="listitem" data-item-key="${esc(key)}"${openItems.has(key) ? ' open' : ''}><summary title="${esc(name)}"><span class="name">${pinned ? pinMark(l.pinned) : ''}${esc(name)}</span><span class="count" title="${esc(l.index)}" aria-label="${esc(countLabel)}">${esc(countText)}</span><span class="arrow" aria-hidden="true">›</span></summary><div class="item-detail"><span class="item-detail-label">${esc(l.detail)}</span><span class="item-detail-text">${detail ? esc(detail) : esc(l.detailUnknown)}</span><button type="button" class="item-pin" data-pin-key="${esc(identity)}" aria-pressed="${pinned}">${esc(pinned ? l.unpin : l.pin)}</button></div></details>`;
-        }).join('')}</div>` : `<div class="ledger-item-empty">${esc(inventoryObserved() ? l.none : l.waiting)}</div>`;
+        }).join('')}</div>` : `<div class="ledger-item-empty">${esc(inventoryObserved() ? l.none : l.waiting)}</div>`);
         const grid = results.querySelector('.ledger-item-grid');
         if (grid) grid.scrollTop = scrollTop;
         itemSignature = signature;
@@ -503,14 +504,14 @@ export function mountGeneral(state: GameState, countdown: (time: number) => stri
         const idle = idleMarks(state, nowTs);
         const quests = state.quests_(nowTs);
         const idleTip = (key: 'exped' | 'dock' | 'quests', n: number) => n > 0 ? t('idle.' + key, { n }) : null;
-        nav.innerHTML = (['harbor', 'quests', 'items'] as const).map(key =>
-            `<button type="button" data-page="${key}" role="tab" aria-selected="${key === page}">${idleLabelHtml(l[key], key === 'quests' ? idleTip('quests', idle.quests) : null)}${key === 'quests' ? `<span class="count">${quests.length}</span>` : ''}</button>`).join('');
+        setHtml(nav, (['harbor', 'quests', 'items'] as const).map(key =>
+            `<button type="button" data-page="${key}" role="tab" aria-selected="${key === page}">${idleLabelHtml(l[key], key === 'quests' ? idleTip('quests', idle.quests) : null)}${key === 'quests' ? `<span class="count">${quests.length}</span>` : ''}</button>`).join(''));
         const materialKeys = ['fuel', 'ammo', 'steel', 'bauxite', 'torch', 'drum', 'devmat', 'screw'] as const;
-        byId('resline').innerHTML = materialKeys.map((key, index) => {
+        setHtml(byId('resline'), materialKeys.map((key, index) => {
             const title = t('mat.' + key + '.full');
             const value = state.materials[index];
             return `<span class="ledger-material${index > 3 ? ' secondary' : ''}" title="${esc(title)}" aria-label="${esc(title)} ${value == null ? l.unavailable : value.toLocaleString()}">${matIconHtml(key, title)}<b class="value">${value == null ? '—' : value.toLocaleString()}</b></span>`;
-        }).join('');
+        }).join(''));
         const missions = state.missions();
         const activeDock = state.ndocks();
         const activeBuild = state.kdocks();
@@ -520,11 +521,11 @@ export function mountGeneral(state: GameState, countdown: (time: number) => stri
         const shownOps = OPERATIONS.filter(key => key !== 'anchor' || upkeep.length > 0);
         const groupCounts = { exped: missions.length, dock: activeDock.length, build: activeBuild.length, anchor: upkeep.length };
         operationNav.classList.toggle('has-anchor', upkeep.length > 0);
-        operationNav.innerHTML = shownOps.map(key =>
-            `<button type="button" data-operation="${key}" role="tab" aria-selected="${key === operation}">${idleLabelHtml(l[key], key === 'exped' || key === 'dock' ? idleTip(key, idle[key]) : null)}<span class="count">${groupCounts[key]}</span></button>`).join('');
+        setHtml(operationNav, shownOps.map(key =>
+            `<button type="button" data-operation="${key}" role="tab" aria-selected="${key === operation}">${idleLabelHtml(l[key], key === 'exped' || key === 'dock' ? idleTip(key, idle[key]) : null)}<span class="count">${groupCounts[key]}</span></button>`).join(''));
         const slots = state.ndockSlots();
         const damaged = state.damagedShips();
-        for (const key of OPERATIONS) if (key !== 'dock') byId('heading-' + key).innerHTML = `<strong>${esc(l[key])}</strong>`;
+        for (const key of OPERATIONS) if (key !== 'dock') setHtml(byId('heading-' + key), `<strong>${esc(l[key])}</strong>`);
         const openSlots = slots.filter(slot => slot.state >= 0).length;
         const pressed = (view: DockView) => String(view === dockView);
         // 標題內容沒變就不重建，鍵盤操作切換鈕時焦點不會被每筆封包的重繪沖掉；按下狀態由 showDockView 更新。
@@ -533,27 +534,27 @@ export function mountGeneral(state: GameState, countdown: (time: number) => stri
             + `<button type="button" data-dock-view="damaged" aria-pressed="${pressed('damaged')}">${esc(l.damaged)}<span class="n">${state.ships.size ? damaged.length : '—'}</span></button></span>`;
         const headingKey = dockHeading.replace(/ aria-pressed="(true|false)"/g, '');
         if (headingKey !== dockHeadingSignature) {
-            byId('heading-dock').innerHTML = dockHeading;
+            setHtml(byId('heading-dock'), dockHeading);
             dockHeadingSignature = headingKey;
         }
-        byId('anchorage').innerHTML = upkeep.length ? upkeepHtml(upkeep) : '';
-        byId('missions').innerHTML = missions.map(mm => {
+        setHtml(byId('anchorage'), upkeep.length ? upkeepHtml(upkeep) : '');
+        setHtml(byId('missions'), missions.map(mm => {
             const name = expedDisplayName(mm.missionId, mm.name);
             return `<div class="ledger-op exped"><span class="slot" title="${esc(t('fleet.default', { n: mm.fleet }))}">${esc(mm.fleet)}</span><span class="mission"><span class="code">${esc(mm.dispNo)}</span><span class="name" title="${esc(name)}">${esc(name)}</span></span><span class="time" data-countdown-at="${esc(String(mm.completeAt))}">${countdown(mm.completeAt)}</span></div>`;
-        }).join('') || `<div class="g-empty">${esc(t('common.empty'))}</div>`;
-        byId('ndocks').innerHTML = slots.length ? slots.map(slot => {
+        }).join('') || `<div class="g-empty">${esc(t('common.empty'))}</div>`);
+        setHtml(byId('ndocks'), slots.length ? slots.map(slot => {
             if (slot.state < 0) return `<div class="ledger-op locked"><span class="slot">${slot.id}</span><span class="name">${esc(l.locked)}</span><span class="time"></span></div>`;
             if (slot.ship === null) return `<div class="ledger-op dock-empty"><span class="slot">${slot.id}</span><span class="name">${esc(l.emptyDock)}</span><span class="time"></span></div>`;
             return `<div class="ledger-op"><span class="slot">${slot.id}</span><span class="name" title="${esc(slot.ship)}">${esc(slot.ship)}</span>`
                 + (slot.completeAt === null ? '<span class="time"></span>'
                     : `<span class="time" data-countdown-at="${esc(String(slot.completeAt))}">${countdown(slot.completeAt)}</span>`) + '</div>';
-        }).join('') : `<div class="g-empty">${esc(l.unknown)}</div>`;
+        }).join('') : `<div class="g-empty">${esc(l.unknown)}</div>`);
         // 待修清單內容沒變就不重繪，保留使用者的捲動位置。
         const damagedKey = JSON.stringify([getLang(), state.ships.size > 0, damaged]);
         if (damagedKey !== damagedSignature) {
             const list = byId('damaged');
             const scrollTop = list.scrollTop;
-            list.innerHTML = damaged.map(ship => {
+            setHtml(list, damaged.map(ship => {
                 const dmg = damageClass(ship.hp, ship.maxhp);
                 const tag = dmg === 'major' ? l.dmgMajor : dmg === 'mid' ? l.dmgMid : dmg === 'minor' ? l.dmgMinor : '';
                 const time = ship.ndockTime === null ? l.afterPort : durationText(ship.ndockTime);
@@ -567,19 +568,19 @@ export function mountGeneral(state: GameState, countdown: (time: number) => stri
                     + `<span class="hpbar"><i style="width:${pct.toFixed(1)}%"></i></span>`
                     + `<span class="hp">${ship.hp}/${ship.maxhp}</span><span class="tag">${esc(tag)}</span>`
                     + `<span class="time${ship.ndockTime === null ? ' unknown' : ''}">${esc(time)}</span></div>`;
-            }).join('') || `<div class="g-empty">${esc(state.ships.size ? l.noDamaged : l.unknown)}</div>`;
+            }).join('') || `<div class="g-empty">${esc(state.ships.size ? l.noDamaged : l.unknown)}</div>`);
             list.scrollTop = scrollTop;
             damagedSignature = damagedKey;
         }
-        byId('kdocks').innerHTML = state.kdockData.length ? state.kdockData.map((raw, index) => {
+        setHtml(byId('kdocks'), state.kdockData.length ? state.kdockData.map((raw, index) => {
             const id = Number(raw.api_id) || index + 1;
             const view = activeBuild.find(entry => entry.id === id);
             const stateCode = Number(raw.api_state);
             const name = view?.ship ?? (stateCode === -1 ? l.locked : t('common.empty'));
             const time = view ? (view.state === 3 ? t('kdock.complete') : countdown(view.completeAt)) : '';
             return `<div class="ledger-op${stateCode === -1 ? ' locked' : ''}${stateCode === 3 ? ' done' : ''}"><span class="slot">${id}</span><span class="name">${esc(name)}</span><span class="time"${view && view.state !== 3 ? ` data-countdown-at="${esc(String(view.completeAt))}"` : ''}>${esc(time)}</span></div>`;
-        }).join('') : `<div class="g-empty">${esc(l.unknown)}</div>`;
-        byId('quest-heading').innerHTML = `<strong>${esc(l.quests)}</strong><span>${quests.length}</span>`;
+        }).join('') : `<div class="g-empty">${esc(l.unknown)}</div>`);
+        setHtml(byId('quest-heading'), `<strong>${esc(l.quests)}</strong><span>${quests.length}</span>`);
         const questLocale = getLang();
         // 譯文到齊前先以日文原文畫出；到齊後簽章改變，照常重繪並保留展開、分頁與捲動。
         const translated = questCatalogLocaleLoaded(questLocale);
@@ -590,7 +591,7 @@ export function mountGeneral(state: GameState, countdown: (time: number) => stri
         const signature = JSON.stringify([questLocale, translated, quests.map(q => [q.no, q.name, q.detail, q.done, q.category, q.progress?.count, q.progress?.target, q.tracking])]);
         if (signature !== questSignature) {
             const scrollTop = questsEl.scrollTop;
-            questsEl.innerHTML = quests.map(q => {
+            setHtml(questsEl, quests.map(q => {
                 // 營運重用編號的新任務（標題與目錄不同）：譯文與獎勵都是舊任務的，改顯示遊戲原文，
                 // 獎勵標為尚未收錄；說明已是原文，不再另設原文分頁。
                 const reused = questCatalogIdentity(q.no, q.name) === 'mismatch';
@@ -622,7 +623,7 @@ export function mountGeneral(state: GameState, countdown: (time: number) => stri
                     <div class="description">${seg}${panes.map(pane =>
                         `<div class="ledger-quest-pane" data-quest-pane-body="${pane}"${pane === active ? '' : ' hidden'}>${bodies[pane]}</div>`).join('')}</div>
                 </details>`;
-            }).join('') || `<div class="g-empty">${esc(t('common.empty'))}</div>`;
+            }).join('') || `<div class="g-empty">${esc(t('common.empty'))}</div>`);
             questsEl.scrollTop = scrollTop;
             questSignature = signature;
         }

@@ -27,6 +27,7 @@ import {
 } from '../lib';
 import { itemCatchSection } from './item-catch';
 import type { OverviewSection, SectionContext } from './types';
+import { insertHtml, setHtml } from '@/utils/safe-html';
 
 const PREFS_KEY = 'kc-drop-log-view';
 type Category = 'normal' | 'event';
@@ -119,7 +120,7 @@ const shipDropSection: OverviewSection = {
         // 先畫殼，再讀 IndexedDB；讀取被其他頁面的 schema 升級阻塞時也不能留下空白分區。
         const prefs = loadPrefs();
         let page = 1;
-        el.innerHTML = `<div class="dl">
+        setHtml(el, `<div class="dl">
             <div class="ov-toolbar dl-bar">
                 <div class="rs-seg dl-cat">
                     <button type="button" data-cat="normal">${esc(t('ov.dropNormal'))}</button>
@@ -155,7 +156,7 @@ const shipDropSection: OverviewSection = {
             })}
             <div class="dl-body"><div class="ov-empty">${esc(t('ov.loading'))}</div></div>
             <div class="rs-pager dl-pager" hidden></div>
-        </div>`;
+        </div>`);
 
         const body = el.querySelector<HTMLElement>('.dl-body')!;
         const count = el.querySelector<HTMLElement>('.dl-count')!;
@@ -208,8 +209,8 @@ const shipDropSection: OverviewSection = {
             mapFilter = plan.mapFilter;
             filterPlan = plan;
             eventWrap.hidden = !plan.showEventSelect;
-            eventSel.innerHTML = eventFilterSelectHtml(plan.eventGroups, plan.eventFilter, t('ov.slEventAll'));
-            mapSel.innerHTML = mapFilterSelectHtml(plan.mapGroups, plan.mapFilter, t('ov.slMapAll'));
+            setHtml(eventSel, eventFilterSelectHtml(plan.eventGroups, plan.eventFilter, t('ov.slEventAll')));
+            setHtml(mapSel, mapFilterSelectHtml(plan.mapGroups, plan.mapFilter, t('ov.slMapAll')));
         };
 
         const draw = () => {
@@ -220,13 +221,13 @@ const shipDropSection: OverviewSection = {
             const p = paginate(filtered, prefs.size, page);
             page = p.page;
             count.textContent = t('ov.dropCount', { n: filtered.length, total: rows.length });
-            body.innerHTML = p.rows.length
+            setHtml(body, p.rows.length
                 ? dropTableHtml(p.rows, cols, ctx, { qualifyEventWorld: filterPlan?.qualifyEventWorld === true })
-                : `<div class="ov-empty">${esc(t('ov.dropNone'))}</div>`;
-            pager.innerHTML = p.pageCount > 1 ? `
+                : `<div class="ov-empty">${esc(t('ov.dropNone'))}</div>`);
+            setHtml(pager, p.pageCount > 1 ? `
                 <button type="button" class="ov-btn dl-page" data-page="prev" ${page <= 1 ? 'disabled' : ''}>‹</button>
                 <span class="rs-pageno">${esc(t('ov.rsPageOf', { page, pages: p.pageCount }))}</span>
-                <button type="button" class="ov-btn dl-page" data-page="next" ${page >= p.pageCount ? 'disabled' : ''}>›</button>` : '';
+                <button type="button" class="ov-btn dl-page" data-page="next" ${page >= p.pageCount ? 'disabled' : ''}>›</button>` : '');
             pager.hidden = p.pageCount <= 1;
         };
         const changed = () => { page = 1; draw(); };
@@ -326,11 +327,11 @@ const shipDropSection: OverviewSection = {
                 recalculateNewShipEventIds();
                 const drops = [...new Set(rows.map(row => dropName(row, ctx.state)).filter((n): n is string => !!n))];
                 el.querySelector('#dl-drops')?.remove();
-                el.querySelector('.dl-keyword')!.insertAdjacentHTML('afterend',
+                insertHtml(el.querySelector('.dl-keyword')!, 'afterend',
                     `<datalist id="dl-drops">${drops.map(n => `<option value="${esc(n)}"></option>`).join('')}</datalist>`);
             } catch (error) {
                 count.textContent = '';
-                body.innerHTML = `<div class="ov-empty">${esc(String(error))}</div>`;
+                setHtml(body, `<div class="ov-empty">${esc(String(error))}</div>`);
                 throw error;
             }
         }
@@ -367,9 +368,9 @@ export const dropLogSection: OverviewSection = {
     async render(el, ctx) {
         let active = resolveDropLogSub(hashParams().get('sub'),
             loadJsonPrefs<unknown>(DROP_LOG_SUB_PREFS_KEY, null, raw => raw));
-        el.innerHTML = `<div class="dls"><nav class="fa-nav" role="tablist" aria-label="${esc(t('ov.dropLog'))}">${DROP_LOG_SUBS.map(sub =>
+        setHtml(el, `<div class="dls"><nav class="fa-nav" role="tablist" aria-label="${esc(t('ov.dropLog'))}">${DROP_LOG_SUBS.map(sub =>
             `<button type="button" role="tab" class="fa-tab" id="dls-tab-${sub.key}" data-sub="${sub.key}" aria-selected="${sub.key === active}" aria-controls="dls-page-${sub.key}">${esc(t(sub.labelKey))}</button>`).join('')}</nav>${DROP_LOG_SUBS.map(sub =>
-            `<div class="fa-page" id="dls-page-${sub.key}" role="tabpanel" aria-labelledby="dls-tab-${sub.key}" hidden></div>`).join('')}</div>`;
+            `<div class="fa-page" id="dls-page-${sub.key}" role="tabpanel" aria-labelledby="dls-tab-${sub.key}" hidden></div>`).join('')}</div>`);
         const rendered = new Map<DropLogSub, Promise<void>>();
         // 子頁自己的 render 例外只影響該子頁，顯示原因而不是留白。
         const open = (key: DropLogSub) => {
@@ -378,7 +379,7 @@ export const dropLogSection: OverviewSection = {
             const sub = DROP_LOG_SUBS.find(item => item.key === key)!;
             const job = Promise.resolve().then(() => sub.section.render(host, ctx)).catch(error => {
                 console.error(`[overview] 打撈紀錄子頁 ${key} render 失敗`, error);
-                host.innerHTML = `<div class="ov-empty">${esc(t('ov.loadFailed', { msg: String((error as Error)?.message ?? error) }))}</div>`;
+                setHtml(host, `<div class="ov-empty">${esc(t('ov.loadFailed', { msg: String((error as Error)?.message ?? error) }))}</div>`);
                 // 失敗的子頁不記成已載入：切走再切回會重試。
                 rendered.delete(key);
             });

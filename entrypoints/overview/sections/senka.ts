@@ -32,6 +32,7 @@ import {
 } from '@/utils/senka-view';
 import { getLang, t, tFor } from '@/utils/ui-i18n';
 import { getSenkaHeaderPinned, persistSenkaHeaderPinned, SENKA_HEADER_KEY } from '@/utils/ui-prefs';
+import { setHtml } from '@/utils/safe-html';
 
 const HINT_KEYS: Partial<Record<RegularSenkaResult['status'], string>> = {
     range: 'ov.skReconNote',
@@ -380,7 +381,7 @@ export const senkaSection: OverviewSection = {
         const reconHead = reconCols.map((key, i) => `<th${i > 0 && i < 7 ? ' class="n"' : ''}>${esc(tFor(lang0, key))}</th>`).join('');
         const addLabels = ['ov.skAddRound', 'ov.skAddRank', 'ov.skAddScore'].map(k => esc(tFor(lang0, k)));
 
-        container.innerHTML = `<div class="sk" id="sk" data-stage="2">`
+        setHtml(container, `<div class="sk" id="sk" data-stage="2">`
             + `<p class="ov-note" id="sk-note">${esc(t('ov.skNoteObserved'))}</p>`
             + `<div class="ov-toolbar" id="sk-toolbar">`
             + `<label class="rs-inline" id="pin-section-label">`
@@ -411,7 +412,7 @@ export const senkaSection: OverviewSection = {
             + `<section class="sk-card sk-wide" id="sk-recon" hidden><h3>${esc(tFor(lang0, 'ov.skReconTitle'))}</h3>`
             + `<div class="rl-table-wrap"><table class="rl-table sk-table"><thead><tr>${reconHead}</tr></thead><tbody id="sk-recon-body"></tbody></table></div>`
             + `<p class="sk-hint">${esc(tFor(lang0, 'ov.skReconNote'))}</p></section>`
-            + `</div>`;
+            + `</div>`);
 
         const $ = <T extends Element>(sel: string) => container.querySelector<T>(sel)!;
         const noteEl = $<HTMLElement>('#sk-note');
@@ -509,7 +510,7 @@ export const senkaSection: OverviewSection = {
             const foldOpen = eoFold && questFold
                 ? { eo: isFoldOpen(eoFold), quest: isFoldOpen(questFold) }
                 : undefined;
-            eoEl.innerHTML = eoCardInnerHtml(view, getLang(), foldOpen);
+            setHtml(eoEl, eoCardInnerHtml(view, getLang(), foldOpen));
             eoEl.hidden = false;
         }
 
@@ -518,12 +519,12 @@ export const senkaSection: OverviewSection = {
             const cur = recon[0];
             view = buildSenkaMonthView(cur.data, cur.rankings, target, now);
             noteEl.textContent = t(view.calibration.status === 'calibrated' ? 'ov.skNoteCalibrated' : 'ov.skNoteObserved');
-            monthEl.innerHTML = monthCardInnerHtml(view, getLang(), view, customPending);
+            setHtml(monthEl, monthCardInnerHtml(view, getLang(), view, customPending));
         }
 
         function refreshLog() {
             if (!recon) return;
-            logBody.innerHTML = renderSenkaLogRowsHtml(recon[0].rankings.rows, getLang());
+            setHtml(logBody, renderSenkaLogRowsHtml(recon[0].rankings.rows, getLang()));
         }
 
         /** 只有選項集合改變時才重建 option，並保留原本選中的榜次。 */
@@ -532,9 +533,9 @@ export const senkaSection: OverviewSection = {
             const current = Array.from(roundSelect.options).map(o => o.value);
             if (rounds.length === current.length && rounds.every((v, i) => v === current[i])) return;
             const picked = roundSelect.value;
-            roundSelect.innerHTML = rounds
+            setHtml(roundSelect, rounds
                 .map(v => `<option value="${v}">${esc(formatSenkaTimestamp(Number(v)))}</option>`)
-                .join('');
+                .join(''));
             if (rounds.length) setSelectValue(roundSelect, rounds.includes(picked) ? picked : rounds[0]);
         }
 
@@ -545,8 +546,8 @@ export const senkaSection: OverviewSection = {
             const options = ['', ...SENKA_FINAL_TIERS]
                 .map(v => `<option value="${v}">${esc(tFor(lang, FINAL_LABEL_KEYS[v]))}</option>`)
                 .join('');
-            tr.innerHTML = Array.from({ length: 7 }, (_, i) => `<td${i > 0 ? ' class="n"' : ''}></td>`).join('')
-                + `<td><select>${options}</select></td>`;
+            setHtml(tr, Array.from({ length: 7 }, (_, i) => `<td${i > 0 ? ' class="n"' : ''}></td>`).join('')
+                + `<td><select>${options}</select></td>`);
             return tr;
         }
 
@@ -569,7 +570,7 @@ export const senkaSection: OverviewSection = {
                 const cells = reconCellsHtml(row, lang);
                 const tds = tr.children;
                 cells.forEach((html, i) => {
-                    if (tds[i].innerHTML !== html) tds[i].innerHTML = html;
+                    if (tds[i].innerHTML !== html) setHtml(tds[i], html);
                 });
                 const select = tr.querySelector('select') as HTMLSelectElement;
                 select.setAttribute('aria-label', `${tFor(lang, `senka.monthShort${row.month.month}`)} ${tFor(lang, 'ov.skReconColFinal')}`);
@@ -679,7 +680,7 @@ export const senkaSection: OverviewSection = {
                 recon = null;
                 reconMonth = null;
                 view = null;
-                monthEl.innerHTML = `<div class="ov-empty">${esc(t('ov.loadFailed', { msg: String((err as Error)?.message ?? err) }))}</div>`;
+                setHtml(monthEl, `<div class="ov-empty">${esc(t('ov.loadFailed', { msg: String((err as Error)?.message ?? err) }))}</div>`);
             }
         }
 

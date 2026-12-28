@@ -24,6 +24,7 @@ import { DAY_MS, formatDate } from '@/utils/date-format';
 import { db, type GoalRow, type ResourceRow } from '@/utils/db';
 import { STOCKPILE_GOAL_KEY, isStockpileDate, stockpileFromRows, stockpileOutlook, stockpileToRow, type StockpileGoal, type StockpileLine } from '@/utils/stockpile';
 import { clearHashParams, dateStart, esc, fmtNum, hashParams } from '../lib';
+import { insertHtml, setHtml } from '@/utils/safe-html';
 
 /** 消耗項的顯示名：委派共用函式，保留既有匯出名稱。 */
 export const goalCostName = remodelCostName;
@@ -360,7 +361,7 @@ export const goalsSection: OverviewSection = {
     id: 'goals', titleKey: 'ov.goals',
     async render(el, ctx: SectionContext) {
         // 先畫殼、綁事件，再讀 DB（design-guidelines §4.2.1）：讀取卡住或失敗都不留白。
-        el.innerHTML = `<div class="ov-empty">${esc(t('ov.loading'))}</div>`;
+        setHtml(el, `<div class="ov-empty">${esc(t('ov.loading'))}</div>`);
         let goals: RemodelGoal[] = [];
         let stockpile: StockpileGoal | null = null;
         let flow: ObservedFlow | null = null;
@@ -375,10 +376,10 @@ export const goalsSection: OverviewSection = {
         const drawStock = (now: GoalEta) => {
             const box = el.querySelector<HTMLElement>('.gl-stock')!;
             el.querySelector<HTMLElement>('.gl-stock-add')!.hidden = stockpile !== null;
-            if (!stockpile) { box.innerHTML = ''; return; }
+            if (!stockpile) { setHtml(box, ''); return; }
             const body = box.querySelector('.gl-stock-body');
-            if (!body) box.innerHTML = stockpileCardHtml(ctx.state, goals, stockpile, now);
-            else body.innerHTML = stockpileBodyHtml(ctx.state, goals, stockpile, now);
+            if (!body) setHtml(box, stockpileCardHtml(ctx.state, goals, stockpile, now));
+            else setHtml(body, stockpileBodyHtml(ctx.state, goals, stockpile, now));
         };
         // 候選表格內容沒變就不換（背景每筆封包都會重繪），玩家挑好還沒按「加入」的目標形態與焦點才不會被洗掉；
         // 內容變了時把各列已挑的形態帶回去。
@@ -388,7 +389,7 @@ export const goalsSection: OverviewSection = {
             if (stypeSelect) {
                 const optionsHtml = stypeOptionsHtml(ctx.state, goals, stypeId);
                 if (stypeSelect.dataset.painted !== optionsHtml) {
-                    stypeSelect.innerHTML = optionsHtml;
+                    setHtml(stypeSelect, optionsHtml);
                     stypeSelect.dataset.painted = optionsHtml;
                     if (![...stypeSelect.options].some(option => option.value === String(stypeId))) stypeId = 0;
                     stypeSelect.value = String(stypeId);
@@ -399,7 +400,7 @@ export const goalsSection: OverviewSection = {
             if (box.dataset.painted === html) return;
             const picked = new Map([...box.querySelectorAll<HTMLSelectElement>('tr[data-ship] .gl-pick')]
                 .map(select => [select.closest('tr')!.dataset.ship, select.value]));
-            box.innerHTML = html;
+            setHtml(box, html);
             box.dataset.painted = html;
             for (const select of box.querySelectorAll<HTMLSelectElement>('tr[data-ship] .gl-pick')) {
                 const value = picked.get(select.closest('tr')!.dataset.ship);
@@ -410,13 +411,13 @@ export const goalsSection: OverviewSection = {
         let focusPending = true;
         const draw = () => {
             if (!loaded) return;
-            if (!el.querySelector('.gl')) el.innerHTML = goalsHtml(ctx.state, goals, stockpile, '', eta());
+            if (!el.querySelector('.gl')) setHtml(el, goalsHtml(ctx.state, goals, stockpile, '', eta()));
             else {
                 const now = eta();
                 const { plans, totals, gearTotals, arrivals } = goalPlans(ctx.state, goals, now);
                 drawStock(now);
-                el.querySelector('.gl-list')!.innerHTML = goalListHtml(ctx.state, plans, arrivals, now, stockpile !== null);
-                el.querySelector('.gl-totals')!.innerHTML = goalTotalsHtml(ctx.state, plans, totals, gearTotals);
+                setHtml(el.querySelector('.gl-list')!, goalListHtml(ctx.state, plans, arrivals, now, stockpile !== null));
+                setHtml(el.querySelector('.gl-totals')!, goalTotalsHtml(ctx.state, plans, totals, gearTotals));
                 drawCands();
             }
             if (focusPending && ctx.state.master.size > 0) { focusPending = false; focusShipFromHash(); }
@@ -437,7 +438,8 @@ export const goalsSection: OverviewSection = {
             });
         };
         function saveFailed(error: unknown) {
-            el.querySelector('.gl-list')?.insertAdjacentHTML('afterbegin',
+            const list = el.querySelector('.gl-list');
+            if (list) insertHtml(list, 'afterbegin',
                 `<div class="ov-empty">${esc(t('ov.glSaveFailed', { msg: String((error as Error)?.message ?? error) }))}</div>`);
         }
         const updateStock = (next: StockpileGoal | null) => {
@@ -449,7 +451,7 @@ export const goalsSection: OverviewSection = {
                 if (seq !== stockSeq) { saveFailed(error); return; }
                 stockpile = previous;
                 // 期限輸入框的值也要退回，所以整張卡重建。
-                el.querySelector('.gl-stock')!.innerHTML = '';
+                setHtml(el.querySelector('.gl-stock')!, '');
                 draw();
                 saveFailed(error);
             });
@@ -525,7 +527,7 @@ export const goalsSection: OverviewSection = {
                 loadGoalFlow(ctx.state).catch(() => null),
             ]);
         } catch (error) {
-            el.innerHTML = `<div class="ov-empty">${esc(t('ov.loadFailed', { msg: String((error as Error)?.message ?? error) }))}</div>`;
+            setHtml(el, `<div class="ov-empty">${esc(t('ov.loadFailed', { msg: String((error as Error)?.message ?? error) }))}</div>`);
             return;
         }
         // 讀 DB 期間切走了分區：不再畫進已卸下的 el，也不消耗網址參數。

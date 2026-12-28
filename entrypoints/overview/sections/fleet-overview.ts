@@ -35,6 +35,7 @@ import {
     buildDeckBuilder, buildOwnedEquipmentCode, buildSelectedDeckBuilder, buildSelectedSupportDeckBuilder,
     imgBuilderUrl, airCalcUrl,
 } from '@/utils/deckbuilder';
+import { setHtml } from '@/utils/safe-html';
 
 // ── 顯示範圍偏好（localStorage）──────────────────────────────
 // lbas 偏好以海域 id 為鍵的表儲存；缺少海域資訊的舊格式無法安全轉換，故不套用其值，
@@ -208,8 +209,8 @@ export const fleetOverviewSection: OverviewSection = {
         // 艦隊空船但已有基地航空隊時仍要顯示／匯出，不能當「無資料」。
         const hasData = fleetsAll.some(f => f.ships.length) || basesAll.length > 0;
         if (!hasData) {
-            el.innerHTML = `<div class="ov-empty"><p>${esc(t('ov.fleetOverviewNone'))}</p>`
-                + `<p class="dim">${esc(t('ov.fleetOverviewNoneHint'))}</p></div>`;
+            setHtml(el, `<div class="ov-empty"><p>${esc(t('ov.fleetOverviewNone'))}</p>`
+                + `<p class="dim">${esc(t('ov.fleetOverviewNoneHint'))}</p></div>`);
             return;
         }
         const prefs = loadPrefs(fleetsAll.length);
@@ -243,7 +244,7 @@ export const fleetOverviewSection: OverviewSection = {
             : '').join('')}
             ${areaIds.map(id => `<label class="eo-chip${areaChecked(id) ? ' on' : ''}" data-lbas-area="${id}"><input type="checkbox" ${areaChecked(id) ? 'checked' : ''}>${esc(areaLabels.get(id) ?? '')}<span class="fo-area">×${areaCounts.get(id) ?? 0}</span></label>`).join('')}`;
 
-        el.innerHTML = `
+        setHtml(el, `
             <div class="ov-toolbar">
                 <button class="ov-btn" id="fo-md-copy">${esc(t('ov.copyMarkdown'))}</button>
                 <button class="ov-btn" id="fo-md-dl">${esc(t('ov.downloadMarkdown'))}</button>
@@ -324,7 +325,7 @@ export const fleetOverviewSection: OverviewSection = {
                         <button type="button" class="ov-btn" data-fleet-codes-close>${esc(t('ov.fleetCodesClose'))}</button>
                     </div>
                 </form>
-            </dialog>`;
+            </dialog>`);
 
         const bodyEl = el.querySelector<HTMLDivElement>('.fo-body')!;
         const scopeEl = el.querySelector<HTMLDivElement>('.fo-scope')!;
@@ -334,12 +335,12 @@ export const fleetOverviewSection: OverviewSection = {
             const fleets = fleetsAll.filter((f, i) => f.ships.length && prefs.fleets[i]);
             const bases = basesAll.filter(lbasShown);
             if (!fleets.length && !bases.length) {
-                bodyEl.innerHTML = `<div class="ov-empty">${esc(t('ov.fleetOverviewAllHidden'))}</div>`;
+                setHtml(bodyEl, `<div class="ov-empty">${esc(t('ov.fleetOverviewAllHidden'))}</div>`);
                 return;
             }
-            bodyEl.innerHTML = `
+            setHtml(bodyEl, `
                 <div class="fo-fleets">${fleetsAll.map((f, i) => (f.ships.length && prefs.fleets[i]) ? fleetHtml(f, i, state.fleetSummary(i, 1)) : '').join('')}</div>
-                ${bases.length ? `<div class="fo-lbas-row">${bases.map(b => baseHtml(b, areaLabels.get(b.areaId) ?? '')).join('')}</div>` : ''}`;
+                ${bases.length ? `<div class="fo-lbas-row">${bases.map(b => baseHtml(b, areaLabels.get(b.areaId) ?? '')).join('')}</div>` : ''}`);
         }
         renderBody();
 
@@ -374,7 +375,7 @@ export const fleetOverviewSection: OverviewSection = {
 
         function openExportDialog(target: 'imgbuilder' | 'aircalc') {
             exportTarget = target;
-            choicesEl.innerHTML = scopeChips(i => prefs.fleets[i], id => prefs.lbas[String(id)] !== false);
+            setHtml(choicesEl, scopeChips(i => prefs.fleets[i], id => prefs.lbas[String(id)] !== false));
             dialogEl.showModal();
         }
         choicesEl.addEventListener('change', e => {

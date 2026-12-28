@@ -16,6 +16,7 @@ import {
     type FitRule,
 } from '../../../utils/equip-ref';
 import { esc, gearIconHtml, loadJsonPrefs, saveJsonPrefs } from '../lib';
+import { setHtml } from '../../../utils/safe-html';
 
 const PREFS_KEY = 'kc-equip-ref';
 const LENG_KEYS = ['', 'ov.rsLengShort', 'ov.rsLengMedium', 'ov.rsLengLong', 'ov.rsLengVeryLong'];
@@ -87,7 +88,7 @@ export const equipRefSection: OverviewSection = {
     render(el, ctx) {
         const owned = ctx.state.ownedShips();
         if (!owned.length) {
-            el.innerHTML = `<div class="ov-empty">${esc(t('ov.erNone'))}</div>`;
+            setHtml(el, `<div class="ov-empty">${esc(t('ov.erNone'))}</div>`);
             return;
         }
 
@@ -152,7 +153,7 @@ export const equipRefSection: OverviewSection = {
         let kind = prefs.kind;
         const save = () => saveJsonPrefs(PREFS_KEY, { onlyKnown, onlyOwned, kind });
 
-        el.innerHTML = `
+        setHtml(el, `
         <div class="er">
             <div class="er-layout">
                 <aside class="er-ships">
@@ -191,7 +192,7 @@ export const equipRefSection: OverviewSection = {
                 </section>
             </div>
             <p class="ov-note dim">${esc(t('ov.erNote'))}</p>
-        </div>`;
+        </div>`);
 
         const listEl = el.querySelector<HTMLElement>('#er-list')!;
         const bodyEl = el.querySelector<HTMLElement>('#er-body')!;
@@ -217,7 +218,7 @@ export const equipRefSection: OverviewSection = {
         const renderList = () => {
             const rows = visibleShips();
             countEl.textContent = t('ov.erCount', { shown: rows.length, total: ships.length });
-            listEl.innerHTML = rows.map(s => {
+            setHtml(listEl, rows.map(s => {
                 const dots = (s.hasBonus ? `<i class="er-dot bonus" title="${esc(t('ov.erKindBonus'))}"></i>` : '')
                     + (s.hasFit ? `<i class="er-dot fit" title="${esc(t('ov.erFit'))}"></i>` : '')
                     + (s.hasOver ? `<i class="er-dot over" title="${esc(t('ov.erOver'))}"></i>` : '');
@@ -227,7 +228,7 @@ export const equipRefSection: OverviewSection = {
                     + `<span>${esc(s.name)}</span>`
                     + `<span class="er-lv">Lv.${s.lv}</span>`
                     + `<span class="er-marks">${dots}</span></button>`;
-            }).join('') || `<p class="er-empty">${esc(t('ov.erNoShips'))}</p>`;
+            }).join('') || `<p class="er-empty">${esc(t('ov.erNoShips'))}</p>`);
         };
 
         const bonusLineHtml = (line: BonusLine) => {
@@ -272,17 +273,17 @@ export const equipRefSection: OverviewSection = {
             const ship = ships.find(s => s.instId === selected) ?? ships[0];
             if (!ship) return;
             selected = ship.instId;
-            identEl.innerHTML = `<div class="er-identity"><strong>${esc(ship.name)}</strong>`
+            setHtml(identEl, `<div class="er-identity"><strong>${esc(ship.name)}</strong>`
                 + `<span class="er-lv">Lv.${ship.lv}</span>`
                 + `<span class="er-ja" title="${esc(t('ov.erNameJa'))}">${esc(ship.nameJa)}</span>`
-                + `<span class="er-stype">${esc(shipStypeLabel(ship))}</span></div>`;
+                + `<span class="er-stype">${esc(shipStypeLabel(ship))}</span></div>`);
             const sibs = byBase.get(ship.baseId) ?? [];
             sibEl.hidden = sibs.length < 2;
-            sibEl.innerHTML = sibs.length < 2 ? '' : sibs.map(instId => {
+            setHtml(sibEl, sibs.length < 2 ? '' : sibs.map(instId => {
                 const s = ships.find(x => x.instId === instId)!;
                 return `<button type="button" class="er-sib${instId === ship.instId ? ' on' : ''}" data-id="${instId}">`
                     + `${esc(s.name)}${s.lv ? ` Lv.${s.lv}` : ''}</button>`;
-            }).join('');
+            }).join(''));
             const collected = collectEquipRef(ship, gears, EQUIP_BONUS_TABLE, fitRules);
             const rows = collected.filter(r => {
                 if (kind === 'bonus' && !r.lines.length) return false;
@@ -294,14 +295,14 @@ export const equipRefSection: OverviewSection = {
             const nFit = rows.filter(r => r.fit && r.fit.day > 0).length;
             const nOver = rows.filter(r => r.fit && r.fit.day < 0).length;
             const nLack = rows.filter(r => !ownedMst.has(r.id)).length;
-            sumEl.innerHTML = rows.length
+            setHtml(sumEl, rows.length
                 ? `<span class="bonus">${esc(t('ov.erBonus'))} ${nBonus}</span>`
                     + `<span class="fit">${esc(t('ov.erFitPos'))} ${nFit}</span>`
                     + `<span class="over">${esc(t('ov.erOver'))} ${nOver}</span>`
                     + (onlyOwned ? '' : `<span>${esc(t('ov.erLack'))} ${nLack}</span>`)
-                : esc(t('ov.erNoGears'));
+                : esc(t('ov.erNoGears')));
             if (!rows.length) {
-                bodyEl.innerHTML = `<p class="er-empty">${esc(collected.length ? t('ov.erNoGears') : t('ov.erNoData'))}</p>`;
+                setHtml(bodyEl, `<p class="er-empty">${esc(collected.length ? t('ov.erNoGears') : t('ov.erNoData'))}</p>`);
                 return;
             }
             const guns = rows.filter(r => isMainGunCat(gearById.get(r.id)?.cat ?? 0)).sort((a, b) => {
@@ -324,9 +325,9 @@ export const equipRefSection: OverviewSection = {
                 }
                 last.rows.push(r);
             }
-            bodyEl.innerHTML = groups.map(group =>
+            setHtml(bodyEl, groups.map(group =>
                 `<section class="er-group"><h3>${gearIconHtml(group.icon, group.name)}${esc(group.name)}</h3>`
-                + group.rows.map(rowHtml).join('') + '</section>').join('');
+                + group.rows.map(rowHtml).join('') + '</section>').join(''));
         };
 
         const selectShip = (id: number) => {

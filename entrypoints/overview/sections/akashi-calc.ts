@@ -20,6 +20,7 @@ import { itemCatalog, useItemDisplayName } from '@/utils/item-catalog';
 import { esc, fmtNum, gearIconHtml, hashParams, loadJsonPrefs, matIconHtml, saveJsonPrefs, USE_ITEM_ICONS } from '../lib';
 import { loadImprovePins } from '@/utils/improve-pins';
 import { calcCapOf, openCalcPicker, routeKey, starLabel, type PickerMode, type PickerResult, rankedRoutesFor, calcRoutesTo } from './akashi-calc-picker';
+import { setHtml } from '@/utils/safe-html';
 
 const BLOCKS = AKASHI_COST_BLOCKS;
 
@@ -557,7 +558,7 @@ export const akashiCalcSection: OverviewSection = {
     render(el, ctx: SectionContext) {
         const state = ctx.state;
         if (state.master.size === 0) {
-            el.innerHTML = `<div class="ov-empty">${esc(t('ov.glNoMaster'))}</div>`;
+            setHtml(el, `<div class="ov-empty">${esc(t('ov.glNoMaster'))}</div>`);
             ctx.onStateChange?.(() => { if (el.isConnected && ctx.state.master.size > 0) ctx.rerender(); });
             return;
         }
@@ -575,7 +576,7 @@ export const akashiCalcSection: OverviewSection = {
         let pickerOpen = false;
         let endPainted = '';
 
-        el.innerHTML = `<div class="ac">
+        setHtml(el, `<div class="ac">
             <p class="ov-note dim">${esc(t('ov.acIntro'))}</p>
             <div class="ov-toolbar ac-bar">
                 <div class="ac-field"><span class="ac-lbl" id="ac-lbl-start">${esc(t('ov.acStart'))}</span><button type="button" class="ac-pick ac-start" aria-haspopup="dialog" aria-labelledby="ac-lbl-start ac-start-v"><span class="ac-pick-v" id="ac-start-v"></span></button><button type="button" class="rs-mini ac-body-btn">${esc(t('ov.acChangeBody'))}</button></div>
@@ -591,7 +592,7 @@ export const akashiCalcSection: OverviewSection = {
                 <section class="ac-steps-col" aria-labelledby="ac-steps-h"><h3 class="ov-subhead" id="ac-steps-h">${esc(t('ov.acStepsTitle'))}</h3><div class="ac-steps"></div></section>
                 <section class="ac-side" aria-labelledby="ac-side-h"><div class="ac-side-head"><h3 class="ov-subhead" id="ac-side-h">${esc(t('ov.acNeedTitle'))}</h3><span class="ac-count dim" aria-live="polite"></span><label class="ac-check ac-short-only"><input type="checkbox" class="ac-short">${esc(t('ov.acShortOnly'))}</label></div><div class="ac-side-body"></div></section>
             </div>
-        </div>`;
+        </div>`);
         const q = <T extends HTMLElement>(selector: string) => el.querySelector<T>(selector)!;
         const capOf = calcCapOf(state);
 
@@ -612,7 +613,7 @@ export const akashiCalcSection: OverviewSection = {
             }
             const sig = `${lo}-${hi}-${disabled}`;
             if (sig !== endPainted) {
-                select.innerHTML = Array.from({ length: hi - lo + 1 }, (_, i) => `<option value="${lo + i}">${starLabel(lo + i)}</option>`).join('');
+                setHtml(select, Array.from({ length: hi - lo + 1 }, (_, i) => `<option value="${lo + i}">${starLabel(lo + i)}</option>`).join(''));
                 select.disabled = disabled;
                 endPainted = sig;
             }
@@ -649,16 +650,16 @@ export const akashiCalcSection: OverviewSection = {
             const last = route?.hops[route.hops.length - 1];
             const startMeta = view.kind === 'ok'
                 ? t(view.body.kind === 'held' ? 'ov.acHeldStar' : 'ov.acAssumedStar', { n: starLabel(view.bodyLevel).slice(1) }) : '';
-            q('#ac-start-v').innerHTML = pickButtonHtml(state, route?.start ?? null, startMeta);
-            q('#ac-target-v').innerHTML = pickButtonHtml(state, route ? last?.to ?? route.start : null, '');
+            setHtml(q('#ac-start-v'), pickButtonHtml(state, route?.start ?? null, startMeta));
+            setHtml(q('#ac-target-v'), pickButtonHtml(state, route ? last?.to ?? route.start : null, ''));
             q<HTMLButtonElement>('.ac-bar .ac-body-btn').disabled = !route;
             syncEnd(view);
-            q('.ac-route').innerHTML = routeNoteHtml(view);
-            q('.ac-steps').innerHTML = calcStepsHtml(state, view, makeOpen);
+            setHtml(q('.ac-route'), routeNoteHtml(view));
+            setHtml(q('.ac-steps'), calcStepsHtml(state, view, makeOpen));
             q('.ac-count').textContent = calcCountText(view);
-            q('.ac-side-body').innerHTML = bodyPanel !== null
+            setHtml(q('.ac-side-body'), bodyPanel !== null
                 ? bodyPanelHtml(state, bodyPanel, inst, sel.route?.start === bodyPanel ? sel.body : null, capOf(bodyPanel))
-                : calcSideHtml(state, view, { shortOnly, resOpen, reopen });
+                : calcSideHtml(state, view, { shortOnly, resOpen, reopen }));
         };
 
         const setGear = (gear: number) => {

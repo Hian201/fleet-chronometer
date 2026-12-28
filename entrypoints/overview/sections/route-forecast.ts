@@ -24,6 +24,7 @@ import { SHIP_JA } from '@/utils/name-search-data';
 import { localizeShip } from '@/utils/gamedata-i18n';
 import { buildStypeLabels, stypeDisplayLabel } from '@/utils/stype-label';
 import { esc, loadJsonPrefs, saveJsonPrefs } from '../lib';
+import { setHtml } from '@/utils/safe-html';
 
 const PREFS_KEY = 'kc-route-forecast';
 const MAX_LISTED = 12;
@@ -605,7 +606,7 @@ export const routeForecastSection: OverviewSection = {
             const label = AREA_NAMES[area] ? (locale() === 'ja' ? AREA_NAMES[area].jp : locale() === 'en' ? AREA_NAMES[area].en : AREA_NAMES[area].zhTW) : String(area);
             return `<optgroup label="${esc(label)}">${opts}</optgroup>`;
         }).join('');
-        el.innerHTML = `<div class="rf"><p class="rf-disclaimer" role="note">${esc(t('route.disclaimer'))}</p><div class="ov-toolbar rf-bar">
+        setHtml(el, `<div class="rf"><p class="rf-disclaimer" role="note">${esc(t('route.disclaimer'))}</p><div class="ov-toolbar rf-bar">
             <label class="rs-inline"><span>${esc(t('route.map'))}</span><select class="rf-map">${optgroups}</select></label>
             <details class="rf-world"><summary>${esc(t('route.worldMap'))}</summary><div class="rf-world-pop">
                 <div class="rf-world-view"><div class="rf-world-scroll"></div>
@@ -621,7 +622,7 @@ export const routeForecastSection: OverviewSection = {
                 <div class="rf-fleet-tabs" role="group" aria-label="${esc(t('route.fleet'))}">${[0, 1, 2, 3].map((i) =>
                     `<button type="button" class="rf-fleet-tab" data-fleet="${i}" aria-pressed="${i === prefs.fleet}">${esc(t('route.fleetN', { n: i + 1 }))}</button>`).join('')}</div></div>
             <div class="rf-side-body"></div></aside></div>
-            <details class="rf-sg" open><summary>${esc(t('route.sug.title'))}</summary><div class="rf-sg-body"></div></details></div>`;
+            <details class="rf-sg" open><summary>${esc(t('route.sug.title'))}</summary><div class="rf-sg-body"></div></details></div>`);
         const body = el.querySelector<HTMLElement>('.rf-body')!;
         const mapCard = el.querySelector<HTMLElement>('.rf-mapcard')!;
         const sideBody = el.querySelector<HTMLElement>('.rf-side-body')!;
@@ -638,15 +639,15 @@ export const routeForecastSection: OverviewSection = {
             stageWrap.hidden = !stages;
             if (!stages) return;
             const cur = prefs.stage[prefs.map] ?? '';
-            stageSel.innerHTML = `<option value="">${esc(t('route.stageAny'))}</option>${stages.map((s) =>
-                `<option value="${esc(s.id)}" ${s.id === cur ? 'selected' : ''}>${esc(t(s.labelKey))}</option>`).join('')}`;
+            setHtml(stageSel, `<option value="">${esc(t('route.stageAny'))}</option>${stages.map((s) =>
+                `<option value="${esc(s.id)}" ${s.id === cur ? 'selected' : ''}>${esc(t(s.labelKey))}</option>`).join('')}`);
         };
 
         // 編成參考只跟海域與階段有關：艦隊即時更新與點選分岐點都不重畫，展開狀態不受影響
         const drawSuggest = () => {
             const rules = ROUTE_RULES[prefs.map];
             const stage = rules?.stages?.find((s) => s.id === prefs.stage[prefs.map]) ?? null;
-            sugBody.innerHTML = suggestHtml(prefs.map, goalsOf(rules, stage));
+            setHtml(sugBody, suggestHtml(prefs.map, goalsOf(rules, stage)));
         };
 
         let shownSignature = '';
@@ -724,13 +725,13 @@ export const routeForecastSection: OverviewSection = {
             });
             const deckName = decks[prefs.fleet]?.name;
             if (deckName && fleetData) side = `<p class="rf-fleet-name">${esc(deckName)}</p>${side}`;
-            sideBody.innerHTML = side;
-            mapCard.innerHTML = `${svgHtml(map, rules, use, goals, selected, marks, needs)}
+            setHtml(sideBody, side);
+            setHtml(mapCard, `${svgHtml(map, rules, use, goals, selected, marks, needs)}
                 <div class="rf-legend">${lgLine('sure', 'route.legend.sure')}${lgLine('maybe', 'route.legend.after')}${lgLine('choice', 'route.legend.choice')}${lgLine('random', 'route.legend.random')}${lgLine('unknown', 'route.legend.unknown')}</div>
                 <div class="rf-legend">${lgIcon('rf-wheel', 'route.legend.start')}${lgIcon('rf-oni', 'route.legend.boss')}${lgLine('goal', 'route.legend.goal')}${lgBadge('drift', '<text y="5">!</text>', 'route.legend.drift')}${lgBadge('choice', '<path d="M0 6V0M0 0L-5-5M0 0L5-5"/>', 'route.legend.choice')}${lgBadge('random', '<text y="5">?</text>', 'route.legend.random')}</div>
                 <div class="rf-legend"><span>${esc(t('route.legend.air'))}</span><span>${esc(t('route.legend.los'))}</span></div>
                 ${itemsHtml(map)}
-                ${rules ? sourceHtml(map, rules) : ''}`;
+                ${rules ? sourceHtml(map, rules) : ''}`);
         };
 
         const pick = (node: string | undefined) => {
@@ -756,7 +757,7 @@ export const routeForecastSection: OverviewSection = {
         dropQ.addEventListener('input', () => {
             const query = dropQ.value;
             dropBox.hidden = !query.trim();
-            dropBox.innerHTML = query.trim() ? findResultsHtml(query) : '';
+            setHtml(dropBox, query.trim() ? findResultsHtml(query) : '');
         });
         dropBox.addEventListener('click', (event) => {
             const hit = (event.target as Element).closest<HTMLButtonElement>('.rf-drop-hit');
@@ -803,7 +804,7 @@ export const routeForecastSection: OverviewSection = {
         }
         world.addEventListener('toggle', () => {
             if (!world.hasAttribute('open')) return;
-            worldScroll.innerHTML = worldPickerHtml(prefs.map);
+            setHtml(worldScroll, worldPickerHtml(prefs.map));
             const on = worldScroll.querySelector<HTMLElement>('.rf-wchip.on');
             if (on && worldScroll.scrollWidth > worldScroll.clientWidth + 1) {
                 const a = on.getBoundingClientRect(), v = worldScroll.getBoundingClientRect();
@@ -852,10 +853,10 @@ export const routeForecastSection: OverviewSection = {
         ctx.onStateChange?.(() => {
             if (!el.isConnected) return;
             if (fleetSignature(routeFleet(ctx, prefs.fleet)) === shownSignature) return;
-            try { draw(); } catch (error) { mapCard.innerHTML = `<div class="ov-empty">${esc(String(error))}</div>`; }
+            try { draw(); } catch (error) { setHtml(mapCard, `<div class="ov-empty">${esc(String(error))}</div>`); }
         });
         syncStage();
-        try { draw(); } catch (error) { mapCard.innerHTML = `<div class="ov-empty">${esc(String(error))}</div>`; }
-        try { drawSuggest(); } catch (error) { sugBody.innerHTML = `<div class="ov-empty">${esc(String(error))}</div>`; }
+        try { draw(); } catch (error) { setHtml(mapCard, `<div class="ov-empty">${esc(String(error))}</div>`); }
+        try { drawSuggest(); } catch (error) { setHtml(sugBody, `<div class="ov-empty">${esc(String(error))}</div>`); }
     },
 };

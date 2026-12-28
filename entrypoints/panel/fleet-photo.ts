@@ -18,6 +18,7 @@ import {
     type FleetPhotoCaptureMessage, type FleetPhotoCaptureReply, type FleetPhotoSource,
 } from '@/utils/game-page';
 import { downloadBlob } from '@/utils/download';
+import { setHtml } from '@/utils/safe-html';
 
 export type PhotoTarget = { kind: 'fleet'; deck: number } | { kind: 'combined' } | { kind: 'lbas'; area: number | null };
 
@@ -57,13 +58,12 @@ export function mountFleetPhoto(deps: FleetPhotoDeps) {
     let sourceTabId: number | undefined;
     let selectionVersion = 0;
 
-    root.innerHTML =
-        '<div class="ph-head"><span class="ph-title"></span><span class="ph-target"></span>' +
+    setHtml(root, '<div class="ph-head"><span class="ph-title"></span><span class="ph-target"></span>' +
         '<span class="ph-count"></span><button type="button" class="ph-close">✕</button></div>' +
         '<div class="ph-hint"></div><div class="ph-grid"></div>' +
         '<div class="ph-foot"><button type="button" class="ph-shoot"></button><span class="grow"></span>' +
         '<details class="ph-opts"><summary></summary><div class="ph-opts-panel"></div></details>' +
-        '<button type="button" class="ph-btn" data-out="png"></button><button type="button" class="ph-btn" data-out="copy"></button></div>';
+        '<button type="button" class="ph-btn" data-out="png"></button><button type="button" class="ph-btn" data-out="copy"></button></div>');
     const q = <T extends HTMLElement>(sel: string) => root.querySelector(sel) as T;
     const titleEl = q('.ph-title'), targetEl = q('.ph-target'), countEl = q('.ph-count'), closeEl = q<HTMLButtonElement>('.ph-close');
     const hintEl = q('.ph-hint'), gridEl = q('.ph-grid'), shootEl = q<HTMLButtonElement>('.ph-shoot');
@@ -147,9 +147,8 @@ export function mountFleetPhoto(deps: FleetPhotoDeps) {
         if (tg.kind === 'combined') {
             const [a, b] = groups;
             targetEl.className = 'ph-seg';
-            targetEl.innerHTML =
-                `<button type="button" data-part="main" aria-pressed="${part === 'main'}">${esc(t('photo.main'))} ${freshCount(a)}/${a.items.length}</button>` +
-                `<button type="button" data-part="escort" aria-pressed="${part === 'escort'}">${esc(t('photo.escort'))} ${freshCount(b)}/${b.items.length}</button>`;
+            setHtml(targetEl, `<button type="button" data-part="main" aria-pressed="${part === 'main'}">${esc(t('photo.main'))} ${freshCount(a)}/${a.items.length}</button>` +
+                `<button type="button" data-part="escort" aria-pressed="${part === 'escort'}">${esc(t('photo.escort'))} ${freshCount(b)}/${b.items.length}</button>`);
         } else {
             targetEl.className = 'ph-target';
             targetEl.textContent = tg.kind === 'lbas'
@@ -158,7 +157,7 @@ export function mountFleetPhoto(deps: FleetPhotoDeps) {
         }
         const taken = groups.reduce((n, x) => n + freshCount(x), 0);
         const total = groups.reduce((n, x) => n + x.items.length, 0);
-        countEl.innerHTML = `<b>${taken}</b>/${total}`;
+        setHtml(countEl, `<b>${taken}</b>/${total}`);
 
         hintEl.className = `ph-hint${message ? ` ${message.kind}` : ''}`;
         hintEl.textContent = message?.text ?? g.hint;
@@ -166,15 +165,15 @@ export function mountFleetPhoto(deps: FleetPhotoDeps) {
 
         if (!g.items.length) {
             gridEl.className = 'ph-grid';
-            gridEl.innerHTML = `<div class="ph-empty">${esc(t(g.region === 'lbas' ? 'photo.noLbas' : 'photo.noShips'))}</div>`;
+            setHtml(gridEl, `<div class="ph-empty">${esc(t(g.region === 'lbas' ? 'photo.noLbas' : 'photo.noShips'))}</div>`);
         } else if (g.region === 'lbas') {
             gridEl.className = 'ph-grid lbas';
             gridEl.style.setProperty('--n', String(g.items.length));
-            gridEl.innerHTML = g.items.map((it, i) => cellHtml(g, it, i, cur)).join('');
+            setHtml(gridEl, g.items.map((it, i) => cellHtml(g, it, i, cur)).join(''));
         } else {
             gridEl.className = 'ph-grid fleet';
             gridEl.style.setProperty('--rows', String(Math.max(1, Math.ceil(g.items.length / 2))));
-            gridEl.innerHTML = g.items.map((it, i) => cellHtml(g, it, i, cur)).join('');
+            setHtml(gridEl, g.items.map((it, i) => cellHtml(g, it, i, cur)).join(''));
         }
 
         const canShoot = g.items.length > 0 && (cur >= 0 || (tg.kind === 'combined' && part === 'main' && firstPending(groups[1], 0) >= 0));
@@ -219,16 +218,15 @@ export function mountFleetPhoto(deps: FleetPhotoDeps) {
         const tail = sourceSel + `<label class="row"><span>${esc(t('photo.optLang'))}</span>${langSel}</label>` +
             `<label class="row"><span>${esc(t('photo.optSize'))}</span>${sizeSel}</label>`;
         if (tg.kind === 'lbas') {
-            optsPanel.innerHTML = `<div class="checks">${chk('header', t('photo.optHeader'))}</div>` +
-                `<div class="checks">${chk('action', t('photo.action'))}${chk('radius', t('lbas.radius'))}</div>${tail}`;
+            setHtml(optsPanel, `<div class="checks">${chk('header', t('photo.optHeader'))}</div>` +
+                `<div class="checks">${chk('action', t('photo.action'))}${chk('radius', t('lbas.radius'))}</div>${tail}`);
             return;
         }
         const type = fleetType();
-        optsPanel.innerHTML =
-            `<label class="row"><span>${esc(t('photo.optType'))}</span><select data-opt="type">` +
+        setHtml(optsPanel, `<label class="row"><span>${esc(t('photo.optType'))}</span><select data-opt="type">` +
             FLEET_PHOTO_TYPES.map(k => `<option value="${k}"${k === type ? ' selected' : ''}>${esc(t(`photo.type.${k}`))}</option>`).join('') +
             `</select></label><div class="checks">${chk('header', t('photo.optHeader'))}</div>` +
-            `<div class="checks">${chk('air', t('fleet.airPower'))}${chk('los', t('fleet.scouting33'))}${chk('speed', t('order.speed'))}${chk('tp', t('fleet.transportTP'))}</div>${tail}`;
+            `<div class="checks">${chk('air', t('fleet.airPower'))}${chk('los', t('fleet.scouting33'))}${chk('speed', t('order.speed'))}${chk('tp', t('fleet.transportTP'))}</div>${tail}`);
     }
     function fleetType(): FleetPhotoType {
         const tk = targetKey();

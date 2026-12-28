@@ -12,6 +12,7 @@ import { akashiMaxLevel } from '@/utils/akashi-schedule';
 import { AKASHI_CATEGORIES, akashiCategoryOf, compareGearBookOrder, type AkashiCategoryId } from '@/utils/akashi-categories';
 import { gearMatchesQuery } from '@/utils/name-search';
 import { esc, gearIconHtml, pinIconHtml } from '../lib';
+import { setHtml } from '@/utils/safe-html';
 
 export type PickerMode = 'target' | 'start';
 /** 'ctx'＝情境分類（目標選擇器：目前起點可達；起點選擇器：可通往目前目標）。 */
@@ -247,7 +248,7 @@ export function openCalcPicker(o: PickerOpen): HTMLDialogElement {
     dlg.className = 'ac-dlg';
     dlg.setAttribute('aria-labelledby', `${uid}-title`);
     const titleKey = mode === 'target' ? 'ov.acPickTarget' : 'ov.acPickStart';
-    dlg.innerHTML = `<div class="ac-dlg-shell">
+    setHtml(dlg, `<div class="ac-dlg-shell">
         <div class="ac-dlg-head">
             <h3 class="ac-dlg-title" id="${uid}-title">${esc(t(titleKey))} <span class="ac-dlg-n dim"></span></h3>
             <div class="ac-dlg-search-row">
@@ -266,7 +267,7 @@ export function openCalcPicker(o: PickerOpen): HTMLDialogElement {
                 <div class="ac-dlg-list" id="${uid}-list" role="listbox" aria-label="${esc(t(titleKey))}"></div>
             </div>
         </div>
-    </div>`;
+    </div>`);
     o.host.append(dlg);
     const search = dlg.querySelector<HTMLInputElement>('.ac-dlg-search')!;
     const cats = dlg.querySelector<HTMLElement>('.ac-dlg-cats')!;
@@ -375,15 +376,15 @@ export function openCalcPicker(o: PickerOpen): HTMLDialogElement {
             ? targetPickerList(state, ranked, q, o.current.start)
             : startPickerList(state, o.instances, q, o.current.target);
         const catScroll = [cats.scrollTop, cats.scrollLeft];
-        cats.innerHTML = catButtons(result.counts);
+        setHtml(cats, catButtons(result.counts));
         [cats.scrollTop, cats.scrollLeft] = catScroll;
         cats.querySelector<HTMLElement>('.ac-dlg-cat.on')?.scrollIntoView?.({ block: 'nearest', inline: 'nearest' });
         chips.hidden = result.subs.length === 0;
-        chips.innerHTML = result.subs.length ? [null, ...result.subs].map(sub => {
+        setHtml(chips, result.subs.length ? [null, ...result.subs].map(sub => {
             const on = q.sub === sub || (sub === null && (q.sub === null || !result.subs.includes(q.sub)));
             return `<button type="button" class="rs-mini ac-dlg-chip${on ? ' on' : ''}" data-sub="${sub ?? ''}" aria-pressed="${on}">${esc(sub === null ? t('ov.acCatAll') : state.gearCatName(sub) || `#${sub}`)}</button>`;
-        }).join('') : '';
-        list.innerHTML = mode === 'target' ? targetListHtml(result.entries as TargetEntry[]) : startListHtml(result.entries as StartEntry[]);
+        }).join('') : '');
+        setHtml(list, mode === 'target' ? targetListHtml(result.entries as TargetEntry[]) : startListHtml(result.entries as StartEntry[]));
         const total = mode === 'target'
             ? (result.entries as TargetEntry[]).reduce((sum, e) => sum + e.routes.length, 0) : result.entries.length;
         dlg.querySelector('.ac-dlg-n')!.textContent = mode === 'target'
@@ -391,9 +392,9 @@ export function openCalcPicker(o: PickerOpen): HTMLDialogElement {
             : t('ov.acPickCount', { n: result.entries.length });
         // 零命中提示與「改搜全部」放在 listbox 外，以狀態文字告知結果數
         const elsewhere = result.counts.get('all') ?? 0;
-        if (result.entries.length) status.innerHTML = `<span class="ac-sr">${esc(t('ov.acResultCount', { n: result.entries.length }))}</span>`;
-        else if (q.cat !== 'all' && elsewhere > 0) status.innerHTML = `<p class="ac-dlg-zero">${esc(t('ov.acZeroHit'))} <button type="button" class="rs-mini ac-dlg-all">${esc(t('ov.acSearchAll', { n: elsewhere }))}</button></p>`;
-        else status.innerHTML = `<p class="ac-dlg-zero">${esc(t('ov.acNoResult'))}</p>`;
+        if (result.entries.length) setHtml(status, `<span class="ac-sr">${esc(t('ov.acResultCount', { n: result.entries.length }))}</span>`);
+        else if (q.cat !== 'all' && elsewhere > 0) setHtml(status, `<p class="ac-dlg-zero">${esc(t('ov.acZeroHit'))} <button type="button" class="rs-mini ac-dlg-all">${esc(t('ov.acSearchAll', { n: elsewhere }))}</button></p>`);
+        else setHtml(status, `<p class="ac-dlg-zero">${esc(t('ov.acNoResult'))}</p>`);
         const opts = options();
         const keep = !resetActive && active && opts.some(opt => opt.id === active);
         if (!keep) list.scrollTop = 0;

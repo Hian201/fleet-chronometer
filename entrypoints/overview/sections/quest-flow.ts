@@ -44,6 +44,7 @@ import {
     INCOME_FOCUS_KINDS, INCOME_MATERIALS, incomeFocusNos, materialIncome,
     type IncomeFocusKind, type IncomeGroupKey, type IncomeMaterial,
 } from '@/utils/quest-material-income';
+import { setHtml } from '@/utils/safe-html';
 
 const PREFS_KEY = QUEST_FLOW_PREFS_KEY;
 const QUEST_RELEASE_DATES = new Map<number, string | null>(
@@ -1228,7 +1229,7 @@ export const questFlowSection: OverviewSection = {
         // 篩選選項只依目錄建一次；之後重繪只更新計數與按下狀態。
         const initialModel = buildQuestFlow(ctx.state, new Set(prefs.manualComplete));
         // 免責說明固定顯示在頂端，不收進可摺疊的簡介。
-        el.innerHTML = `<div class="qf">
+        setHtml(el, `<div class="qf">
             <div class="qf-topline">
                 <p class="qf-disclaimer" role="note">${esc(t('ov.qfDisclaimer'))}<br>${esc(t('ov.qfDisclaimerQueue'))}</p>
                 <p class="qf-cycles" title="${esc(t('ov.qfCycleTitle'))}">${questCycleSummaryHtml(initialModel, Date.now())}</p>
@@ -1263,7 +1264,7 @@ export const questFlowSection: OverviewSection = {
                 </div>
                 <div class="qf-graph-dialog-body"></div>
             </dialog>
-        </div>`;
+        </div>`);
 
         const body = el.querySelector<HTMLElement>('.qf-body')!;
         const facetPanel = el.querySelector<HTMLElement>('.qf-facets')!;
@@ -1321,9 +1322,9 @@ export const questFlowSection: OverviewSection = {
             ];
             const selectedBox = facetPanel.querySelector<HTMLElement>('.qf-selected')!;
             selectedBox.hidden = chosen.length === 0;
-            selectedBox.querySelector('.qf-selected-tags')!.innerHTML = chosen.map(([group, value, label]) =>
+            setHtml(selectedBox.querySelector('.qf-selected-tags')!, chosen.map(([group, value, label]) =>
                 `<button type="button" class="qf-selected-tag" data-qf-remove="${group}" data-qf-value="${esc(value)}"
-                    title="${esc(t('ov.qfRemoveFilter', { label }))}">${esc(label)}<span aria-hidden="true">×</span></button>`).join('');
+                    title="${esc(t('ov.qfRemoveFilter', { label }))}">${esc(label)}<span aria-hidden="true">×</span></button>`).join(''));
             const moreCount = MORE_GROUPS.reduce((sum, group) => sum + (prefs.filters[group]?.length ?? 0), 0);
             const yearCounts = new Map<string, number>();
             const yearRows = model.rows.filter(row => matchesQueryAndPin(row, prefs, pinned) && matchesFacets(facetsByNo.get(row.definition.apiNo)!, prefs.filters));
@@ -1352,7 +1353,7 @@ export const questFlowSection: OverviewSection = {
             drawnQuestDay = questDay(nowTs);
             const model = buildQuestFlow(ctx.state, new Set(prefs.manualComplete), nowTs);
             // 分頁開著跨過換期時隨重繪更新；只有一個按鈕，點擊由 el 上的委派處理，重建不影響狀態
-            cycles.innerHTML = questCycleSummaryHtml(model, nowTs);
+            setHtml(cycles, questCycleSummaryHtml(model, nowTs));
             const pinned = new Set(prefs.pinned);
             const facetsByNo = new Map(model.rows.map(row => [row.definition.apiNo, questRowFacets(row)]));
             // 摘要點選的那一類；資材改了或該組消失時自動取消
@@ -1384,10 +1385,10 @@ export const questFlowSection: OverviewSection = {
             const catalogScroll = body.querySelector('.qf-catalog .qf-panel-body')?.scrollTop ?? 0;
             const paneScroll = new Map([...body.querySelectorAll<HTMLElement>('[data-qf-pane]')]
                 .map(pane => [pane.dataset.qfPane, pane.scrollTop] as const));
-            body.innerHTML = `<div class="qf-board">
+            setHtml(body, `<div class="qf-board">
                 ${boardPanel(t('ov.qfTaskDirectory'), catalogHint, listInner(model, rows, selectedNo, pinned, prefs, catalogEmpty, incomeFocus), { titleAttr: listHint, className: 'qf-catalog' })}
                 ${questFlowDetailHtml(model, selected, selected ? detailView(selected) : { ...defaultView }, pickerHtml(model, selectedNo))}
-            </div>`;
+            </div>`);
             const catalogBody = body.querySelector<HTMLElement>('.qf-catalog .qf-panel-body');
             if (catalogBody) catalogBody.scrollTop = catalogScroll;
             if (sameTarget) {
@@ -1477,7 +1478,7 @@ export const questFlowSection: OverviewSection = {
             graphDialog.querySelector('#qf-graph-dialog-title')!.textContent = t('ov.qfGraphDialogTitle', {
                 name: `${shortLabel(drawn.selected, drawn.selected.definition.apiNo)} ${taskName(drawn.selected)}`,
             });
-            graphDialog.querySelector('.qf-graph-dialog-body')!.innerHTML = graphPaneHtml(drawn.model, drawn.selected, prefs.graphDone, false);
+            setHtml(graphDialog.querySelector('.qf-graph-dialog-body')!, graphPaneHtml(drawn.model, drawn.selected, prefs.graphDone, false));
             if (graphDialog.open) applyGraphZoom();
         };
         // 拍照：整張圖（含捲出畫面的部分）依目前顯示狀態存成 PNG；結果寫在按鈕旁，失敗也要說明
@@ -1544,7 +1545,7 @@ export const questFlowSection: OverviewSection = {
             fillGraphDialog();
             graphDialog.querySelector<HTMLInputElement>('[data-qf-graph-done]')?.focus();
             const pane = body.querySelector<HTMLElement>('[data-qf-pane="graph"]');
-            if (pane && drawn?.selected) pane.innerHTML = questFlowPaneHtml(drawn.model, drawn.selected, 'graph', detailView(drawn.selected));
+            if (pane && drawn?.selected) setHtml(pane, questFlowPaneHtml(drawn.model, drawn.selected, 'graph', detailView(drawn.selected)));
         });
         body.addEventListener('mouseover', event => highlight(event.target as HTMLElement));
         body.addEventListener('mouseleave', clearHighlight);
@@ -1680,7 +1681,7 @@ export const questFlowSection: OverviewSection = {
                 savePrefs(prefs);
                 const pane = body.querySelector<HTMLElement>('[data-qf-pane="graph"]');
                 if (pane && drawn?.selected) {
-                    pane.innerHTML = questFlowPaneHtml(drawn.model, drawn.selected, 'graph', detailView(drawn.selected));
+                    setHtml(pane, questFlowPaneHtml(drawn.model, drawn.selected, 'graph', detailView(drawn.selected)));
                     pane.querySelector<HTMLInputElement>('[data-qf-graph-done]')?.focus();
                 }
                 return;
@@ -1764,12 +1765,12 @@ export const questFlowSection: OverviewSection = {
             return;
         }
         // 從面板跳來時，這個分頁可能早就開著、狀態停在開啟當時；先重讀一次，進度紀錄才會是最新的。
-        body.innerHTML = `<div class="ov-empty">${esc(t('ov.loading'))}</div>`;
+        setHtml(body, `<div class="ov-empty">${esc(t('ov.loading'))}</div>`);
         try {
             await ctx.reloadState();
         } catch (error) {
             console.error('[overview] 任務導覽重讀狀態失敗', error);
-            body.innerHTML = `<div class="ov-empty">${esc(t('ov.loadFailed', { msg: String((error as Error)?.message ?? error) }))}</div>`;
+            setHtml(body, `<div class="ov-empty">${esc(t('ov.loadFailed', { msg: String((error as Error)?.message ?? error) }))}</div>`);
             return;
         }
         if (el.isConnected) draw();

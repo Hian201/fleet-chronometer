@@ -25,6 +25,7 @@ import { formatDateTime } from '@/utils/date-format';
 import { esc, gearIconHtml, pinIconHtml } from '../lib';
 import { gearMatchesQuery } from '@/utils/name-search';
 import { buildStypeLabels } from '@/utils/stype-label';
+import { setHtml } from '@/utils/safe-html';
 
 export type PlanScope = 'ready' | 'held' | 'all';
 
@@ -352,7 +353,7 @@ export const improvePlanSection: OverviewSection = {
         let pins = loadImprovePins();
         let stats: ImproveStat[] | null = null;
         // 先畫殼、綁事件，再讀 DB：讀取卡住或失敗只影響第三塊，前兩塊照常可用。
-        el.innerHTML = improvePlanHtml(ctx.state, now, null, opts, pins);
+        setHtml(el, improvePlanHtml(ctx.state, now, null, opts, pins));
         if (!el.querySelector('.ip')) {
             // 遊戲資料還沒載入（冷啟動）：載入後整個分區重畫一次。
             ctx.onStateChange?.(() => { if (el.isConnected && ctx.state.master.size > 0) ctx.rerender(); });
@@ -383,8 +384,8 @@ export const improvePlanSection: OverviewSection = {
             const prevWrap = el.querySelector<HTMLElement>('.ip-table-wrap');
             const scrollTop = keepScroll ? (prevWrap?.scrollTop ?? 0) : 0;
             const rows = weekRows(ctx.state, opts, pins);
-            q('.ip-rail-host').innerHTML = iconRailHtml(ctx.state, opts, pins);
-            q('.ip-week-body').innerHTML = weekBodyHtml(ctx.state, now, rows, opts, pins);
+            setHtml(q('.ip-rail-host'), iconRailHtml(ctx.state, opts, pins));
+            setHtml(q('.ip-week-body'), weekBodyHtml(ctx.state, now, rows, opts, pins));
             q('.ip-count').textContent = t('ov.ipCount', { n: rows.length });
             syncTableMetrics();
             if (scrollTop > 0) {
@@ -397,9 +398,9 @@ export const improvePlanSection: OverviewSection = {
             now = Date.now();
             const candidates = helperCandidates(ctx.state, now);
             const pick = helperPickHtml(ctx.state, candidates, opts.helper);
-            if (rebuildPick && pick !== pickPainted) q('.ip-helper-pick').innerHTML = pick;
+            if (rebuildPick && pick !== pickPainted) setHtml(q('.ip-helper-pick'), pick);
             pickPainted = pick;
-            q('.ip-helper-result').innerHTML = helperResultHtml(ctx.state, now, candidates, opts.helper);
+            setHtml(q('.ip-helper-result'), helperResultHtml(ctx.state, now, candidates, opts.helper));
         };
         const press = (group: string, value: string) => {
             for (const button of el.querySelectorAll<HTMLButtonElement>(`${group} button`)) {
@@ -486,10 +487,10 @@ export const improvePlanSection: OverviewSection = {
         try {
             stats = improveStats(await db.factory.where('kind').equals('improve').toArray());
         } catch (error) {
-            q('.ip-stats-body').innerHTML = `<div class="ov-empty">${esc(t('ov.loadFailed', { msg: String((error as Error)?.message ?? error) }))}</div>`;
+            setHtml(q('.ip-stats-body'), `<div class="ov-empty">${esc(t('ov.loadFailed', { msg: String((error as Error)?.message ?? error) }))}</div>`);
             return;
         }
-        q('.ip-stats-body').innerHTML = statsBodyHtml(ctx.state, stats);
+        setHtml(q('.ip-stats-body'), statsBodyHtml(ctx.state, stats));
         syncTableMetrics();
     },
 };

@@ -44,6 +44,7 @@ import {
     normalizeSamples, toCsv, type EventPeriod, type EventSummary, type Granularity, type MatIndex,
     type Milestone, type Sample,
 } from '@/utils/resource-log';
+import { setHtml } from '@/utils/safe-html';
 
 const ALL_COLS: MatIndex[] = [0, 1, 2, 3, 4, 5, 6, 7];
 // 折線圖預設只看四大資源：量級相近，開頁即可比較消長；其餘資材仍可由圖例隨時加入。
@@ -787,7 +788,7 @@ export const resourceLogSection: OverviewSection = {
     async render(el, ctx) {
         // **先畫殼、再讀資料**（同 sortie／exped）：DB 阻塞時工具列仍可見。
         const prefs = loadPrefs();
-        el.innerHTML = shellHtml(prefs);
+        setHtml(el, shellHtml(prefs));
 
         const body = el.querySelector<HTMLDivElement>('.rl-body')!;
         // 結果區拆成上下兩塊：活動資源消耗夾在中間、只建一次（它有搜尋框與篩選，不能跟著重繪）
@@ -801,9 +802,9 @@ export const resourceLogSection: OverviewSection = {
         const sizeSel = el.querySelector<HTMLSelectElement>('.rl-size')!;
         granSel.value = prefs.gran;
         sizeSel.value = String(prefs.size);
-        top.innerHTML = `<div class="ov-empty">${esc(t('ov.loading'))}</div>`;
-        ledgerBody.innerHTML = `<div class="ov-empty">${esc(t('ov.loading'))}</div>`;
-        basicBody.innerHTML = ledgerBody.innerHTML;
+        setHtml(top, `<div class="ov-empty">${esc(t('ov.loading'))}</div>`);
+        setHtml(ledgerBody, `<div class="ov-empty">${esc(t('ov.loading'))}</div>`);
+        setHtml(basicBody, ledgerBody.innerHTML);
         evSec.hidden = !prefs.marks;
 
         let all: Sample[] = [];
@@ -851,7 +852,7 @@ export const resourceLogSection: OverviewSection = {
             const note = ledgerError ? t('ov.loadFailed', { msg: ledgerError })
                 : !all.length ? t('ov.rlNone') : !ledgerSrc ? t('ov.loading') : '';
             if (note || !ledgerSrc) {
-                basicBody.innerHTML = ledgerBody.innerHTML = `<div class="ov-empty">${esc(note)}</div>`;
+                for (const target of [ledgerBody, basicBody]) setHtml(target, `<div class="ov-empty">${esc(note)}</div>`);
                 overflow.hidden = true;
                 return;
             }
@@ -865,12 +866,12 @@ export const resourceLogSection: OverviewSection = {
             const basic = buildBasicLedger({
                 samples: all, hqLv, ...ledgerSrc, questReward: ledgerSrc.basicReward, remodelCost: ledgerSrc.basicRemodelCost,
             }, from, to);
-            basicBody.innerHTML = basicLedgerHtml(basic);
-            ledgerBody.innerHTML = ledgerHtml(special, pending, {
+            setHtml(basicBody, basicLedgerHtml(basic));
+            setHtml(ledgerBody, ledgerHtml(special, pending, {
                 itemName: id => useItemDisplayName(id, getLang(), ctx.state.useItemName(id)),
                 subOpen: itemSubOpen,
-            });
-            overflow.innerHTML = overflowHtml(basic, special);
+            }));
+            setHtml(overflow, overflowHtml(basic, special));
             overflow.hidden = !overflow.innerHTML;
         }
 
@@ -879,8 +880,8 @@ export const resourceLogSection: OverviewSection = {
         function draw(keepScroll = false) {
             drawLedger();
             if (!all.length) {
-                top.innerHTML = `<div class="ov-empty">${esc(t('ov.rlNone'))}</div>`;
-                bottom.innerHTML = '';
+                setHtml(top, `<div class="ov-empty">${esc(t('ov.rlNone'))}</div>`);
+                setHtml(bottom, '');
                 return;
             }
             const scroll = keepScroll ? body.scrollTop : 0;
@@ -895,17 +896,15 @@ export const resourceLogSection: OverviewSection = {
             const p = paginate(rows, prefs.size, page);
             page = p.page;
 
-            top.innerHTML =
-                summaryHtml(all[all.length - 1], delta(view[0] ?? null, view[view.length - 1] ?? null), view, !!custom)
-                + chartHtml(chartSamples, geo, prefs.series, all[all.length - 1]);
-            bottom.innerHTML =
-                colRackHtml(prefs.cols)
+            setHtml(top, summaryHtml(all[all.length - 1], delta(view[0] ?? null, view[view.length - 1] ?? null), view, !!custom)
+                + chartHtml(chartSamples, geo, prefs.series, all[all.length - 1]));
+            setHtml(bottom, colRackHtml(prefs.cols)
                 + `<div class="rl-table-wrap">${tableHtml(p.rows, opts)}</div>`
                 + (prefs.size && p.pageCount > 1 ? `<div class="rs-pager rl-pager">
                     <button type="button" class="ov-btn rl-page" data-step="-1" ${page <= 1 ? 'disabled' : ''}>${esc(t('ov.rlPagePrev'))}</button>
                     <span class="dim">${esc(t('ov.rlPageOf', { page, total: p.pageCount }))}</span>
                     <button type="button" class="ov-btn rl-page" data-step="1" ${page >= p.pageCount ? 'disabled' : ''}>${esc(t('ov.rlPageNext'))}</button>
-                </div>` : '');
+                </div>` : ''));
 
             if (keepScroll) body.scrollTop = scroll;
         }
@@ -940,10 +939,10 @@ export const resourceLogSection: OverviewSection = {
             const tip = body.querySelector<HTMLDivElement>('.rl-tip');
             if (!tip) return;
             // 提示框只列顯示中的序列——關掉的線不在圖上，列在這裡只會讓人找不到它
-            tip.innerHTML = `<div class="rl-tip-time">${esc(fmtTs(sample.ts))}</div>`
+            setHtml(tip, `<div class="rl-tip-time">${esc(fmtTs(sample.ts))}</div>`
                 + `<div class="rl-tip-chips">${prefs.series.map(i =>
                     `<span class="rl-tip-row"><span class="rl-swatch rl-s${i}"></span>`
-                    + matChip(i, fmtNum(sample.m[i] ?? 0)) + '</span>').join('')}</div>`;
+                    + matChip(i, fmtNum(sample.m[i] ?? 0)) + '</span>').join('')}</div>`);
             tip.hidden = false;
             const host = body.getBoundingClientRect();
             tip.style.left = `${Math.max(0, Math.min(host.width - tip.offsetWidth, clientX - host.left + 15.4))}px`;
@@ -1024,7 +1023,7 @@ export const resourceLogSection: OverviewSection = {
         function selectEvent(area: number) {
             selected = area;
             const entry = entries.find(e => e.area === area);
-            evDetail.innerHTML = entry ? eventDetailHtml(entry) : '';
+            setHtml(evDetail, entry ? eventDetailHtml(entry) : '');
             for (const item of evList.querySelectorAll<HTMLButtonElement>('.rl-ev-item')) {
                 const on = Number(item.dataset.area) === area;
                 item.classList.toggle('on', on);
@@ -1086,11 +1085,11 @@ export const resourceLogSection: OverviewSection = {
             entries = buildEventEntries(periods, all, markRows, sortieRows,
                 area => ctx.state.masterMapAreas.get(area), area => ctx.state.mapAreaName(area));
             const options = eventFilterOptions(entries);
-            evYear.innerHTML = options.years;
-            evSeason.innerHTML = options.seasons;
+            setHtml(evYear, options.years);
+            setHtml(evSeason, options.seasons);
             selected = entries[0]?.area ?? null;
-            evList.innerHTML = eventListHtml(entries, selected);
-            evCmp.innerHTML = entries.length ? eventCompareHtml(entries, selected) : '';
+            setHtml(evList, eventListHtml(entries, selected));
+            setHtml(evCmp, entries.length ? eventCompareHtml(entries, selected) : '');
             evSec.querySelector<HTMLElement>('.rl-ev-main')!.hidden = !entries.length;
             if (selected !== null) selectEvent(selected);
             applyEvFilter();
@@ -1165,8 +1164,8 @@ export const resourceLogSection: OverviewSection = {
             fillEvents(markRows, sortieRows.filter(r => Number(r.map.split('-')[0]) >= 10));
         } catch (error) {
             const msg = `<div class="ov-empty">${esc(t('ov.loadFailed', { msg: String((error as Error)?.message ?? error) }))}</div>`;
-            top.innerHTML = msg;
-            evList.innerHTML = msg;
+            setHtml(top, msg);
+            setHtml(evList, msg);
             // 餘額沒讀到就沒有分帳可做；餘額已讀到（只是後面的出擊紀錄失敗）則分帳照常載入
             if (!all.length) ledgerError = String((error as Error)?.message ?? error);
         }

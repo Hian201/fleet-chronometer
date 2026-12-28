@@ -26,6 +26,7 @@ import {
 } from '@/utils/ship-filter';
 import { t } from '@/utils/ui-i18n';
 import { esc } from '../lib';
+import { setHtml } from '@/utils/safe-html';
 
 const EVENT_AREA_MIN = 10;
 
@@ -211,7 +212,7 @@ export const tagBoardSection: OverviewSection = {
     titleKey: 'ov.eventOps',
     async render(el: HTMLElement, ctx: SectionContext) {
         // 先畫殼、再 await 資料（Dexie 升級卡住時仍看得到工具列）。
-        el.innerHTML = `
+        setHtml(el, `
             <div class="tb-root" id="tb-root">
                 <div class="tb-top" id="tb-top"><div class="ov-empty">${esc(t('ov.loading'))}</div></div>
                 <div class="tb-filters" id="tb-filters" hidden></div>
@@ -244,7 +245,7 @@ export const tagBoardSection: OverviewSection = {
                 </details>
                 <div class="tb-legend" id="tb-legend" hidden></div>
                 <div class="tb-palette" id="tb-palette" hidden></div>
-            </div>`;
+            </div>`);
 
         const root = el.querySelector<HTMLElement>('#tb-root')!;
         const topEl = el.querySelector<HTMLElement>('#tb-top')!;
@@ -274,7 +275,7 @@ export const tagBoardSection: OverviewSection = {
             observations = sally.grants;
             usedOn = sally.used;
         } catch (error) {
-            topEl.innerHTML = `<div class="ov-empty">${esc(t('ov.loadFailed', { msg: String((error as Error)?.message ?? error) }))}</div>`;
+            setHtml(topEl, `<div class="ov-empty">${esc(t('ov.loadFailed', { msg: String((error as Error)?.message ?? error) }))}</div>`);
             return;
         }
 
@@ -291,19 +292,19 @@ export const tagBoardSection: OverviewSection = {
 
         if (!areas.length) {
             if (masterPresent) {
-                el.innerHTML = `<div class="ov-empty">
+                setHtml(el, `<div class="ov-empty">
                     <p>${esc(t('ov.eoEventEnded'))}</p>
-                </div>`;
+                </div>`);
                 return;
             }
-            el.innerHTML = `<div class="ov-empty">
+            setHtml(el, `<div class="ov-empty">
                 <p>${esc(t('ov.eoNoEvent'))}</p>
                 <p class="dim">${esc(t('ov.eoCreateHint'))}</p>
                 <div class="ov-toolbar" style="justify-content:center">
                     <input id="tb-new-area" class="tb-num" type="number" min="${EVENT_AREA_MIN}" value="62">
                     <button class="ov-btn" id="tb-create">${esc(t('ov.eoCreate'))}</button>
                 </div>
-            </div>`;
+            </div>`);
             el.querySelector('#tb-create')!.addEventListener('click', async () => {
                 const v = Number(el.querySelector<HTMLInputElement>('#tb-new-area')!.value);
                 if (!Number.isInteger(v) || v < EVENT_AREA_MIN) return;
@@ -532,7 +533,7 @@ export const tagBoardSection: OverviewSection = {
             rulesEl.hidden = false;
             legendEl.hidden = false;
 
-            topEl.innerHTML = `
+            setHtml(topEl, `
                 <div class="ov-toolbar tb-toolbar">
                     ${areas.length > 1 ? `<select id="tb-area">${areas.map(a => {
                         const name = state.mapAreaName(a);
@@ -546,10 +547,10 @@ export const tagBoardSection: OverviewSection = {
                     ${established.size ? `<button class="ov-btn ${plan.unlocked ? '' : 'pin on'}" id="tb-unlock">${
                         esc(plan.unlocked ? t('ov.eoRelock') : t('ov.eoUnlock'))}</button>` : ''}
                     <button class="ov-btn" id="tb-add-tag">${esc(t('ov.tbAddTag'))}</button>
-                </div>`;
+                </div>`);
 
             if (!filtersBound) {
-                filtersEl.innerHTML = `
+                setHtml(filtersEl, `
                     <label>${esc(t('ov.tbKeyword'))}
                         <input type="search" id="tb-q" placeholder="" autocomplete="off"></label>
                     <label>${esc(t('ov.tbStypeFilter'))}
@@ -578,17 +579,17 @@ export const tagBoardSection: OverviewSection = {
                     <span class="grow"></span>
                     <span class="tb-pill" id="tb-sel-count" hidden></span>
                     <button class="ov-btn" id="tb-clear-sel" hidden>${esc(t('ov.tbClearSel'))}</button>
-                    <span class="tb-hint dim">${esc(t('ov.tbSelHint'))}</span>`;
+                    <span class="tb-hint dim">${esc(t('ov.tbSelHint'))}</span>`);
                 filtersBound = true;
                 bindFilters();
             }
 
-            legendEl.innerHTML = `
+            setHtml(legendEl, `
                 <span class="tb-leg"><span class="tb-chip">${esc('…')}</span>${esc(t('ov.tbLegendPool'))}</span>
                 <span class="tb-leg"><span class="tb-chip planned">${esc('…')}</span>${esc(t('ov.tbLegendPlanned'))}</span>
                 <span class="tb-leg"><span class="tb-chip stamped" style="--c:var(--tag-4)">${esc('…')}</span>${esc(t('ov.tbLegendStamped'))}</span>
                 <span class="tb-leg">${esc(t('ov.tbLegendMap'))}</span>
-                <span class="tb-leg">${esc(t('ov.tbLegendDock'))}</span>`;
+                <span class="tb-leg">${esc(t('ov.tbLegendDock'))}</span>`);
 
             if (migrateNote) {
                 migrateEl.hidden = false;
@@ -606,9 +607,9 @@ export const tagBoardSection: OverviewSection = {
             if (!sel) return;
             const stages = routeStages();
             const prev = routeKey;
-            sel.innerHTML = stages.map(st =>
+            setHtml(sel, stages.map(st =>
                 `<option value="${esc(st.key)}">${esc(stageTitle(st))}</option>`).join('')
-                || `<option value="">${esc(t('ov.eoNoStages'))}</option>`;
+                || `<option value="">${esc(t('ov.eoNoStages'))}</option>`);
             if (stages.some(st => st.key === prev)) sel.value = prev;
             else routeKey = stages[0]?.key ?? '';
             if (routeKey) sel.value = routeKey;
@@ -790,7 +791,7 @@ export const tagBoardSection: OverviewSection = {
                     <div class="tb-chips">${list.map(s => chipHtml(s, true)).join('')}</div>
                 </details>`;
             }
-            poolBody.innerHTML = html || `<div class="tb-empty">${esc(t('ov.tbPoolEmpty'))}</div>`;
+            setHtml(poolBody, html || `<div class="tb-empty">${esc(t('ov.tbPoolEmpty'))}</div>`);
             poolBody.querySelectorAll<HTMLDetailsElement>('details[data-pool-group]').forEach(details => {
                 details.addEventListener('toggle', () => {
                     const key = details.dataset.poolGroup;
@@ -809,41 +810,41 @@ export const tagBoardSection: OverviewSection = {
             const b = boardBudget(ships, plan.planByShip);
             const elB = topEl.querySelector('#tb-budget');
             if (!elB) return;
-            elB.innerHTML = `
+            setHtml(elB, `
                 <span><b>${b.free}</b> ${esc(t('ov.tbBudgetFree'))}</span>
                 <span><b>${b.planned}</b> ${esc(t('ov.tbBudgetPlanned'))}</span>
                 <span><b>${b.stamped}</b> ${esc(t('ov.tbBudgetStamped'))}</span>
-                <span class="tb-mis"><b>${b.mismatch}</b> ${esc(t('ov.tbBudgetMismatch'))}</span>`;
+                <span class="tb-mis"><b>${b.mismatch}</b> ${esc(t('ov.tbBudgetMismatch'))}</span>`);
         }
 
         function drawCheckBanner() {
             if (!checkMode) {
                 bannerEl.hidden = true;
-                bannerEl.innerHTML = '';
+                setHtml(bannerEl, '');
                 return;
             }
             bannerEl.hidden = false;
             const stage = plan.stages.find(st => st.key === routeKey);
             if (!stage) {
-                bannerEl.innerHTML = `<b>${esc(t('ov.eoNoStages'))}</b>`;
+                setHtml(bannerEl, `<b>${esc(t('ov.eoNoStages'))}</b>`);
                 return;
             }
             const r = checkRoute(
                 fleetShipIds(), byId, plan.planByShip, stage.allowedTags, stage.grantsTag,
             );
             if (r.unknown) {
-                bannerEl.innerHTML = `<b>${esc(t('ov.tbCheckUnknown'))}</b>`;
+                setHtml(bannerEl, `<b>${esc(t('ov.tbCheckUnknown'))}</b>`);
                 return;
             }
             const nameOf = (id: number) => byId.get(id)?.name ?? `#${id}`;
             const blocked = r.blocked.map(nameOf).join('、') || t('ov.tbCheckNone');
             const will = r.willStamp.map(nameOf).join('、') || t('ov.tbCheckNone');
             const tag = stage.grantsTag != null ? tagFull(plan, stage.grantsTag) : t('ov.eoGrantsNone');
-            bannerEl.innerHTML = `${esc(t('ov.tbCheck'))} <b>${esc(stageTitle(stage))}</b>｜${
+            setHtml(bannerEl, `${esc(t('ov.tbCheck'))} <b>${esc(stageTitle(stage))}</b>｜${
                 esc(t('ov.tbFleetN', { n: fleetIdx + 1 }))} —
                 <span class="tb-ok">${esc(String(r.ok.length))}</span>／
                 <span class="tb-bad">${esc(blocked)}</span>／
-                <span class="tb-stamp">${esc(tag)}：${esc(will)}（${r.willStamp.length}）</span>`;
+                <span class="tb-stamp">${esc(tag)}：${esc(will)}（${r.willStamp.length}）</span>`);
         }
 
         function drawDropdock(groups: ReturnType<typeof columnGroupsWithMaps>) {
@@ -857,7 +858,7 @@ export const tagBoardSection: OverviewSection = {
                         <span class="tb-dock-map">${esc(map)}</span></div>`;
                 }
             }
-            dockEl.innerHTML = html;
+            setHtml(dockEl, html);
             dockEl.querySelectorAll('.tb-dropzone').forEach(z => {
                 z.addEventListener('dragover', e => {
                     e.preventDefault();
@@ -878,7 +879,7 @@ export const tagBoardSection: OverviewSection = {
         function drawRules() {
             const ids = tagIds();
             const hasMaster = state.mapsOfArea(areaId).length > 0;
-            rulesBody.innerHTML = `
+            setHtml(rulesBody, `
                 <div class="tb-rule-list">
                     ${plan.stages.map((st, i) => {
                         const locked = stageLocked(st);
@@ -936,7 +937,7 @@ export const tagBoardSection: OverviewSection = {
                         ).join('')}</select></label>
                     <button type="button" class="ov-btn" id="tb-add-phase">＋ ${esc(t('ov.eoAddPhase'))}</button>
                 </div>`
-                    : `<button type="button" class="ov-btn" id="tb-add-stage">＋ ${esc(t('ov.eoAddStage'))}</button>`}`;
+                    : `<button type="button" class="ov-btn" id="tb-add-stage">＋ ${esc(t('ov.eoAddStage'))}</button>`}`);
 
             const addPhaseForMap = (mapNo: number) => {
                 if (!Number.isInteger(mapNo) || mapNo < 1) return;
@@ -1154,9 +1155,9 @@ export const tagBoardSection: OverviewSection = {
             }
 
             if (!groups.length) {
-                boardEl.innerHTML = `<tbody><tr><td class="ov-empty">${esc(t('ov.eoNoEvent'))}</td></tr></tbody>`;
+                setHtml(boardEl, `<tbody><tr><td class="ov-empty">${esc(t('ov.eoNoEvent'))}</td></tr></tbody>`);
             } else {
-                boardEl.innerHTML = `<thead><tr>${mapRow}</tr><tr>${tagRow}</tr></thead><tbody>${body}</tbody>`;
+                setHtml(boardEl, `<thead><tr>${mapRow}</tr><tr>${tagRow}</tr></thead><tbody>${body}</tbody>`);
             }
 
             drawBudget();
@@ -1331,10 +1332,10 @@ export const tagBoardSection: OverviewSection = {
             const tg = plan.tags.find(x => x.sallyArea === tagId);
             const cur = tg ? resolveTagColor(tg) : defaultColorForTag(tagId);
             paletteEl.hidden = false;
-            paletteEl.innerHTML = `<div class="tb-pal-title">${esc(t('ov.tbColorPick'))}</div>
+            setHtml(paletteEl, `<div class="tb-pal-title">${esc(t('ov.tbColorPick'))}</div>
                 <div class="tb-palette-grid">${Array.from({ length: TAG_COLOR_COUNT }, (_, i) => i + 1).map(i =>
                     `<button type="button" class="${cur === i ? 'on' : ''}" data-pick="${i}"
-                        style="background:var(--tag-${i})"></button>`).join('')}</div>`;
+                        style="background:var(--tag-${i})"></button>`).join('')}</div>`);
             const r = anchor.getBoundingClientRect();
             const host = el.getBoundingClientRect();
             paletteEl.style.left = `${Math.min(r.left - host.left, host.width - 242)}px`;

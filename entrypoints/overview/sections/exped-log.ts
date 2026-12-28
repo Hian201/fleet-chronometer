@@ -39,6 +39,7 @@ import { bindCsvMenu, csvMenuHtml } from '../csv-menu';
 import { loadGoalFlow, stockpileLinesOf } from './goals';
 import { rowsToCsv } from '@/utils/csv';
 import { unlockPageHtml } from './exped-unlock';
+import { insertHtml, setHtml } from '@/utils/safe-html';
 
 const PREFS_KEY = 'kc-exped-log-view';
 const RESULT_KEYS = ['ov.expedFail', 'ov.expedSuccess', 'ov.expedGreat'];
@@ -698,7 +699,7 @@ export const expedLogSection: OverviewSection = {
         const planPrefs = loadPlanPrefs();
         let active = resolveExpedSub(hashParams().get('sub'));
         let page = 1;
-        el.innerHTML = `<div class="el"><nav class="fa-nav" role="tablist" aria-label="${esc(t('ov.exped'))}">${EXPED_SUBS.map(sub =>
+        setHtml(el, `<div class="el"><nav class="fa-nav" role="tablist" aria-label="${esc(t('ov.exped'))}">${EXPED_SUBS.map(sub =>
             `<button type="button" role="tab" class="fa-tab" id="el-tab-${sub.key}" data-sub="${sub.key}" aria-selected="${sub.key === active}" aria-controls="el-page-${sub.key}">${esc(t(sub.labelKey))}</button>`).join('')}</nav>
             <div class="fa-page" id="el-page-plan" role="tabpanel" aria-labelledby="el-tab-plan" hidden>${planShellHtml(planPrefs, `<div class="ov-empty">${esc(t('ov.loading'))}</div>`)}</div>
             <div class="fa-page eu" id="el-page-unlock" role="tabpanel" aria-labelledby="el-tab-unlock" hidden></div>
@@ -734,7 +735,7 @@ export const expedLogSection: OverviewSection = {
             <div class="el-body"><div class="ov-empty">${esc(t('ov.loading'))}</div></div>
             <div class="rs-pager el-pager" hidden></div>
             </div>
-        </div>`;
+        </div>`);
 
         // ── 子分頁 ────────────────────────────────────────────────────
         const unlockPage = el.querySelector<HTMLElement>('#el-page-unlock')!;
@@ -748,8 +749,8 @@ export const expedLogSection: OverviewSection = {
         const drawUnlock = () => {
             const now = Date.now();
             const box = unlockPage.querySelector<HTMLDetailsElement>('.eu-general');
-            unlockPage.innerHTML = unlockPageHtml(ctx.state, now, box?.open, unlockResults)
-                + (unlockStatus ? `<div class="ov-note">${esc(unlockStatus)}</div>` : '');
+            setHtml(unlockPage, unlockPageHtml(ctx.state, now, box?.open, unlockResults)
+                + (unlockStatus ? `<div class="ov-note">${esc(unlockStatus)}</div>` : ''));
             unlockDrawn = true;
         };
         const refreshUnlock = () => {
@@ -872,10 +873,10 @@ export const expedLogSection: OverviewSection = {
                 const render = (plan: ExpeditionPlan, refining: boolean) => {
                     // 重繪不收合玩家展開的細節（design-guidelines §4.2）。
                     const opened = new Set([...planBody.querySelectorAll<HTMLDetailsElement>('details[data-part]')].filter(d => d.open).map(d => d.dataset.part));
-                    planBody.innerHTML = planResultHtml({
+                    setHtml(planBody, planResultHtml({
                         plan, chosen: needs.map(need => need.key), hasMaster: missions.length > 0,
                         noFlow: needs.every(need => need.base === null), deadline, basis: planPrefs.basis, week, refining,
-                    });
+                    }));
                     for (const box of planBody.querySelectorAll<HTMLDetailsElement>('details[data-part]')) box.open = opened.has(box.dataset.part);
                     // 精確結果才記（近似解之後還會換）；建議是空的不覆蓋；沒變就不寫。
                     const last = refining ? [] : lastOf(plan);
@@ -906,12 +907,12 @@ export const expedLogSection: OverviewSection = {
                     try {
                         if (!pump(PLAN_SLICE_MS)) setTimeout(resume, 0);
                     } catch (error) {
-                        planBody.innerHTML = `<div class="ov-empty">${esc(String(error))}</div>`;
+                        setHtml(planBody, `<div class="ov-empty">${esc(String(error))}</div>`);
                     }
                 };
                 setTimeout(resume, 0);
             } catch (error) {
-                planBody.innerHTML = `<div class="ov-empty">${esc(String(error))}</div>`;
+                setHtml(planBody, `<div class="ov-empty">${esc(String(error))}</div>`);
             }
         }
         // 有睡前組合時近似解要零點幾秒；數字輸入停下來才算，打字不卡。
@@ -998,23 +999,23 @@ export const expedLogSection: OverviewSection = {
             count.textContent = t('ov.expedCountOf', { n: rows.length, total: all.length });
             // 順序＝這一區在回答的問題的優先序：期間總計（脈絡，一行）→ **逐筆明細（主體）**
             // → 各遠征彙總（收合，想查「哪個遠征跑最多」時才展開）。
-            body.innerHTML = all.length
+            setHtml(body, all.length
                 ? summaryHtml(totals, from, to, rows)
                     + (p.rows.length
                         ? `<section class="el-detail">${tableHtml(p.rows, cols, rowLookup(ctx.state))}</section>`
                         : `<div class="ov-empty">${esc(t('ov.expedNoneInRange'))}</div>`)
                     + statsHtml(stats, prefs)
-                : `<div class="ov-empty">${esc(t('ov.expedNone'))}</div>`;
+                : `<div class="ov-empty">${esc(t('ov.expedNone'))}</div>`);
             // `toggle` 不會冒泡，無法用 body 委派；每次重繪都是新節點，就地重綁即可
             // （監聽器隨節點一起消失）。
             body.querySelector<HTMLDetailsElement>('.el-stats')?.addEventListener('toggle', event => {
                 prefs.statsOpen = (event.currentTarget as HTMLDetailsElement).open;
                 savePrefs(prefs);
             });
-            pager.innerHTML = p.pageCount > 1 ? `
+            setHtml(pager, p.pageCount > 1 ? `
                 <button type="button" class="ov-btn el-page" data-page="prev" ${page <= 1 ? 'disabled' : ''}>‹</button>
                 <span class="rs-pageno">${esc(t('ov.rsPageOf', { page, pages: p.pageCount }))}</span>
-                <button type="button" class="ov-btn el-page" data-page="next" ${page >= p.pageCount ? 'disabled' : ''}>›</button>` : '';
+                <button type="button" class="ov-btn el-page" data-page="next" ${page >= p.pageCount ? 'disabled' : ''}>›</button>` : '');
             pager.hidden = p.pageCount <= 1;
         }
 
@@ -1111,17 +1112,17 @@ export const expedLogSection: OverviewSection = {
             all = rows;
             periods = buildEventPeriods(marks, []);
             if (periods.length) {
-                eventSel.insertAdjacentHTML('beforeend', periods.map(p =>
+                insertHtml(eventSel, 'beforeend', periods.map(p =>
                     `<option value="${p.area}">${esc(periodLabel(p, ctx))}</option>`).join(''));
                 eventPick.hidden = false;
             }
             const names = [...new Set(all.map(row => row.name).filter(Boolean))];
-            keyword.insertAdjacentHTML('afterend',
+            insertHtml(keyword, 'afterend',
                 `<datalist id="el-missions">${names.map(n => `<option value="${esc(n)}"></option>`).join('')}</datalist>`);
             draw();
         } catch (error) {
             count.textContent = '';
-            body.innerHTML = `<div class="ov-empty">${esc(String(error))}</div>`;
+            setHtml(body, `<div class="ov-empty">${esc(String(error))}</div>`);
         }
         // 建議區的資料獨立載入，失敗只影響它自己；流量讀不到只讓推算少一個依據（備蓄的到上限天數不可考）。
         try {
@@ -1129,7 +1130,7 @@ export const expedLogSection: OverviewSection = {
             planData = { goals: goalsFromRows(goalRows), stockpile: stockpileFromRows(goalRows), flow };
             if (active === 'plan') drawPlan();
         } catch (error) {
-            planBody.innerHTML = `<div class="ov-empty">${esc(String(error))}</div>`;
+            setHtml(planBody, `<div class="ov-empty">${esc(String(error))}</div>`);
         }
     },
 };

@@ -36,6 +36,7 @@ import { t } from '@/utils/ui-i18n';
 import { airRaidLostKindLabel } from '@/utils/air-raid-lost-kind';
 import { esc, fmtTs, downloadText, copyWithFeedback } from '../lib';
 import { bindCsvMenu, csvMenuHtml } from '../csv-menu';
+import { setHtml } from '@/utils/safe-html';
 
 // ── B. 鎮守府概覽（完整報告，Markdown）──────────────────────
 const RESULT_LABELS = ['ov.expedFail', 'ov.expedSuccess', 'ov.expedGreat'];
@@ -231,17 +232,17 @@ function renderAiNano(el: HTMLElement, state: GameState, signal?: AbortSignal) {
     // 特徵偵測：不支援的瀏覽器/裝置直接顯示提示，不嘗試呼叫（typeof 對不存在的
     // 識別字是安全的，不會拋錯——這是標準的漸進增強寫法）。
     if (typeof LanguageModel === 'undefined') {
-        el.innerHTML = `<p class="ov-note dim">${esc(t('ov.aiNanoUnavailable'))}</p>`;
+        setHtml(el, `<p class="ov-note dim">${esc(t('ov.aiNanoUnavailable'))}</p>`);
         return;
     }
-    el.innerHTML = `
+    setHtml(el, `
         <p class="ov-note dim">${esc(t('ov.aiNanoCaveat'))}</p>
         <textarea id="ai-nano-q" class="ov-textarea small" placeholder="${esc(t('ov.aiNanoPromptPlaceholder'))}"></textarea>
         <div class="ov-toolbar">
             <button class="ov-btn" id="ai-nano-run">${esc(t('ov.aiNanoRun'))}</button>
             <span id="ai-nano-status" class="dim"></span>
         </div>
-        <div id="ai-nano-result" class="ov-result"></div>`;
+        <div id="ai-nano-result" class="ov-result"></div>`);
 
     const q = el.querySelector<HTMLTextAreaElement>('#ai-nano-q')!;
     const runBtn = el.querySelector<HTMLButtonElement>('#ai-nano-run')!;
@@ -300,7 +301,7 @@ export const llmSection: OverviewSection = {
     id: 'llm',
     titleKey: 'ov.llm',
     render(el, ctx) {
-        el.innerHTML = `
+        setHtml(el, `
             <p class="ov-note"><span class="badge">${esc(t('ov.experimental'))}</span> ${esc(t('ov.llmExperimentalNote'))}</p>
             <h3 class="ov-subhead">${esc(t('ov.reportSectionTitle'))}</h3>
             <p class="ov-note">${esc(t('ov.reportIntro'))}</p>
@@ -321,7 +322,7 @@ export const llmSection: OverviewSection = {
             </div>
 
             <h3 class="ov-subhead">${esc(t('ov.aiNanoTitle'))}</h3>
-            <div id="ai-nano-root"></div>`;
+            <div id="ai-nano-root"></div>`);
 
         el.querySelector('#llm-report-dl')!.addEventListener('click', async () =>
             downloadText(`kanmusu-report-${Date.now()}.md`, await buildFullReport(ctx.state), 'text/markdown'));

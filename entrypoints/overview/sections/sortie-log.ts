@@ -80,6 +80,7 @@ import {
     flashLabel,
 } from '../lib';
 import { allowGameData, openExternalTool } from '../external-tool';
+import { setHtml } from '@/utils/safe-html';
 
 const SEIKU_KEYS = ['seiku.even', 'seiku.secured', 'seiku.superior', 'seiku.inferior', 'seiku.lost'];
 // 陣形 api_formation[0]/[1]：1–6 一般陣形；連合艦隊為 11–14（警戒航行序列）。
@@ -1506,7 +1507,7 @@ export const sortieLogSection: OverviewSection = {
         // **先畫殼、再讀資料**：資料讀取可能很慢（重播層很大）、
         // 也可能整個卡住（Dexie 版本升級被其他分頁／面板擋住時 open() 會無限等待）。
         // 殼一定先出現，資料失敗只影響清單，工具列與匯入 JSON 仍可操作並顯示錯誤原因。
-        el.innerHTML = shellHtml();
+        setHtml(el, shellHtml());
 
         const prefs = loadPrefs();
         let entries: Entry[] = [];
@@ -1536,7 +1537,7 @@ export const sortieLogSection: OverviewSection = {
         const expandBtn = el.querySelector<HTMLButtonElement>('.sl-expand')!;
         const billRangeSel = el.querySelector<HTMLSelectElement>('.sl-bsum-range')!;
         const billBody = el.querySelector<HTMLDivElement>('.sl-bsum-body')!;
-        billBody.innerHTML = `<div class="ov-empty">${esc(t('ov.loading'))}</div>`;
+        setHtml(billBody, `<div class="ov-empty">${esc(t('ov.loading'))}</div>`);
         const battleDialog = el.querySelector<HTMLDialogElement>('.sl-battle-dialog')!;
         const battleDialogBody = el.querySelector<HTMLDivElement>('.sl-battle-dialog-body')!;
         const closeBattleDialog = () => { if (battleDialog.open) battleDialog.close(); };
@@ -1573,18 +1574,18 @@ export const sortieLogSection: OverviewSection = {
             excludeSum.textContent = excludedMaps.length ? String(excludedMaps.length) : '';
             excludeSum.hidden = !excludedMaps.length;
             drawCatchHint();
-            excludeList.innerHTML = excludedMaps.length
+            setHtml(excludeList, excludedMaps.length
                 ? excludedMaps.map(map => `<button type="button" class="sl-exclude-chip" data-exclude-map="${esc(map)}" title="${esc(`${mapAreaOf(map)}・${mapTip(map)}・${t('ov.slExcludeRemove', { map })}`)}" aria-label="${esc(t('ov.slExcludeRemove', { map }))}">${esc(map)}<span aria-hidden="true">×</span></button>`).join('')
-                : `<span class="sl-exclude-none">${esc(t('ov.slExcludeNone'))}</span>`;
+                : `<span class="sl-exclude-none">${esc(t('ov.slExcludeNone'))}</span>`);
             const candidates = [
                 ...[...ctx.state.masterMapInfo.values()].map(info => `${info.area}-${info.no}`),
                 ...entries.filter(entry => !entry.event).map(entry => entry.map),
             ];
             const groups = excludeCandidateGroups(candidates, excludedMaps);
-            excludeSel.innerHTML = groups.length
+            setHtml(excludeSel, groups.length
                 ? groups.map(group => `<optgroup label="${esc(areaLabel(group.area))}">${group.maps
                     .map(map => { const label = mapTitle(map); return `<option value="${esc(map)}" title="${esc(mapTip(map))}">${esc(label)}</option>`; }).join('')}</optgroup>`).join('')
-                : `<option value="">${esc(t('ov.slExcludeNoMaps'))}</option>`;
+                : `<option value="">${esc(t('ov.slExcludeNoMaps'))}</option>`);
             excludeSel.disabled = excludeAdd.disabled = !groups.length;
         }
         excludeAdd.addEventListener('click', () => {
@@ -1647,8 +1648,8 @@ export const sortieLogSection: OverviewSection = {
             mapFilter = plan.mapFilter;
             filterPlan = plan;
             eventWrap.hidden = !plan.showEventSelect;
-            eventSel.innerHTML = eventFilterSelectHtml(plan.eventGroups, plan.eventFilter, t('ov.slEventAll'));
-            mapSel.innerHTML = mapFilterSelectHtml(plan.mapGroups, plan.mapFilter, t('ov.slMapAll'));
+            setHtml(eventSel, eventFilterSelectHtml(plan.eventGroups, plan.eventFilter, t('ov.slEventAll')));
+            setHtml(mapSel, mapFilterSelectHtml(plan.mapGroups, plan.mapFilter, t('ov.slMapAll')));
         }
 
         function drawList() {
@@ -1658,7 +1659,7 @@ export const sortieLogSection: OverviewSection = {
             page = paged.page;
             const qualify = filterPlan?.qualifyEventWorld === true;
             countEl.textContent = t('ov.slCount', { n: list.length, total: entries.length });
-            body.innerHTML = paged.rows.length
+            setHtml(body, paged.rows.length
                 ? paged.rows.map(e => `<article class="sl-card" data-key="${e.key}">
                     <div class="sl-row">
                         ${headHtml(e, ctx.state, open.has(e.key), { qualifyEventWorld: qualify })}
@@ -1667,11 +1668,11 @@ export const sortieLogSection: OverviewSection = {
                     </div>
                     <div class="sl-detail" id="sl-d-${e.key}" ${open.has(e.key) ? '' : 'hidden'}></div>
                   </article>`).join('')
-                : `<div class="ov-empty">${esc(entries.length ? t('ov.slNoMatch') : t('history.none'))}</div>`;
-            pager.innerHTML = paged.pageCount > 1 ? `
+                : `<div class="ov-empty">${esc(entries.length ? t('ov.slNoMatch') : t('history.none'))}</div>`);
+            setHtml(pager, paged.pageCount > 1 ? `
                 <button type="button" class="ov-btn sl-page" data-page="prev" ${page <= 1 ? 'disabled' : ''}>‹</button>
                 <span class="rs-pageno">${esc(t('ov.rsPageOf', { page, pages: paged.pageCount }))}</span>
-                <button type="button" class="ov-btn sl-page" data-page="next" ${page >= paged.pageCount ? 'disabled' : ''}>›</button>` : '';
+                <button type="button" class="ov-btn sl-page" data-page="next" ${page >= paged.pageCount ? 'disabled' : ''}>›</button>` : '');
             pager.hidden = paged.pageCount <= 1;
             for (const e of paged.rows) if (open.has(e.key)) fillDetail(e);
             drawBills();
@@ -1702,12 +1703,12 @@ export const sortieLogSection: OverviewSection = {
                 }
             }
             const qualify = filterPlan?.qualifyEventWorld === true;
-            billBody.innerHTML = billSummaryHtml(groupBillRuns(items, since), ctx.state.materials, group => {
+            setHtml(billBody, billSummaryHtml(groupBillRuns(items, since), ctx.state.materials, group => {
                 const entry = byMap.get(group.map);
                 const shown = entry ? mapDisplayLabel(entry, qualify, ctx.state) : group.map;
                 const diff = diffLabel(group.difficulty ?? 0);
                 return diff ? `${shown} ${diff}` : shown;
-            });
+            }));
         }
         billRangeSel.addEventListener('change', drawBills);
 
@@ -1733,7 +1734,7 @@ export const sortieLogSection: OverviewSection = {
                     }));
                 }
             }
-            host.innerHTML = html;
+            setHtml(host, html);
             host.dataset.filled = '1';
         }
 
@@ -1978,7 +1979,7 @@ export const sortieLogSection: OverviewSection = {
                 const entry = entries.find(item => item.key === key);
                 if (!entry?.replay) return;
                 const detail = buildSortieDetail(entry.rows, entry.replay);
-                battleDialogBody.innerHTML = battleLogHtml(detail, ctx.state);
+                setHtml(battleDialogBody, battleLogHtml(detail, ctx.state));
                 battleDialog.showModal();
                 return;
             }
@@ -2005,7 +2006,7 @@ export const sortieLogSection: OverviewSection = {
         });
 
         // 資料載入：失敗／卡住都只影響清單區，工具列與匯入面板照常可用，並如實說明原因。
-        body.innerHTML = `<div class="ov-empty">${esc(t('ov.loading'))}</div>`;
+        setHtml(body, `<div class="ov-empty">${esc(t('ov.loading'))}</div>`);
         try {
             const [allRows, replays, shipObtained, billRows, materialUse] = await Promise.all([
                 db.sorties.orderBy('eventId').toArray(),      // 升冪＝時序，「第幾次」據此計數
@@ -2045,7 +2046,7 @@ export const sortieLogSection: OverviewSection = {
             replayCache = replayByKey;
         } catch (error) {
             console.error('[sortie-log] 載入出擊紀錄失敗', error);
-            body.innerHTML = billBody.innerHTML = `<div class="ov-empty">${esc(t('ov.loadFailed', { msg: String((error as Error)?.message ?? error) }))}</div>`;
+            for (const target of [body, billBody]) setHtml(target, `<div class="ov-empty">${esc(t('ov.loadFailed', { msg: String((error as Error)?.message ?? error) }))}</div>`);
             return;
         }
 

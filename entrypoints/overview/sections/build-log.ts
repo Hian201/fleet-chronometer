@@ -14,6 +14,7 @@ import {
     copyWithFeedback, dateEnd, dateStart, downloadText, esc, fmtTs,
     loadJsonPrefs, matIconHtml, paginate, parseColumnIds, parsePageSize, saveJsonPrefs,
 } from '../lib';
+import { insertHtml, setHtml } from '@/utils/safe-html';
 
 const PREFS_KEY = 'kc-build-log-view';
 
@@ -103,7 +104,7 @@ export const buildLogSection: OverviewSection = {
     async render(el, ctx) {
         const prefs = loadPrefs();
         let page = 1;
-        el.innerHTML = `<div class="bl">
+        setHtml(el, `<div class="bl">
             <div class="ov-toolbar bl-bar">
                 <span class="bl-count"></span>
                 <input class="rs-search bl-secretary" type="search" autocomplete="off" list="bl-secretaries" placeholder="${esc(t('ov.buildFilterSecretary'))}">
@@ -129,7 +130,7 @@ export const buildLogSection: OverviewSection = {
             })}
             <div class="bl-body"><div class="ov-empty">${esc(t('ov.loading'))}</div></div>
             <div class="rs-pager bl-pager" hidden></div>
-        </div>`;
+        </div>`);
         const body = el.querySelector<HTMLElement>('.bl-body')!;
         const count = el.querySelector<HTMLElement>('.bl-count')!;
         const pager = el.querySelector<HTMLElement>('.bl-pager')!;
@@ -153,11 +154,11 @@ export const buildLogSection: OverviewSection = {
             const p = paginate(filtered, prefs.size, page);
             page = p.page;
             count.textContent = t('ov.buildCount', { n: filtered.length });
-            body.innerHTML = p.rows.length ? tableHtml(p.rows, cols, ctx) : `<div class="ov-empty">${esc(t('factory.none'))}</div>`;
-            pager.innerHTML = p.pageCount > 1 ? `
+            setHtml(body, p.rows.length ? tableHtml(p.rows, cols, ctx) : `<div class="ov-empty">${esc(t('factory.none'))}</div>`);
+            setHtml(pager, p.pageCount > 1 ? `
                 <button type="button" class="ov-btn bl-page" data-page="prev" ${page <= 1 ? 'disabled' : ''}>‹</button>
                 <span class="rs-pageno">${esc(t('ov.rsPageOf', { page, pages: p.pageCount }))}</span>
-                <button type="button" class="ov-btn bl-page" data-page="next" ${page >= p.pageCount ? 'disabled' : ''}>›</button>` : '';
+                <button type="button" class="ov-btn bl-page" data-page="next" ${page >= p.pageCount ? 'disabled' : ''}>›</button>` : '');
             pager.hidden = p.pageCount <= 1;
         };
         const changed = () => { page = 1; draw(); };
@@ -168,9 +169,9 @@ export const buildLogSection: OverviewSection = {
             const options = (names: string[]) => [...new Set(names)].map(name => `<option value="${esc(name)}"></option>`).join('');
             el.querySelector('#bl-secretaries')?.remove();
             el.querySelector('#bl-ships')?.remove();
-            el.querySelector('.bl-secretary')!.insertAdjacentHTML('afterend',
+            insertHtml(el.querySelector('.bl-secretary')!, 'afterend',
                 `<datalist id="bl-secretaries">${options(rows.map(r => secretaryCell(r, ctx)))}</datalist>`);
-            el.querySelector('.bl-ship-filter')!.insertAdjacentHTML('afterend',
+            insertHtml(el.querySelector('.bl-ship-filter')!, 'afterend',
                 `<datalist id="bl-ships">${options(rows.map(r => shipCell(r, ctx)))}</datalist>`);
         }
 
@@ -236,7 +237,7 @@ export const buildLogSection: OverviewSection = {
             });
         } catch (error) {
             count.textContent = '';
-            body.innerHTML = `<div class="ov-empty">${esc(String(error))}</div>`;
+            setHtml(body, `<div class="ov-empty">${esc(String(error))}</div>`);
         }
     },
 };

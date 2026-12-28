@@ -23,6 +23,7 @@ import {
 import { esc } from '@/utils/html-escape';
 import { getLang, t } from '@/utils/ui-i18n';
 import { blankChip, gearChip, hasEquipment } from './gear-chips';
+import { setHtml } from '@/utils/safe-html';
 
 type Mode = 'ship' | 'gear';
 /** 艦娘表的呈現：素質欄，或只列有裝備艦娘的配裝條（免橫捲）。不影響篩選。 */
@@ -162,7 +163,7 @@ function ensureMenu(): void {
 
 function buildShell(): void {
     if (!root) return;
-    root.innerHTML = `
+    setHtml(root, `
       <div class="od-top">
         <button type="button" class="od-mode" id="od-mode" data-mode="ship" aria-pressed="false">
           <span class="od-mode-thumb" id="od-mode-label"></span>
@@ -176,7 +177,7 @@ function buildShell(): void {
         <span class="grow"></span>
         <button type="button" id="od-clear"></button>
       </div>
-      <div class="od-table-wrap" id="od-table"></div>`;
+      <div class="od-table-wrap" id="od-table"></div>`);
     root.querySelector('#od-mode')!.addEventListener('click', () => {
         mode = mode === 'ship' ? 'gear' : 'ship';
         if (mode === 'gear') selected.clear();
@@ -248,7 +249,7 @@ function paintGoals(): void {
             parts.push(`<button type="button" class="od-dd-btn ${on ? 'on' : ''}" data-od-open="gcat" data-gcat="${esc(c.id)}">${esc(lab)}</button>`);
         }
     }
-    el.innerHTML = parts.join('');
+    setHtml(el, parts.join(''));
 }
 
 function pill(id: string, label: string, on: boolean): string {
@@ -294,8 +295,7 @@ function paintSelBar(): void {
     const show = mode === 'ship' && selected.size > 0;
     bar.hidden = !show;
     if (!show) return;
-    root!.querySelector('#od-sel-label')!.innerHTML =
-        `${esc(t('order.selected'))} <span class="n">${selected.size}</span>`;
+    setHtml(root!.querySelector('#od-sel-label')!, `${esc(t('order.selected'))} <span class="n">${selected.size}</span>`);
     (root!.querySelector('#od-join') as HTMLButtonElement).textContent = `${t('order.join')} ▾`;
     const leaveBtn = root!.querySelector('#od-leave') as HTMLButtonElement;
     const canLeave = groupFilter !== 'all';
@@ -376,16 +376,16 @@ function paintTable(): void {
     if (mode === 'ship') {
         // 配裝檢視需要 slotItems 才能判別有裝備；裝備資料未到時比照裝備模式顯示尚無資料，不出半套清單。
         if (state.ships.size === 0 || (shipView === 'loadout' && state.slotItems.size === 0)) {
-            wrap.innerHTML = `<div class="od-empty">${esc(t('order.noneLoaded'))}</div>`;
+            setHtml(wrap, `<div class="od-empty">${esc(t('order.noneLoaded'))}</div>`);
             return;
         }
         const rows = shipRows();
         if (!rows.length) {
-            wrap.innerHTML = `<div class="od-empty">${esc(t('order.empty'))}</div>`;
+            setHtml(wrap, `<div class="od-empty">${esc(t('order.empty'))}</div>`);
             return;
         }
         if (shipView === 'loadout') {
-            wrap.innerHTML = loadoutTable(rows, state);
+            setHtml(wrap, loadoutTable(rows, state));
             restoreScroll();
             return;
         }
@@ -411,20 +411,20 @@ function paintTable(): void {
               <td>${s.stats.luck}</td>
             </tr>`;
         }).join('');
-        wrap.innerHTML = `<table class="od"><thead><tr>${head}</tr></thead><tbody>${body}</tbody></table>`;
+        setHtml(wrap, `<table class="od"><thead><tr>${head}</tr></thead><tbody>${body}</tbody></table>`);
         restoreScroll();
     } else {
         if (state.slotItems.size === 0) {
-            wrap.innerHTML = `<div class="od-empty">${esc(t('order.noneLoaded'))}</div>`;
+            setHtml(wrap, `<div class="od-empty">${esc(t('order.noneLoaded'))}</div>`);
             return;
         }
         const rows = gearRows();
         if (!rows.length) {
-            wrap.innerHTML = `<div class="od-empty">${esc(t('order.empty'))}</div>`;
+            setHtml(wrap, `<div class="od-empty">${esc(t('order.empty'))}</div>`);
             return;
         }
         if (gearView === 'holders') {
-            wrap.innerHTML = holderTable(rows);
+            setHtml(wrap, holderTable(rows));
             restoreScroll();
             return;
         }
@@ -451,7 +451,7 @@ function paintTable(): void {
                 ? row + `<tr class="od-hold"><td colspan="${GEAR_COLS.length}"><div class="od-hold-in">${holderChips(g)}</div></td></tr>`
                 : row;
         }).join('');
-        wrap.innerHTML = `<table class="od"><thead><tr>${head}</tr></thead><tbody>${body}</tbody></table>`;
+        setHtml(wrap, `<table class="od"><thead><tr>${head}</tr></thead><tbody>${body}</tbody></table>`);
         restoreScroll();
     }
 }
@@ -624,7 +624,7 @@ function closeMenu(): void {
     if (menuEl) {
         menuEl.classList.remove('od-menu-wide');
         menuEl.hidden = true;
-        menuEl.innerHTML = '';
+        setHtml(menuEl, '');
     }
 }
 
@@ -642,9 +642,9 @@ function openAmphibMenu(anchor: HTMLElement): void {
         ['either', t('order.amphibEither')],
         ['both', t('order.amphibBoth')],
     ];
-    menuEl!.innerHTML = menuButtons(opts.map(([v, lab]) => ({
+    setHtml(menuEl!, menuButtons(opts.map(([v, lab]) => ({
         v, lab, on: amphib === v, attr: 'data-amphib',
-    })));
+    }))));
     openMenu = { kind: 'amphib', key: 'amphib', anchor };
     placeMenu(anchor);
 }
@@ -656,7 +656,7 @@ function openNationMenu(anchor: HTMLElement): void {
             v: n, lab: t(`nation.${n}`), on: nation === n, attr: 'data-nation',
         })),
     ];
-    menuEl!.innerHTML = menuButtons(opts);
+    setHtml(menuEl!, menuButtons(opts));
     openMenu = { kind: 'nation', key: 'nation', anchor };
     placeMenu(anchor);
 }
@@ -669,7 +669,7 @@ function openStypeMenu(anchor: HTMLElement): void {
         })),
     ];
     menuEl!.classList.remove('od-menu-wide');
-    menuEl!.innerHTML = menuButtons(opts);
+    setHtml(menuEl!, menuButtons(opts));
     openMenu = { kind: 'stype', key: 'stype', anchor };
     placeMenu(anchor);
 }
@@ -709,9 +709,8 @@ function openCtypeMenu(anchor: HTMLElement): void {
         c => state.classMinBookNo(c),
     );
     menuEl!.classList.add('od-menu-wide');
-    menuEl!.innerHTML =
-        `<input type="search" class="od-menu-search" autocomplete="off" placeholder="${esc(t('order.ctypeSearch'))}">`
-        + `<div class="od-menu-list">${ctypeMenuListHtml('')}</div>`;
+    setHtml(menuEl!, `<input type="search" class="od-menu-search" autocomplete="off" placeholder="${esc(t('order.ctypeSearch'))}">`
+        + `<div class="od-menu-list">${ctypeMenuListHtml('')}</div>`);
     openMenu = { kind: 'ctype', key: 'ctype', anchor };
     placeMenu(anchor);
     menuEl!.querySelector<HTMLInputElement>('.od-menu-search')?.focus();
@@ -721,7 +720,7 @@ function onMenuInput(e: Event): void {
     const input = (e.target as HTMLElement).closest<HTMLInputElement>('.od-menu-search');
     if (!input || openMenu?.kind !== 'ctype' || !menuEl) return;
     const list = menuEl.querySelector<HTMLElement>('.od-menu-list');
-    if (list) list.innerHTML = ctypeMenuListHtml(input.value);
+    if (list) setHtml(list, ctypeMenuListHtml(input.value));
 }
 
 function openSpeedMenu(anchor: HTMLElement): void {
@@ -730,9 +729,9 @@ function openSpeedMenu(anchor: HTMLElement): void {
         { v: 'fast', lab: t('order.speedFast') },
         { v: 'slow', lab: t('order.speedSlow') },
     ];
-    menuEl!.innerHTML = menuButtons(opts.map(o => ({
+    setHtml(menuEl!, menuButtons(opts.map(o => ({
         v: o.v, lab: o.lab, on: speed === o.v, attr: 'data-speed',
-    })));
+    }))));
     openMenu = { kind: 'speed', key: 'speed', anchor };
     placeMenu(anchor);
 }
@@ -749,7 +748,7 @@ function openGroupFilterMenu(anchor: HTMLElement): void {
             <button type="button" class="x" data-gdel="${esc(g.id)}" title="×">×</button>
           </div>`).join('');
     }
-    menuEl!.innerHTML = html;
+    setHtml(menuEl!, html);
     openMenu = { kind: 'group', key: 'group', anchor };
     placeMenu(anchor);
 }
@@ -763,7 +762,7 @@ function openAddGroupMenu(anchor: HTMLElement): void {
         ).join('');
     }
     html += `<div class="sep"></div><button type="button" data-gnew="1">${esc(t('order.groupNew'))}</button>`;
-    menuEl!.innerHTML = html;
+    setHtml(menuEl!, html);
     openMenu = { kind: 'gadd', key: 'add', anchor };
     placeMenu(anchor);
 }
@@ -777,7 +776,7 @@ function openGearCatMenu(catId: string, anchor: HTMLElement): void {
     html += c.subs.map(s =>
         `<button type="button" data-gcat-pick="${esc(catId)}" data-gsub="${esc(s.id)}" class="${active && gearSub === s.id ? 'on' : ''}">${esc(t(s.labelKey))}</button>`
     ).join('');
-    menuEl!.innerHTML = html;
+    setHtml(menuEl!, html);
     openMenu = { kind: 'gcat', key: catId, anchor };
     placeMenu(anchor);
 }

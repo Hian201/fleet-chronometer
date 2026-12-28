@@ -9,6 +9,7 @@ import { remodelItemEntries } from '@/utils/remodel-cost-label';
 import {
     dateEnd, dateStart, esc, fmtNum, fmtTs, loadJsonPrefs, paginate, parseColumnIds, parsePageSize, saveJsonPrefs,
 } from '../lib';
+import { insertHtml, setHtml } from '@/utils/safe-html';
 
 const PREFS_KEY = 'kc-remodel-log-view';
 type RemodelUseRow = Extract<MaterialUseRow, { kind: 'remodel' }>;
@@ -106,7 +107,7 @@ export const remodelLogSection: OverviewSection = {
     async render(el, ctx) {
         const prefs = loadPrefs();
         let page = 1;
-        el.innerHTML = `<div class="vl"><div class="ov-toolbar vl-bar">
+        setHtml(el, `<div class="vl"><div class="ov-toolbar vl-bar">
             <span class="vl-count"></span>
             <input class="rs-search vl-ship" type="search" autocomplete="off" list="vl-remodel-ships" placeholder="${esc(t('ov.remodelFilterShip'))}">
             <label class="rs-inline vl-date"><span>${esc(t('ov.buildFilterTime'))}</span><input type="date" class="vl-from" aria-label="${esc(t('ov.buildFilterFrom'))}"><span>–</span><input type="date" class="vl-to" aria-label="${esc(t('ov.buildFilterTo'))}"></label>
@@ -114,7 +115,7 @@ export const remodelLogSection: OverviewSection = {
                 `<option value="${size}" ${size === prefs.size ? 'selected' : ''}>${size === 0 ? esc(t('ov.rsAll')) : size}</option>`).join('')}</select></label>
             <span class="grow"></span><details class="rs-colmenu vl-colmenu"><summary class="ov-btn">${esc(t('ov.buildColumns'))}</summary>
                 <div class="rs-colbox">${COLUMNS.map(column => `<label class="eo-chip"><input type="checkbox" class="vl-col" value="${column.id}" ${prefs.cols.includes(column.id) ? 'checked' : ''}>${esc(t(column.labelKey))}</label>`).join('')}</div>
-            </details></div><div class="vl-body"><div class="ov-empty">${esc(t('ov.loading'))}</div></div><div class="rs-pager vl-pager" hidden></div></div>`;
+            </details></div><div class="vl-body"><div class="ov-empty">${esc(t('ov.loading'))}</div></div><div class="rs-pager vl-pager" hidden></div></div>`);
         const body = el.querySelector<HTMLElement>('.vl-body')!;
         const count = el.querySelector<HTMLElement>('.vl-count')!;
         const pager = el.querySelector<HTMLElement>('.vl-pager')!;
@@ -132,12 +133,12 @@ export const remodelLogSection: OverviewSection = {
             const p = paginate(filtered, prefs.size, page);
             page = p.page;
             count.textContent = t('ov.remodelCount', { n: filtered.length });
-            body.innerHTML = p.rows.length
+            setHtml(body, p.rows.length
                 ? remodelLogTableHtml(p.rows, prefs.cols, ctx)
-                : `<div class="ov-empty">${esc(t('ov.remodelNone'))}</div>`;
-            pager.innerHTML = p.pageCount > 1
+                : `<div class="ov-empty">${esc(t('ov.remodelNone'))}</div>`);
+            setHtml(pager, p.pageCount > 1
                 ? `<button type="button" class="ov-btn vl-page" data-page="prev" ${page <= 1 ? 'disabled' : ''}>‹</button><span class="rs-pageno">${esc(t('ov.rsPageOf', { page, pages: p.pageCount }))}</span><button type="button" class="ov-btn vl-page" data-page="next" ${page >= p.pageCount ? 'disabled' : ''}>›</button>`
-                : '';
+                : '');
             pager.hidden = p.pageCount <= 1;
         };
         try {
@@ -155,7 +156,7 @@ export const remodelLogSection: OverviewSection = {
                 ctx.state.shipName(row.fromMst),
                 row.step ? ctx.state.shipName(row.step.to) : '',
             ]).filter(Boolean))];
-            shipFilter.insertAdjacentHTML('afterend', `<datalist id="vl-remodel-ships">${names.map(name => `<option value="${esc(name)}"></option>`).join('')}</datalist>`);
+            insertHtml(shipFilter, 'afterend', `<datalist id="vl-remodel-ships">${names.map(name => `<option value="${esc(name)}"></option>`).join('')}</datalist>`);
             draw(rows);
             const changed = () => { page = 1; draw(rows); };
             [shipFilter, fromFilter, toFilter].forEach(input => input.addEventListener('input', changed));
@@ -172,6 +173,6 @@ export const remodelLogSection: OverviewSection = {
                 if (!button) return;
                 page += button.dataset.page === 'next' ? 1 : -1; draw(rows);
             });
-        } catch (error) { count.textContent = ''; body.innerHTML = `<div class="ov-empty">${esc(String(error))}</div>`; }
+        } catch (error) { count.textContent = ''; setHtml(body, `<div class="ov-empty">${esc(String(error))}</div>`); }
     },
 };

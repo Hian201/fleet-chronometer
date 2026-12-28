@@ -39,6 +39,7 @@ import {
 import { copyWithFeedback, downloadText, esc, gearIconHtml, loadJsonPrefs, saveJsonPrefs } from '../lib';
 import { bindCsvMenu, csvMenuHtml } from '../csv-menu';
 import { csvCell } from '../../../utils/csv';
+import { insertHtml, setHtml } from '../../../utils/safe-html';
 
 // ── 共用小片段 ──────────────────────────────────────────────────────────
 
@@ -341,7 +342,7 @@ export const equipmentSection: OverviewSection = {
     render(el, ctx) {
         const groups = groupGears(ctx.state.ownedGears());
         if (!groups.length) {
-            el.innerHTML = `<div class="ov-empty">${esc(t('ov.eqNone'))}</div>`;
+            setHtml(el, `<div class="ov-empty">${esc(t('ov.eqNone'))}</div>`);
             return;
         }
 
@@ -356,7 +357,7 @@ export const equipmentSection: OverviewSection = {
             return hit && hit.label ? hit.label : `#${icon}`;
         };
 
-        el.innerHTML = `
+        setHtml(el, `
         <div class="eq">
             <div class="eq-rail" role="group" aria-label="${esc(t('ov.eqIconFilter'))}">
                 ${icons.map(o => `
@@ -402,7 +403,7 @@ export const equipmentSection: OverviewSection = {
             <div class="eq-summary"></div>
             <div class="eq-body"></div>
             <p class="ov-note dim">${esc(t('ov.eqStatNote'))}</p>
-        </div>`;
+        </div>`);
 
         const q = <T extends HTMLElement>(sel: string) => el.querySelector<T>(sel)!;
         const railEl = q<HTMLDivElement>('.eq-rail');
@@ -430,19 +431,19 @@ export const equipmentSection: OverviewSection = {
             const v = view();
 
             const active = describeGearFilter(filter, iconLabel);
-            chipsEl.innerHTML = active.map(a =>
-                `<button type="button" class="eq-chip" data-clear="${esc(a.key)}">${esc(a.label)}<span aria-hidden="true">×</span></button>`).join('');
+            setHtml(chipsEl, active.map(a =>
+                `<button type="button" class="eq-chip" data-clear="${esc(a.key)}">${esc(a.label)}<span aria-hidden="true">×</span></button>`).join(''));
             chipsEl.hidden = !active.length;
 
             const sum = totalCount(visible);
             const all = totalCount(groups);
-            summaryEl.innerHTML = `${esc(t('ov.eqSummary', {
+            setHtml(summaryEl, `${esc(t('ov.eqSummary', {
                 kinds: sum.kinds, items: sum.items, equipped: sum.equipped, idle: sum.idle, total: all.items,
-            }))}<span class="eq-cap">${esc(t('ov.eqCapacity', { n: counts.gears, max: counts.maxGears }))}</span>`;
+            }))}<span class="eq-cap">${esc(t('ov.eqCapacity', { n: counts.gears, max: counts.maxGears }))}</span>`);
 
-            bodyEl.innerHTML = !visible.length
+            setHtml(bodyEl, !visible.length
                 ? `<div class="ov-empty">${esc(t('ov.eqNoResults'))}</div>`
-                : prefs.mode === 'table' ? tableHtml(visible, v) : cardsHtml(visible, v);
+                : prefs.mode === 'table' ? tableHtml(visible, v) : cardsHtml(visible, v));
 
             if (top) {
                 const next = bodyEl.querySelector<HTMLElement>('.eq-table-wrap');
@@ -476,7 +477,7 @@ export const equipmentSection: OverviewSection = {
                 }
                 const sub = document.createElement('tr');
                 sub.className = 'eq-subrow';
-                sub.innerHTML = `<td colspan="${visibleColumns(view()).length}">${instancesHtml(group)}</td>`;
+                setHtml(sub, `<td colspan="${visibleColumns(view()).length}">${instancesHtml(group)}</td>`);
                 row.after(sub);
                 return;
             }
@@ -485,7 +486,7 @@ export const equipmentSection: OverviewSection = {
             if (!card) return;               // 圖磚：在卡片內附加／移除展開內容
             card.classList.toggle('open', open);
             if (!open) card.querySelector('.eq-inst')?.remove();
-            else card.insertAdjacentHTML('beforeend', instancesHtml(group));
+            else insertHtml(card, 'beforeend', instancesHtml(group));
         }
 
         // 圖示架：多選 toggle。選中狀態直接改 class，不重繪整排（圖示會閃）。

@@ -12,6 +12,7 @@ import { sections } from './sections';
 import { normalizeHash, resolveRoute } from './routes';
 import type { OverviewSection, SectionContext } from './sections/types';
 import { STALE_RELOAD_KEY, shouldReloadForStaleChunk } from './stale-chunk';
+import { setHtml } from '@/utils/safe-html';
 
 const $ = (id: string) => document.getElementById(id)!;
 const navEl = $('nav'), contentEl = $('content');
@@ -122,8 +123,8 @@ function currentSectionId(): string {
 
 function renderNav() {
     const cur = currentSectionId();
-    navEl.innerHTML = sections.map(s =>
-        `<a href="#/${s.id}" class="${s.id === cur ? 'active' : ''}">${esc(t(s.titleKey))}</a>`).join('');
+    setHtml(navEl, sections.map(s =>
+        `<a href="#/${s.id}" class="${s.id === cur ? 'active' : ''}">${esc(t(s.titleKey))}</a>`).join(''));
 }
 
 // 路由／語言重繪世代：過期的 sec.render 只寫進已卸離的 host，不得蓋掉目前分區。
@@ -174,7 +175,7 @@ async function renderSection() {
             location.reload();
             return;
         }
-        host.innerHTML = `<div class="ov-empty">${esc(t('ov.sectionStale'))} <button type="button" class="ov-btn ov-stale-reload">${esc(t('ov.reloadPage'))}</button></div>`;
+        setHtml(host, `<div class="ov-empty">${esc(t('ov.sectionStale'))} <button type="button" class="ov-btn ov-stale-reload">${esc(t('ov.reloadPage'))}</button></div>`);
         host.querySelector('.ov-stale-reload')?.addEventListener('click', () => location.reload());
         return;
     }
@@ -185,8 +186,7 @@ async function renderSection() {
     } catch (error) {
         if (gen !== renderGeneration) return;
         console.error(`[overview] 分區 ${entry.id} render 失敗`, error);
-        host.innerHTML =
-            `<div class="ov-empty">${esc(t('ov.loadFailed', { msg: String((error as Error)?.message ?? error) }))}</div>`;
+        setHtml(host, `<div class="ov-empty">${esc(t('ov.loadFailed', { msg: String((error as Error)?.message ?? error) }))}</div>`);
     }
 }
 
@@ -201,8 +201,8 @@ function renderAll() {
 // ── header：語言選單＋主題切換 ─────────────────────────────
 function renderHeaderControls() {
     const langSel = $('lang-select') as HTMLSelectElement;
-    langSel.innerHTML = LANGS.map(l =>
-        `<option value="${l.code}" ${getLang() === l.code ? 'selected' : ''}>${esc(l.label)}</option>`).join('');
+    setHtml(langSel, LANGS.map(l =>
+        `<option value="${l.code}" ${getLang() === l.code ? 'selected' : ''}>${esc(l.label)}</option>`).join(''));
     // 主題按鈕顯示「切過去會變成」的那一邊
     $('theme-toggle').textContent = getTheme() === 'dark' ? t('ov.themeLight') : t('ov.themeDark');
 }
