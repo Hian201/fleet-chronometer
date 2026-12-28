@@ -79,7 +79,7 @@ export function viewerHtml(): string {
 </head>
 <body>
 <h1>艦隊重播提取器</h1>
-<p class="sub">載入完整備份 JSON（檔名如 <code>kanmusu-backup-YYYY-MM-DD-HHmmss.json</code>，亦相容舊的 <code>kanmusu-backup.json</code> 與 <code>kanmusu-replays.json</code>），挑任一場出擊複製 KC3Kai battleplayer 物件或直接開啟重播頁。此頁離線運作、與擴充無關。</p>
+<p class="sub">載入完整備份 JSON（檔名如 <code>kanmusu-backup-YYYY-MM-DD-HHmmss.json</code>，亦相容舊的 <code>kanmusu-backup.json</code> 與 <code>kanmusu-replays.json</code>），挑任一場出擊複製 KC3Kai battleplayer 物件或直接開啟重播頁。此頁離線運作、與擴充無關。按「開啟重播頁」時，該場出擊的艦隊與戰鬥資料會放進網址交給外部重播網站，不含提督暱稱。</p>
 <div class="bar">
   <label class="file">載入完整備份 JSON<input type="file" id="f" accept="application/json,.json"></label>
   <span class="status" id="st">尚未載入檔案。</span>
@@ -180,6 +180,7 @@ function render() {
   out.querySelectorAll("button[data-open]").forEach(function (b) {
     b.addEventListener("click", function () {
       var obj = toKc3(rows[+b.getAttribute("data-open")]);
+      delete obj.hq; // 交給外部網站的資料不含提督暱稱
       // battleplayer 原生 fromLZString hash（與官方 reader/lz-string.js 1.4.4 相同）。
       // 連合艦隊原始 JSON 經 encodeURIComponent 後常超過 30000，直接塞 hash 只會開空白頁。
       var url = BATTLEPLAYER + "#fromLZString=" + compressToEncodedURIComponent(JSON.stringify(obj));

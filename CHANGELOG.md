@@ -10,6 +10,7 @@ Changes for each Chrome Web Store release. While a version is in store review, i
 - Added the 2026 year-end limited quests (exercise `#361`, sortie `#1024`, arsenal `#1121` / `#1146` / `#1147`) and the permanent arsenal quest `#1173` (F145), with titles, prerequisites, rewards and text in all three languages. `#361` and `#1024` track progress, and `#1173` checks the equipment and materials you need to prepare.
 - Closed the 2026 Christmas quests (ended 2026-12-27) and removed the Christmas limited drops of 1-1 to 1-4 from Normal Map Routes. Added Béarn at the 4-5 boss node.
 - Fixed a blank card in the panel's list of enemy fleets met at a node: drops imported from CSV carry no enemy data and are no longer counted as an enemy fleet.
+- Buttons that open an external tool (replay page, Sortie Simulator, Air Superiority Simulator, KanColleImgBuilder) now ask for consent on Firefox before passing game data, and the replay page no longer receives your admiral name. The privacy policy lists what each button passes on.
 
 ## [1.1.1.4] - 2026-12-19
 

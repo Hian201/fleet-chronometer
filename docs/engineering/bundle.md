@@ -1,6 +1,7 @@
 # 建置產物與 chunk 預算
 
-正式 build（`npm run build`）的產物在 `.output/chrome-mv3/`；Firefox MV3 正式建置（`npm run build:firefox`，`wxt build -b firefox --mv3`）輸出至 `.output/firefox-mv3/`，並已併入 `npm run check`。`npm run zip:firefox` 會以 `wxt.config.ts` 的 `zip.excludeSources` 排除非建置檔（`samples/`、`docs/`、`site/`、`tests/`、`tools/` 等），同步產出套件包與供 AMO 審核的乾淨 `*-sources.zip`。原始碼大小與產物大小是兩件事：
+正式 build（`npm run build`）的產物在 `.output/chrome-mv3/`；Firefox MV3 正式建置（`npm run build:firefox`，`wxt build -b firefox --mv3`）輸出至 `.output/firefox-mv3/`，並已併入 `npm run check`。`npm run zip:firefox` 會以 `wxt.config.ts` 的 `zip.excludeSources` 排除非建置檔（`samples/`、`docs/`、`site/`、`tests/`、`tools/` 等），同步產出套件包與供 AMO 審核的乾淨 `*-sources.zip`（另以 `zip.includeSources` 帶入 `.nvmrc`；AMO 以 `build-for-amo` 自動重建比對）。
+送審用的審查說明與範例備份在 `amo/`，範例備份由 `tools/amo-demo/generate.ts` 從去識別樣本產生，備份格式升版後重跑。原始碼大小與產物大小是兩件事：
 service worker 與 content script 各自打包成單檔，擴充頁面則拆成多個 chunk 共用。
 
 ## 預算與警告

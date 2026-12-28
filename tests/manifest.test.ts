@@ -297,9 +297,9 @@ describe('Firefox 正式版 manifest', () => {
         });
         expect(manifest.incognito).toBe('not_allowed');
         expect(manifest.browser_specific_settings?.gecko).toEqual({
-            id: 'fleet-chronometer@hian201.github.io',
+            id: 'fleet-chronometer@fleet-chronometer.pages.dev',
             strict_min_version: '140.0',
-            data_collection_permissions: { required: ['none'] },
+            data_collection_permissions: { required: ['none'], optional: ['websiteContent'] },
         });
         const declared = manifest.content_scripts.flatMap(script => script.js ?? []);
         expect(declared.some(file => file.includes('theater'))).toBe(false);

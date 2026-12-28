@@ -35,7 +35,7 @@ import {
 import { MAT_FILES, MAT_KEYS, type MatIndex } from '@/utils/resource-log';
 import {
     KC3_REPLAY_DIRECT_URL_LIMIT, KC3_REPLAY_PLAYER_URL,
-    repairLegacyReplayFleet, toKc3Replay, toKc3ReplayUrl,
+    kc3ReplayPlayerJson, repairLegacyReplayFleet, toKc3Replay, toKc3ReplayUrl,
 } from '@/utils/replay';
 import {
     buildSortieDetail, diffLabel, groupSorties, isEventWorld, mapLabel,
@@ -77,7 +77,9 @@ import {
     eventDisplayTitle, eventFilterSelectHtml, eventNameOf, eventTermForFilter,
     loadJsonPrefs, mapFilterSelectHtml, paginate, parsePageSize, readEventWorldFilter, saveJsonPrefs,
     dropName, hashParams, clearHashParams,
+    flashLabel,
 } from '../lib';
+import { allowGameData, openExternalTool } from '../external-tool';
 
 const SEIKU_KEYS = ['seiku.even', 'seiku.secured', 'seiku.superior', 'seiku.inferior', 'seiku.lost'];
 // 陣形 api_formation[0]/[1]：1–6 一般陣形；連合艦隊為 11–14（警戒航行序列）。
@@ -1887,11 +1889,12 @@ export const sortieLogSection: OverviewSection = {
                 if (r) {
                     const url = toKc3ReplayUrl(r);
                     if (url.length < KC3_REPLAY_DIRECT_URL_LIMIT) {
-                        window.open(url, '_blank', 'noopener');
+                        if (await allowGameData()) openExternalTool(url);
+                        else flashLabel(replayOpen, t('ov.externalDenied'));
                     } else {
                         // 壓縮後仍超過瀏覽器 fragment 上限：開空白播放器並複製 JSON。
                         window.open(KC3_REPLAY_PLAYER_URL, '_blank', 'noopener');
-                        await copyWithFeedback(replayOpen, JSON.stringify(toKc3Replay(r)), t('ov.replayCopied'));
+                        await copyWithFeedback(replayOpen, kc3ReplayPlayerJson(r), t('ov.replayCopied'));
                     }
                 }
                 return;
@@ -1930,7 +1933,8 @@ export const sortieLogSection: OverviewSection = {
                 });
                 const url = airCalcUrl(deck);
                 if (url.length < AIR_CALC_DIRECT_URL_LIMIT) {
-                    window.open(url, '_blank', 'noopener');
+                    if (await allowGameData()) openExternalTool(url);
+                    else flashLabel(airCalcOpen, t('ov.externalDenied'));
                 } else {
                     window.open(AIR_CALC_PAGE_URL, '_blank', 'noopener');
                     await copyWithFeedback(airCalcOpen, JSON.stringify(deck), t('ov.airCalcCopied'));
@@ -1944,15 +1948,20 @@ export const sortieLogSection: OverviewSection = {
                 if (!entry?.replay) return;
                 const payload = simulatorPayload(entry);
                 if (!payload) return;
+                // 必須在下面的動態載入之前詢問：await 之後就不算點擊手勢。
+                if (!await allowGameData()) {
+                    flashLabel(simulatorOpen, t('ov.externalDenied'));
+                    return;
+                }
                 try {
                     const { buildSimulatorSettings, simulatorSettingsUrl } = await import('@/utils/sortie-simulator-settings');
                     const settings = buildSimulatorSettings(payload);
                     const url = simulatorSettingsUrl(settings);
                     if (url.length < KC3_SORTIE_SIMULATOR_DIRECT_URL_LIMIT) {
-                        window.open(url, '_blank', 'noopener');
+                        openExternalTool(url);
                     } else {
                         // 超長設定改下載模擬器原生備份檔，仍可從 Backup 匯入可編輯介面。
-                        window.open(KC3_SORTIE_SIMULATOR_URL, '_blank', 'noopener');
+                        openExternalTool(KC3_SORTIE_SIMULATOR_URL);
                         downloadText(`${replayExportStem(entry.replay)}-simulator.json`, JSON.stringify(settings), 'application/json');
                         simulatorOpen.textContent = t('ov.sortieSimulatorDownloaded');
                     }

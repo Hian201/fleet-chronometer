@@ -28,7 +28,9 @@ import { t } from '@/utils/ui-i18n';
 import {
     AIR_ACTION_KEYS, airBaseAreaLabel, esc, downloadText, copyWithFeedback, fleetMarkdown, gearIconHtml,
     loadJsonPrefs, saveJsonPrefs, type FleetMarkdownScope,
+    flashLabel,
 } from '../lib';
+import { allowGameData, openExternalTool } from '../external-tool';
 import {
     buildDeckBuilder, buildOwnedEquipmentCode, buildSelectedDeckBuilder, buildSelectedSupportDeckBuilder,
     imgBuilderUrl, airCalcUrl,
@@ -380,7 +382,7 @@ export const fleetOverviewSection: OverviewSection = {
             box?.closest('.eo-chip')?.classList.toggle('on', box.checked);
         });
         dialogEl.querySelector('[data-export-cancel]')!.addEventListener('click', () => dialogEl.close());
-        dialogEl.querySelector('.fo-export-form')!.addEventListener('submit', e => {
+        dialogEl.querySelector('.fo-export-form')!.addEventListener('submit', async e => {
             e.preventDefault();
             const exportScope: FleetMarkdownScope = {
                 fleets: fleetsAll.map((_, i) =>
@@ -392,8 +394,10 @@ export const fleetOverviewSection: OverviewSection = {
             // 不碰任何遊戲圖片，交給外部工具自己決定要不要用官方美術呈現。
             const deck = buildDeckBuilder(state, exportScope);
             const url = exportTarget === 'imgbuilder' ? imgBuilderUrl(deck) : airCalcUrl(deck);
-            window.open(url, '_blank', 'noopener');
+            const button = el.querySelector<HTMLButtonElement>(`#fo-${exportTarget}`)!;
             dialogEl.close();
+            if (await allowGameData()) openExternalTool(url);
+            else flashLabel(button, t('ov.externalDenied'));
         });
         el.querySelector('#fo-imgbuilder')!.addEventListener('click', () => openExportDialog('imgbuilder'));
         el.querySelector('#fo-aircalc')!.addEventListener('click', () => openExportDialog('aircalc'));

@@ -222,11 +222,16 @@ const copyFeedbackTimers = new WeakMap<HTMLButtonElement, ReturnType<typeof setT
 export async function copyWithFeedback(btn: HTMLButtonElement, text: string, doneLabel: string) {
     try {
         await navigator.clipboard.writeText(text);
-        const orig = btn.dataset.origLabel ??= btn.textContent ?? '';
-        btn.textContent = doneLabel;
-        clearTimeout(copyFeedbackTimers.get(btn));
-        copyFeedbackTimers.set(btn, setTimeout(() => { btn.textContent = orig; delete btn.dataset.origLabel; }, 1500));
+        flashLabel(btn, doneLabel);
     } catch { /* 剪貼簿不可用時靜默 */ }
+}
+
+/** 按鈕文字暫時換成結果訊息，1.5 秒後還原。 */
+export function flashLabel(btn: HTMLButtonElement, label: string) {
+    const orig = btn.dataset.origLabel ??= btn.textContent ?? '';
+    btn.textContent = label;
+    clearTimeout(copyFeedbackTimers.get(btn));
+    copyFeedbackTimers.set(btn, setTimeout(() => { btn.textContent = orig; delete btn.dataset.origLabel; }, 1500));
 }
 
 /** 介面日期一律年/月/日（見 utils/date-format.ts）。 */

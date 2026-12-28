@@ -84,6 +84,15 @@ npm test              # vitest 測試套件
 改完原始碼後須重新 build，並在擴充管理頁按重新整理；已開著的遊戲分頁也要
 手動重新整理一次（MV3 content script 的既知限制）。
 
+### Firefox 套件
+
+需要 Node.js 26（見 `.nvmrc`）與其內附的 npm，不限作業系統。
+
+```bash
+npm ci
+npm run build-for-amo   # 輸出 .output/firefox-mv3
+```
+
 ## 貢獻
 
 這是一人維護的個人專案。歡迎透過 Issues 回報問題或提出建議。

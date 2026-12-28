@@ -131,10 +131,14 @@ export default defineConfig({
         ...(browser === 'firefox' ? {
             browser_specific_settings: {
                 gecko: {
-                    id: 'fleet-chronometer@hian201.github.io',
+                    // 首次上架 AMO 後不能再改：換了就是另一個擴充，使用者資料不會跟過去。
+                    id: 'fleet-chronometer@fleet-chronometer.pages.dev',
                     strict_min_version: '140.0',
                     data_collection_permissions: {
                         required: ['none'],
+                        // 重播、制空計算、編成圖與出擊模擬器按鈕會把遊戲資料放進外部網址，
+                        // 點擊時才詢問（entrypoints/overview/external-tool.ts）。
+                        optional: ['websiteContent'],
                     },
                 },
             },
@@ -143,6 +147,8 @@ export default defineConfig({
         } : {}),
     }),
     zip: {
+        // WXT 預設略過點開頭的檔案；重建要用同一個 Node 版本。
+        includeSources: ['.nvmrc'],
         excludeSources: [
             'samples/**',
             'docs/**',

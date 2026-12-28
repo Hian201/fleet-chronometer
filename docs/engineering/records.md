@@ -18,7 +18,10 @@ raw packet 原封保存、node/rank 歸位、fleet ship shape 正確。
 可建立的摘要，不能補猜編成或重播內容。面板何時開啟本身不是判定條件。
 直接播放走 battleplayer 原生 `#fromLZString=`（官方 1.4.4 URI 安全壓縮），因為連合艦隊
 重播的 raw JSON fragment 經常超過 30,000 字元上限、只開得到空白播放器；不經 kcrdb／
-tinyurl 上傳。出擊紀錄「下載出擊記錄」把複製 JSON、下載 JSON、下載 PNG 重播圖與直接播放收在同一選單；PNG 可見層是本專案卡片，JSON 寫在 alpha。契約鎖在 `tests/replay-kc3-compat.test.ts`（含 61-5 甲水上打擊樣本）。
+tinyurl 上傳。交給 battleplayer 的 JSON（網址與超長時複製到剪貼簿的內容）以 `kc3ReplayPlayerJson()` 去掉提督暱稱 `hq`；
+本機的複製／下載 JSON 與 PNG 保留，供再匯入。帶遊戲資料開啟外部工具一律經 `entrypoints/overview/external-tool.ts`：
+Firefox 以選用資料權限 `websiteContent` 徵求同意，拒絕就不開啟；`permissions.request()` 必須在點擊手勢內先呼叫，
+之後改用 `tabs.create()`，因為詢問視窗會耗掉手勢。Chrome 沿用 `window.open()`。出擊紀錄「下載出擊記錄」把複製 JSON、下載 JSON、下載 PNG 重播圖與直接播放收在同一選單；PNG 可見層是本專案卡片，JSON 寫在 alpha。契約鎖在 `tests/replay-kc3-compat.test.ts`（含 61-5 甲水上打擊樣本）。
 
 ## 出擊紀錄的展開檢視（`utils/sortie-detail.ts`＋`sections/sortie-log.ts`＋`utils/deckbuilder.ts`＋`utils/sortie-simulator.ts`）
 

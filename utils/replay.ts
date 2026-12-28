@@ -235,7 +235,12 @@ export function kc3ReplayPlayerUrl(json: string): string {
     return `${KC3_REPLAY_PLAYER_URL}#fromLZString=${compressToEncodedURIComponent(json)}`;
 }
 
+/** 交給外部重播網站的 JSON：不含提督暱稱。本機下載／複製的 toKc3Replay() 保留暱稱，供再匯入。 */
+export function kc3ReplayPlayerJson(row: ReplayRow): string {
+    return JSON.stringify({ ...toKc3Replay(row), hq: undefined });
+}
+
 /** 建立點擊後可直接播放的 KC3Kai URL。 */
 export function toKc3ReplayUrl(row: ReplayRow): string {
-    return kc3ReplayPlayerUrl(JSON.stringify(toKc3Replay(row)));
+    return kc3ReplayPlayerUrl(kc3ReplayPlayerJson(row));
 }

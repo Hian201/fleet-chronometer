@@ -4,7 +4,7 @@ import type { ReplayRow } from '../utils/db';
 import { decompressFromEncodedURIComponent } from '../utils/lz-string-uri';
 import {
     KC3_REPLAY_DIRECT_URL_LIMIT, KC3_REPLAY_PLAYER_URL, kc3ReplayPlayerUrl,
-    toKc3Replay, toKc3ReplayUrl,
+    kc3ReplayPlayerJson, toKc3Replay, toKc3ReplayUrl,
 } from '../utils/replay';
 
 function replay(): ReplayRow {
@@ -43,14 +43,17 @@ describe('KC3Kai battleplayer 相容輸出', () => {
         expect(out.battles[1].yasen).toEqual({ api_hougeki: {} });
     });
 
-    it('直接播放 URL 使用 KC3Kai 原生 #fromLZString=，解壓後等於複製的 JSON', () => {
-        const row = replay();
+    it('直接播放 URL 使用 KC3Kai 原生 #fromLZString=，不含提督暱稱；本機匯出保留', () => {
+        const row = { ...replay(), nickname: '提督' };
         const url = toKc3ReplayUrl(row);
         const prefix = `${KC3_REPLAY_PLAYER_URL}#fromLZString=`;
 
         expect(url.startsWith(prefix)).toBe(true);
         const encoded = url.slice(prefix.length);
-        expect(JSON.parse(decompressFromEncodedURIComponent(encoded)!)).toEqual(toKc3Replay(row));
+        const sent = JSON.parse(decompressFromEncodedURIComponent(encoded)!);
+        expect(sent).toEqual(toKc3Replay(replay()));
+        expect(sent).not.toHaveProperty('hq');
+        expect(toKc3Replay(row)).toMatchObject({ hq: '提督' });
         expect(KC3_REPLAY_DIRECT_URL_LIMIT).toBe(30_000);
     });
 
@@ -82,7 +85,7 @@ describe('KC3Kai battleplayer 相容輸出', () => {
             })),
             battles: sample.battles.map(b => ({ node: b.node, data: b.data ?? {}, yasen: b.yasen })),
         };
-        const json = JSON.stringify(toKc3Replay(row));
+        const json = kc3ReplayPlayerJson(row);
         const rawUrl = `${KC3_REPLAY_PLAYER_URL}#${encodeURIComponent(json)}`;
         const url = toKc3ReplayUrl(row);
 

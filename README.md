@@ -104,6 +104,18 @@ After editing source, rebuild and click the extension's reload button; any
 already-open game tab needs a manual refresh too (an MV3 content-script
 limitation).
 
+### Firefox package
+
+Requires Node.js 26 (see `.nvmrc`) and the npm version bundled with it; any OS.
+All tools are open source and installed from npm using `package-lock.json`.
+
+```bash
+npm ci
+npm run build-for-amo   # outputs .output/firefox-mv3
+```
+
+`.output/firefox-mv3` is identical to the contents of the uploaded package.
+
 ## Contributing
 
 This is a personal project maintained by one person. Bug reports and
