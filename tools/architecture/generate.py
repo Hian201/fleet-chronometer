@@ -177,8 +177,8 @@ STRINGS = {
         ],
         'livesNote': 'Nothing ever leaves your computer.',
         'foot': [
-            'Permissions granted at install: alarms, notifications, scripting, activeTab, tabs — and zero access to any website.',
-            'Page access for Fit to Window and screenshots is requested only at the moment you press the button.',
+            'Permissions granted at install: alarms, notifications, scripting, activeTab, tabs, and reading the KanColle game server pages.',
+            'Access to other pages, for Fit to Window and screenshots, is requested only at the moment you press the button.',
         ],
     },
     'zh-TW': {
@@ -229,8 +229,8 @@ STRINGS = {
         ],
         'livesNote': '沒有任何資料離開你的電腦。',
         'foot': [
-            '安裝時取得的權限：alarms、notifications、scripting、activeTab、tabs——且不含任何網站的存取權。',
-            '視窗適應與拍照所需的頁面存取權，只在你按下按鈕的當下才索取。',
+            '安裝時取得的權限：alarms、notifications、scripting、activeTab、tabs，以及讀取艦これ遊戲伺服器的頁面。',
+            '視窗適應與拍照所需的其他頁面存取權，只在你按下按鈕的當下才索取。',
         ],
     },
     'ja': {
@@ -281,8 +281,8 @@ STRINGS = {
         ],
         'livesNote': 'PC の外に出ることはありません。',
         'foot': [
-            'インストール時の権限：alarms、notifications、scripting、activeTab、tabs — サイトへのアクセス権はゼロです。',
-            'ウィンドウ適応とスクリーンショット用のページアクセスは、ボタンを押した瞬間にのみ要求します。',
+            'インストール時の権限：alarms、notifications、scripting、activeTab、tabs、および艦これのゲームサーバーのページの読み取り。',
+            'ウィンドウ適応とスクリーンショット用の、ほかのページへのアクセスは、ボタンを押した瞬間にのみ要求します。',
         ],
     },
 }

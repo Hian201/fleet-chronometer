@@ -1,16 +1,39 @@
 # Changelog
 
-Changes for each Chrome Web Store release. While a version is in store review, its changes collect under **Unreleased** and each update is published as a pre-release tag (`v<version>-rc.N`). When the store approves it, the section is renamed to the version and the final tag `v<version>` is created on the approved commit.
+Changes for each store release: Chrome Web Store, and Firefox Add-ons from 1.1.1.5. While a version is in store review, its changes collect under **Unreleased** and each update is published as a pre-release tag (`v<version>-rc.N`). When the store approves it, the section is renamed to the version and the final tag `v<version>` is created on the approved commit.
 
-## [Unreleased] — 1.1.1.5
+## [Unreleased] — 1.1.1.6
 
-- Added Firefox MV3 packaging and cross-restart alarm persistence: builds `.output/firefox-mv3/` and clean `*-sources.zip` bundles (fixed Gecko ID, `strict_min_version: 140.0`, `incognito: not_allowed`, integrated into `npm run check` and manifest tests), and persists alarm schedules in `db.meta['alarm-schedule']` so expedition and docking notifications reconcile and catch up once on browser restart or upgrade (missed morale alarms are skipped; stale `onAlarm` fires are ignored by `scheduledTime`).
-- Improved Backup & Restore for cross-browser and multi-device handoff: added a standalone `Download Viewer (viewer.html)` button under File export / import (works without File System Access API), disabled regular import with a persistent notice when local data already exists, and added `Replace Local Data` with a side-by-side comparison dialog, older/smaller backup warning, automatic pre-replace safety backup download (`kanmusu-before-replace-*.json`), and single-transaction atomic replacement.
-- Updated the 2026 Christmas quest prerequisites and tracking: `#964` (2612B3) now requires daily `#226` in addition to `#963`, `#962` (2612B1) counts boss A-rank or higher (others remain boss S-rank), and tentative prerequisite notes were updated for `#963` and `#1054`.
+## [1.1.1.5] - 2026-12-31
+
+### Highlights
+
+**Firefox**
+- The extension is now also available on Firefox Add-ons, for desktop Firefox 140 or later. It cannot run in private windows. Data does not carry over between browsers by itself; move it with a full backup.
+- Buttons that open an external tool (replay page, Sortie Simulator, Air Superiority Simulator, KanColleImgBuilder) ask for consent on Firefox before passing game data. In every browser, the replay page no longer receives your admiral name. The privacy policy lists what each button passes on.
+
+**Backup and restore**
+- Added Replace Local Data for moving between browsers or computers: it compares both sides first, warns when the backup is older or has fewer records, downloads a safety backup (`kanmusu-before-replace-*.json`) by default, and replaces everything in one step or not at all.
+- The regular import is disabled, with a notice, when this browser already has data.
+- The offline viewer (`viewer.html`) can be downloaded on its own, also in browsers that cannot save to a folder.
+
+**Notifications**
+- Expedition and docking notifications are restored after a browser restart or an extension update. Ones that came due while the browser was closed are sent once; missed morale notifications are skipped.
+
+**Quests and maps**
 - Added the 2026 year-end limited quests (exercise `#361`, sortie `#1024`, arsenal `#1121` / `#1146` / `#1147`) and the permanent arsenal quest `#1173` (F145), with titles, prerequisites, rewards and text in all three languages. `#361` and `#1024` track progress, and `#1173` checks the equipment and materials you need to prepare.
-- Closed the 2026 Christmas quests (ended 2026-12-27) and removed the Christmas limited drops of 1-1 to 1-4 from Normal Map Routes. Added Béarn at the 4-5 boss node.
+- Updated the 2026 Christmas quests: `#964` (2612B3) also requires daily `#226`, and `#962` (2612B1) counts boss A-rank or higher. The quests ended on 2026-12-27 and are marked as ended.
+- Normal Map Routes no longer list the Christmas limited drops of 1-1 to 1-4, and now include Béarn at the 4-5 boss node.
+
+**Fixes**
 - Fixed a blank card in the panel's list of enemy fleets met at a node: drops imported from CSV carry no enemy data and are no longer counted as an enemy fleet.
-- Buttons that open an external tool (replay page, Sortie Simulator, Air Superiority Simulator, KanColleImgBuilder) now ask for consent on Firefox before passing game data, and the replay page no longer receives your admiral name. The privacy policy lists what each button passes on.
+- Fit to Window no longer sends its measuring message to DMM's own frame, which caused a script error on that page and could delay screenshots by 0.8 seconds.
+- Imported and restored records are filtered before they are displayed, so a tampered file cannot add scripts or external content to the panel or HQ Overview.
+
+### Data compatibility
+
+- No changes to the IndexedDB schema (v20) or the backup format (v18). Backups work in both directions between Chrome and Firefox.
+- No permission changes on Chrome.
 
 ## [1.1.1.4] - 2026-12-19
 

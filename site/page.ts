@@ -160,6 +160,7 @@ ${lang === 'en' ? ROOT_REDIRECT : ''}
         <p class="hero-tagline">${heading(c.hero.tagline)}</p>
         <div class="hero-cta">
           <a class="btn primary big" href="${LINKS.store}" rel="noopener">${esc(c.hero.store)}</a>
+          <a class="btn primary big" href="${LINKS.storeFirefox}" rel="noopener">${esc(c.hero.storeFirefox)}</a>
           <a class="text-link" href="#demo">${esc(c.hero.demo)} <span aria-hidden="true">→</span></a>
         </div>
         <p class="hero-meta">${release ? `v${esc(release.version)} · ${esc(release.date)} · ` : ''}${esc(c.hero.note)}</p>
@@ -238,6 +239,7 @@ ${lang === 'en' ? ROOT_REDIRECT : ''}
         <p class="lead">${p(c.install.text)}</p>
         <div class="cta">
           <a class="btn primary" href="${LINKS.store}" rel="noopener">${esc(c.install.store)}</a>
+          <a class="btn primary" href="${LINKS.storeFirefox}" rel="noopener">${esc(c.install.storeFirefox)}</a>
           <a class="btn" href="${LINKS.contact}">${esc(c.install.contact)}</a>
         </div>
         <p class="notice" role="note">${p(c.install.notice)}</p>

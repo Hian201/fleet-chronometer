@@ -1,6 +1,6 @@
 # Firefox 套件化可行性評估與實作計畫
 
-狀態：**已實作，準備送 AMO**（開發者已於 2026-12-28 前完成 Firefox 實機測試）。下文是 2026-12-01、以 `1.1.1.3` 為基準的評估；現行行為以 `docs/engineering/` 與程式碼為準。
+狀態：**已上架**。1.1.1.5 於 2026-12-31 在 Firefox 附加元件公開：https://addons.mozilla.org/firefox/addon/fleet-chronometer/ 。下文是 2026-12-01、以 `1.1.1.3` 為基準的評估；現行行為以 `docs/engineering/` 與程式碼為準。
 
 定案：資料權限採 §3.1 路線 2（`required: ['none']`＋`optional: ['websiteContent']`），外部重播去掉提督暱稱；`viewer.html` 採 (a) 頁面揭露；發布走 AMO Listed，送審文件在 `amo/`。
 

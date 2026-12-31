@@ -8,6 +8,8 @@ export type SiteLang = 'zh-TW' | 'en' | 'ja';
 
 export const LINKS = {
     store: 'https://chromewebstore.google.com/detail/fleet-chronometer-kancoll/akinifhdgdafifijckbbahfeoikkknip',
+    // 不帶語言路徑，由商店依訪客的瀏覽器語言導向。
+    storeFirefox: 'https://addons.mozilla.org/firefox/addon/fleet-chronometer/',
     // 聯絡信箱與商店頁的開發人員聯絡信箱相同。
     contact: 'mailto:yisyuan201@gmail.com',
     // 原始碼只連 GitHub；「不干涉通訊」一節逐檔連到觀察器與測試，讓讀者自行查證。
@@ -22,6 +24,7 @@ export const PAGE_PATH: Record<SiteLang, string> = { en: '/', 'zh-TW': '/zh-tw/'
 const nb = (s: string) => s.replace(/ /g, ' ');
 const FC = nb('Fleet Chronometer');
 const CWS_EN = nb('Chrome Web Store');
+const AMO_EN = nb('Firefox Add-ons');
 const EDGE = nb('Microsoft Edge');
 
 export interface StepCopy { label: string; text: string }
@@ -33,7 +36,7 @@ export interface SiteCopy {
     title: string;
     description: string;
     nav: { demo: string; features: string; trust: string; install: string };
-    hero: { tagline: string; store: string; demo: string; note: string; changelog: string };
+    hero: { tagline: string; store: string; storeFirefox: string; demo: string; note: string; changelog: string };
     demo: {
         title: string; lead: string; next: string; auto: string; pause: string; restart: string;
         theme: string; loading: string; error: string; done: string; hint: string; frameTitle: string;
@@ -46,7 +49,7 @@ export interface SiteCopy {
         title: string; lead: string; alt: string; items: { title: string; text: string }[];
         sourceTitle: string; sources: { path: string; text: string }[];
     };
-    install: { title: string; text: string; notice: string; store: string; contact: string; privacyPolicy: string };
+    install: { title: string; text: string; notice: string; store: string; storeFirefox: string; contact: string; privacyPolicy: string };
     // 更新紀錄頁（site/changelog.ts）：內容來自各語言的 CHANGELOG 檔，只顯示已發布的版本。
     changelog: { title: string; lead: string; back: string };
     footer: string;
@@ -63,6 +66,7 @@ export const COPY: Record<SiteLang, SiteCopy> = {
         hero: {
             tagline: '只讀取通訊、不碰遊戲的|艦隊作戰面板',
             store: '加到 Chrome',
+            storeFirefox: '加到 Firefox',
             demo: '試玩 Demo',
             note: '免費、開源，資料只留在你的瀏覽器。',
             changelog: '更新紀錄',
@@ -131,7 +135,7 @@ export const COPY: Record<SiteLang, SiteCopy> = {
                 { title: '資源紀錄', text: '八項資材整合在同一張折線圖，並統計各活動關卡的消耗區間。' },
                 { title: '任務導覽', text: '追蹤任務進度與前置關係，條件和目前編成對照。' },
                 { title: '艦娘與裝備全覽', text: '可篩選、可排序的完整收藏清單，附配裝參考。' },
-                { title: '本機備份', text: '匯出到你指定的資料夾，附離線 HTML 檢視器，不裝擴充也能看重播。' },
+                { title: '本機備份', text: '匯出成備份檔，Chromium 瀏覽器還能直接存到你指定的資料夾；附離線 HTML 檢視器，不裝擴充也能看重播。' },
             ],
         },
         trust: {
@@ -142,7 +146,7 @@ export const COPY: Record<SiteLang, SiteCopy> = {
                 { title: '只做被動觀察', text: '不重放、不修改、不代發任何請求，也不代替你操作遊戲。' },
                 { title: '憑證不離開瀏覽器', text: '登入 token 在保存或傳遞之前就被剔除，永遠不會寫進資料庫。' },
                 { title: '不上傳任何資料', text: '所有紀錄都存在瀏覽器本機的 IndexedDB，沒有後端伺服器。' },
-                { title: '權限精簡', text: '安裝時不要求遊戲網站的存取權；只有在你按下視窗適應時才會詢問。' },
+                { title: '權限精簡', text: '只在艦これ遊戲伺服器的頁面運作；DMM 網站的存取權，只有在你按下視窗適應時才會詢問。' },
             ],
             sourceTitle: '想自己確認，可以直接看這幾個檔案：',
             sources: [
@@ -153,13 +157,14 @@ export const COPY: Record<SiteLang, SiteCopy> = {
         },
         install: {
             title: '開始使用',
-            text: `從 Chrome 線上應用程式商店安裝，打開遊戲後點擴充圖示即可開啟面板。${EDGE} 等 Chromium 瀏覽器同樣適用。`,
+            text: `從 Chrome 線上應用程式商店或 Firefox 附加元件安裝，打開遊戲後點擴充圖示即可開啟面板。${EDGE} 等 Chromium 瀏覽器從 Chrome 商店安裝；Firefox 需要 140 以上的電腦版。`,
             notice: '本專案仍在公開測試，建議與其他輔助工具並行並交叉確認重要資訊；重要紀錄請自行備份。',
             store: '前往 Chrome 線上應用程式商店',
+            storeFirefox: '前往 Firefox 附加元件',
             contact: '聯絡開發者',
             privacyPolicy: '隱私權政策',
         },
-        changelog: { title: '更新紀錄', lead: '各版本在 Chrome 線上應用程式商店發布時的變更。', back: '回到首頁' },
+        changelog: { title: '更新紀錄', lead: '各版本在商店發布時的變更；1.1.1.5 起也在 Firefox 附加元件發布。', back: '回到首頁' },
         footer: '航海鐘是玩家自製的同人工具，與 DMM.com 及 Kadokawa Games 無任何關係，也未經其認可或贊助。「艦隊これくしょん -艦これ-」及遊戲素材版權皆屬原權利人。',
     },
     en: {
@@ -172,6 +177,7 @@ export const COPY: Record<SiteLang, SiteCopy> = {
         hero: {
             tagline: 'A passive KanColle panel that only reads the game’s traffic and never touches the game.',
             store: nb('Add to Chrome'),
+            storeFirefox: nb('Add to Firefox'),
             demo: 'Try the demo',
             note: 'Free and open source. Your data stays in your browser.',
             changelog: 'Changelog',
@@ -240,7 +246,7 @@ export const COPY: Record<SiteLang, SiteCopy> = {
                 { title: 'Resource log', text: 'All eight resources on one chart, with spending totals for each event map.' },
                 { title: 'Quest guide', text: 'Tracks quest progress and prerequisites, and checks conditions against your current fleet.' },
                 { title: 'Ship and equipment lists', text: 'Your full collection, filterable and sortable, plus an equipment reference.' },
-                { title: 'Local backup', text: 'Export to a folder you choose, with an offline HTML viewer that plays replays without the extension.' },
+                { title: 'Local backup', text: 'Export a backup file, or save straight to a folder you choose in Chromium browsers. An offline HTML viewer plays replays without the extension.' },
             ],
         },
         trust: {
@@ -251,7 +257,7 @@ export const COPY: Record<SiteLang, SiteCopy> = {
                 { title: 'Passive only', text: 'It never replays, modifies or sends requests, and never plays for you.' },
                 { title: 'Credentials stay put', text: 'The login token is removed before anything is stored or passed along, and is never saved.' },
                 { title: 'Nothing is uploaded', text: 'Every record lives in your browser’s IndexedDB. There is no backend server.' },
-                { title: 'Minimal permissions', text: 'No access to the game site at install time; it asks only when you turn on window fitting.' },
+                { title: 'Minimal permissions', text: 'It runs only on the KanColle game servers’ pages, and asks for access to the DMM site only when you turn on window fitting.' },
             ],
             sourceTitle: 'Want to check for yourself? These are the files to read:',
             sources: [
@@ -262,13 +268,14 @@ export const COPY: Record<SiteLang, SiteCopy> = {
         },
         install: {
             title: 'Get started',
-            text: `Install it from the ${CWS_EN}, open the game, and click the extension icon to open the panel. It also works in ${EDGE} and other Chromium browsers.`,
+            text: `Install it from the ${CWS_EN} or ${AMO_EN}, open the game, and click the extension icon to open the panel. ${EDGE} and other Chromium browsers use the ${CWS_EN} version. Firefox needs version 140 or later on desktop.`,
             notice: 'The project is in public testing. Run it alongside another companion tool, cross-check important information, and back up records you care about.',
             store: `Open the ${CWS_EN}`,
+            storeFirefox: `Open ${AMO_EN}`,
             contact: 'Contact',
             privacyPolicy: 'Privacy policy',
         },
-        changelog: { title: 'Changelog', lead: `Changes in each release on the ${CWS_EN}.`, back: 'Back to home' },
+        changelog: { title: 'Changelog', lead: `Changes in each store release. ${AMO_EN} is included from 1.1.1.5.`, back: 'Back to home' },
         footer: `${FC} is a fan-made tool. It is not affiliated with, endorsed by, or sponsored by DMM.com or Kadokawa Games. “KanColle” and all game assets belong to their respective owners.`,
     },
     ja: {
@@ -281,6 +288,7 @@ export const COPY: Record<SiteLang, SiteCopy> = {
         hero: {
             tagline: 'ゲームの通信を読み取るだけ、|操作も改変もしない|艦これ用パネル',
             store: 'Chromeに追加',
+            storeFirefox: 'Firefoxに追加',
             demo: 'デモを試す',
             note: '無料・オープンソース。データはブラウザの外に出ません。',
             changelog: '更新履歴',
@@ -349,7 +357,7 @@ export const COPY: Record<SiteLang, SiteCopy> = {
                 { title: '資材ログ', text: '8種類の資材を1枚の折れ線グラフに。イベント海域ごとの消費区間も集計。' },
                 { title: '任務ガイド', text: '任務の進捗と前提関係を追跡し、条件を現在の編成と照合。' },
                 { title: '艦娘・装備一覧', text: 'フィルタ・ソートできる保有一覧と装備の参考表。' },
-                { title: 'ローカルバックアップ', text: '任意のフォルダへ書き出し。拡張なしでリプレイを再生できるオフラインHTMLビューア付き。' },
+                { title: 'ローカルバックアップ', text: 'バックアップファイルに書き出し。Chromium系ブラウザでは任意のフォルダへ直接保存も可能。拡張なしでリプレイを再生できるオフラインHTMLビューア付き。' },
             ],
         },
         trust: {
@@ -360,7 +368,7 @@ export const COPY: Record<SiteLang, SiteCopy> = {
                 { title: '受動的な観測のみ', text: 'リクエストの再送・改変・代理送信も、自動操作も行いません。' },
                 { title: '認証情報は外に出ない', text: 'ログインtokenは保存や受け渡しの前に削除され、保存されることはありません。' },
                 { title: 'アップロードなし', text: '記録はすべてブラウザのIndexedDBに保存されます。バックエンドサーバーはありません。' },
-                { title: '最小限の権限', text: 'インストール時にゲームサイトへのアクセスは求めません。ウィンドウ適応を使うときだけ確認します。' },
+                { title: '最小限の権限', text: '動作するのは艦これのゲームサーバーのページだけです。DMMサイトへのアクセスは、ウィンドウ適応を使うときだけ確認します。' },
             ],
             sourceTitle: '動作はソースコードで確認できます。主なファイルは次のとおりです。',
             sources: [
@@ -371,13 +379,14 @@ export const COPY: Record<SiteLang, SiteCopy> = {
         },
         install: {
             title: '導入方法',
-            text: `Chromeウェブストアからインストールし、ゲームを開いて拡張機能のアイコンをクリックするとパネルが開きます。${EDGE}などのChromium系ブラウザでも使えます。`,
+            text: `ChromeウェブストアまたはFirefox Add-onsからインストールし、ゲームを開いて拡張機能のアイコンをクリックするとパネルが開きます。${EDGE}などのChromium系ブラウザはChromeウェブストアから導入できます。Firefoxはデスクトップ版140以降が必要です。`,
             notice: '本プロジェクトは公開テスト中です。他の補助ツールと併用して重要な情報を相互確認し、大切な記録はご自身でバックアップしてください。',
             store: 'Chromeウェブストアを開く',
+            storeFirefox: `${AMO_EN}を開く`,
             contact: 'お問い合わせ',
             privacyPolicy: 'プライバシーポリシー',
         },
-        changelog: { title: '更新履歴', lead: 'Chromeウェブストアで公開した各バージョンの変更点です。', back: 'トップへ戻る' },
+        changelog: { title: '更新履歴', lead: `ストアで公開した各バージョンの変更点です。1.1.1.5以降は${AMO_EN}でも公開しています。`, back: 'トップへ戻る' },
         footer: 'クロノメーターはファンによる非公式ツールであり、DMM.comおよび角川ゲームスとは一切関係なく、公認・後援も受けていません。「艦隊これくしょん -艦これ-」およびゲーム内素材の著作権は各権利者に帰属します。',
     },
 };

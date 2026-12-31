@@ -1,6 +1,7 @@
 // 介紹頁的 demo 控制：iframe 內是正式面板，這裡只負責送出「下一步」、顯示步驟說明，
 // 以及讓網頁、架構圖與面板的亮／暗主題成套切換（見下方 applyTheme）。
 import { SITE_THEME_KEY } from './theme';
+import { PANEL_INNER_WIDTH } from '../utils/game-page';
 
 interface StepCopy { label: string; text: string }
 interface DemoCopy {
@@ -119,11 +120,13 @@ restartBtn.addEventListener('click', () => {
     frame.src = panelSrc();
 });
 
-// 窄螢幕上把 370px 的面板等比縮小，避免頁面橫向捲動。
+// 窄螢幕上把 407px 的面板等比縮小，避免頁面橫向捲動。
 const frameBox = frame.parentElement!;
 function fit() {
-    const avail = frameBox.parentElement!.clientWidth;
-    const scale = Math.min(1, avail / 370);
+    const box = frameBox.parentElement!;
+    const pad = getComputedStyle(box);
+    const avail = box.clientWidth - parseFloat(pad.paddingLeft) - parseFloat(pad.paddingRight);
+    const scale = Math.min(1, avail / PANEL_INNER_WIDTH);
     frameBox.style.setProperty('--scale', String(scale));
 }
 new ResizeObserver(fit).observe(frameBox.parentElement!);
