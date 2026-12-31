@@ -8,6 +8,7 @@ import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { parseHTML } from 'linkedom';
+import '../../tests/setup'; // 補上離線環境沒有的 DOMParser
 import { GameState } from '../../utils/state';
 import { setLang } from '../../utils/ui-i18n';
 import { routeForecastSection } from '../../entrypoints/overview/sections/route-forecast';
@@ -68,6 +69,8 @@ const SCENES: Scene[] = [
     { title: '1366×768：6-5 正規空母2 軽巡1 駆逐3（節點資訊：基地行動半徑、經驗值、稀有掉落；選 M）', viewport: [1366, 657], navPinned: true, map: '6-5', stypes: [11, 11, 3, 2, 2, 2], select: 'M' },
     { title: '1366×768：稀有掉落搜尋輸入羅馬字 yahagi，點 6-2 K（任何介面語言都找得到矢矧；點了選中該節點）', viewport: [1366, 657], navPinned: true, map: '6-2', stypes: [3, 2, 2, 2, 2, 2], dropQuery: 'yahagi', dropClick: true },
     { title: '760×640（側欄浮層）：稀有掉落搜尋「衣笠」（掉落點多、換行）', viewport: [760, 640], navPinned: false, map: '5-4', stypes: [8, 8, 6, 6, 2, 2], dropQuery: '衣笠' },
+    { title: '1366×768：1-3 Boss 點期間限定掉落 16 艘（選 J）', viewport: [1366, 657], navPinned: true, map: '1-3', stypes: [3, 2, 2, 2], select: 'J' },
+    { title: '760×640（側欄浮層）：1-3 Boss 點期間限定掉落 16 艘（選 J）', viewport: [760, 640], navPinned: false, map: '1-3', stypes: [3, 2, 2, 2], select: 'J' },
     { title: '1366×768：艦名搜尋「ヲ級」（敵艦出現位置依海域分組）', viewport: [1366, 657], navPinned: true, map: '1-1', stypes: [3, 2, 2, 2], dropQuery: 'ヲ級' },
     { title: '760×640（側欄浮層）：艦名搜尋「ta-class」（羅馬字找戰艦タ級）', viewport: [760, 640], navPinned: false, map: '1-1', stypes: [3, 2, 2, 2], dropQuery: 'ta-class' },
     { title: '1366×768：艦名搜尋「nu」（掉落與敵艦兩組都有結果）', viewport: [1366, 657], navPinned: true, map: '3-5', stypes: [3, 2, 2, 2], dropQuery: 'nu' },

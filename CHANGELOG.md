@@ -4,6 +4,13 @@ Changes for each store release: Chrome Web Store, and Firefox Add-ons from 1.1.1
 
 ## [Unreleased] — 1.1.1.6
 
+**Quests**
+- `#1173` (F145) also requires daily `#609`, and its text now says to set the flagship and torpedo before scrapping. `#1024` lists daily `#218` as a possible prerequisite.
+- Corrected the text of `#361`: when claiming, only the Fleet 1 flagship must still have Emergency Repair Personnel in slots 1 and 2; the rest of the fleet may change. Repair Goddesses do not count.
+
+**Maps**
+- Normal Map Routes again list the limited drops of 1-1 to 1-4 that are still available (1.1.1.5 removed too many), and now include I-36 and Kumano Maru at 1-5 and Warspite and Valiant at 2-4.
+
 ## [1.1.1.5] - 2026-12-31
 
 ### Highlights

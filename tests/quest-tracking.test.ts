@@ -677,7 +677,7 @@ describe('GameState：任務判定與伺服器對照', () => {
         expect(detailAfter.tier).toBe('unchecked');
     });
 
-    it('361 領取時要維持編成：4 勝後伺服器退回 80% 記為 pendingPrep，不判需重核', () => {
+    it('361 領取時旗艦要裝著應急修理要員：4 勝後伺服器退回 80% 記為 pendingPrep，不判需重核', () => {
         const s = stateWithFleet([540, 1, 2]);
         const day = Date.UTC(2026, 11, 28, 3);
         const q361 = { api_no: 361, api_state: 2, api_title: '【年末年始】海上護衛部隊 特別演習！', api_detail: '…', api_progress_flag: 0 };

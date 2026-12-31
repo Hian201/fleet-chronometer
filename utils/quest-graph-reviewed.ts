@@ -96,11 +96,13 @@ export const QUEST_REVIEWED_RELATIONS: Readonly<Record<number, QuestReviewedRela
     // 2026 年末年始期間限定任務（重用 2024／2025 編號，標題多半一字不差）：自動合併尚未納入 2026 年文章：沒有 1024 的前置，1146、1147 只有往年文章的關係。
     // 2026 年文章已補齊且關係相同；連網重跑並核對後，1146、1147 可改由自動合併。
     // - 依據：開發者備份 questSeen／questObserved（2026-12-27，領取前一項後的下一次清單首次出現），社群整理一致。
-    // - 1024（2612B5）：ぜかまし 12/28 正文註記有完成 361 仍未出現的回報（留言排除日／週任，疑另綁早期單發任務），標 incomplete: true。
-    1024: { prerequisites: [361], remarks: [], reviewed: '2026-12-28', incomplete: true },
+    // - 1024（2612B5）：完成 361 仍未出現的回報，與日任 218（敵補給艦を3隻撃沈せよ！）達成後出現的回報（wikiwiki 任務頁與留言 2026-12-29）並存；
+    //   但也有日任、週任全未達成就出現的回報（ぜかまし留言 2026-12-28），218 只列備考並標 incomplete: true。
+    1024: { prerequisites: [361], remarks: [218], reviewed: '2027-01-01', incomplete: true },
     1146: { prerequisites: [1121], remarks: [], reviewed: '2026-12-27' },
     1147: { prerequisites: [1146], remarks: [], reviewed: '2026-12-27' },
 
-    // F145 夜戦突撃装備の強化【II】 ← F144【I】：ぜかまし 12/28 正文已確認 1172，但留言區另有兩筆完成 1172 後須再解日任解体 609（軍縮条約対応！）才出現的回報；列 remarks 並維持 incomplete: true。
-    1173: { prerequisites: [1172], remarks: [609], reviewed: '2026-12-28', incomplete: true },
+    // F145 夜戦突撃装備の強化【II】 ← F144【I】＋日任 609（軍縮条約対応！）：ぜかまし 12/30 正文與 wikiwiki 任務頁皆列兩項，
+    // 完成 1172 後未出現、解日任 609 後出現的實測有兩筆（2026-12-28）。
+    1173: { prerequisites: [1172, 609], remarks: [], reviewed: '2027-01-01' },
 };

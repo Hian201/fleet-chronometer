@@ -989,7 +989,7 @@
   },
   "361": {
     "name": "[End-Of-Year] Maritime Escort Force, Special Exercises!",
-    "detail": "Equip the Fleet 1 flagship with Emergency Repair Personnel in slots 1 and 2, then secure 4 A-Rank+ victories in Exercises within the same day using Fleet 1 with a CVL and at least 4 DD, OR at least 2 DE. (Note: Akitsu Maru, Yamashio Maru and Kumano Maru also count as a CVL. Both Repair Personnel must be unlocked and are consumed; keep the fleet and equipment in place when claiming.)"
+    "detail": "Equip the Fleet 1 flagship with Emergency Repair Personnel in slots 1 and 2, then secure 4 A-Rank+ victories in Exercises within the same day using Fleet 1 with a CVL and at least 4 DD, OR at least 2 DE. (Note: Akitsu Maru, Yamashio Maru and Kumano Maru also count as a CVL. Both Repair Personnel must be unlocked and are consumed; Repair Goddesses do not count. When claiming, the Fleet 1 flagship must still have them in slots 1 and 2, but the rest of the fleet may change.)"
   },
   "362": {
     "name": "Annual DesDiv 11 Exercises - April",
@@ -2737,6 +2737,6 @@
   },
   "1173": {
     "name": "[Torpedo Enhancement Arsenal] Strengthening Night Assault Equipment [II]",
-    "detail": "Set Fubuki Kai San Go (Type 6) as Fleet 1 flagship with an unlocked ★max 61cm Quadruple (Oxygen) Torpedo Mount Late Model in slot 1 (it is converted). Scrap 8 61cm Quadruple Torpedo Mounts and 8 61cm Quadruple (Oxygen) Torpedo Mounts. Have 88 Development Materials, 4 New Model Armament Materials and 4 Arsenal Resources."
+    "detail": "Set Fubuki Kai San Go (Type 6) as Fleet 1 flagship with an unlocked ★max 61cm Quadruple (Oxygen) Torpedo Mount Late Model in slot 1 (it is converted). Scrap 8 61cm Quadruple Torpedo Mounts and 8 61cm Quadruple (Oxygen) Torpedo Mounts. Have 88 Development Materials, 4 New Model Armament Materials and 4 Arsenal Resources. (Note: Set the flagship and torpedo before scrapping, or the scrapping will not count.)"
   }
 }

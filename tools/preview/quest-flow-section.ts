@@ -8,6 +8,7 @@ import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { parseHTML } from 'linkedom';
+import '../../tests/setup'; // 補上離線環境沒有的 DOMParser
 import { build } from 'esbuild';
 import { GameState } from '../../utils/state';
 import { setLang } from '../../utils/ui-i18n';

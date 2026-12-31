@@ -406,16 +406,17 @@ describe('任務前置的逐條證據', () => {
         expect(bq9.remarks.map(edge => edge.no)).toEqual([206]);
     });
 
-    it('2026 年末年始任務：361 → 1024、1121 → 1146 → 1147，不接往年的 990；1024 與 1173 另有未確認條件', () => {
+    it('2026 年末年始任務：361 → 1024、1121 → 1146 → 1147，1172＋日任 609 → 1173，不接往年的 990；1024 另有未確認條件', () => {
         const patrol = questRelation(1024);
         expect(patrol.prerequisites).toEqual([361]);
+        expect(patrol.remarks.map(edge => edge.no)).toEqual([218]);
         expect(patrol.conditionUnknown).toBe(true);
         expect(questRelation(1146).prerequisites).toEqual([1121]);
         expect(questRelation(1147).prerequisites).toEqual([1146]);
         const torpedo = questRelation(1173);
-        expect(torpedo.prerequisites).toEqual([1172]);
-        expect(torpedo.remarks.map(edge => edge.no)).toEqual([609]);
-        expect(torpedo.conditionUnknown).toBe(true);
+        expect(torpedo.prerequisites).toEqual([609, 1172]);
+        expect(torpedo.remarks).toEqual([]);
+        expect(torpedo.conditionUnknown).toBe(false);
         const model = buildQuestFlow(new GameState());
         expect(model.byNo.get(361)?.postrequisiteNos).toEqual([1024]);
         expect(model.byNo.get(1121)?.postrequisiteNos).toEqual([1146]);

@@ -16,7 +16,7 @@ export interface LocalQuestGoal {
     basis: readonly string[];
     /** 撰寫日期（YYYY-MM-DD）。 */
     written: string;
-    /** 領取當下還要維持編成與裝備的任務：計數已滿、伺服器未達成時不判為多算。 */
+    /** 領取當下還要維持指定裝備或編成的任務：計數已滿、伺服器未達成時不判為多算。 */
     claimCheck?: true;
     /** 與 QUEST_GOAL_RAW 相同格式的條件。 */
     goal: Record<string, unknown>;
@@ -173,7 +173,8 @@ export const QUEST_GOAL_LOCAL: Readonly<Record<number, LocalQuestGoal>> = {
         goal: { type: 106, destory_item: { slotitemId: [125], required: 3, init: 0 } },
     },
     // 2026 年末年始期間限定任務（12/27 實裝）：來源條件表收錄前自行撰寫；活動結束後刪除。
-    // 旗艦前兩格的應急修理要員不列入每場計數條件，但領取當下編成與要員都要維持，否則伺服器退回 80%（claimCheck）。
+    // 旗艦前兩格的應急修理要員不列入每場計數條件，但領取當下第一艦隊旗艦仍須裝著（換掉會退回 80%，claimCheck）；
+    // 隨伴艦與旗艦本身可以換，女神不能代替（ぜかまし留言 2026-12-28～30 多筆實測）。
     // 任務原文只寫「軽空母級」；秋津丸等三艘依 KC3 日文備註補註。KC3 英文表另列しまね丸，只有英文表一處，不計。
     361: {
         title: '【年末年始】海上護衛部隊 特別演習！',

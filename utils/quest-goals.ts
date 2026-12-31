@@ -83,7 +83,7 @@ export interface QuestGoalDef {
     subgoals: GoalSubgoal[];
     /** 所有子目標的事件與篩選欄位都認得，且事件已支援。 */
     supported: boolean;
-    /** 領取當下還要維持編成與裝備（見 LocalQuestGoal.claimCheck）。 */
+    /** 領取當下還要維持指定裝備或編成（見 LocalQuestGoal.claimCheck）。 */
     claimCheck?: true;
 }
 

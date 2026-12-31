@@ -40,6 +40,11 @@ describe('制空線', () => {
     });
 
     it('期間限定掉落補充表：寫入 Boss 點，艦名搜尋找得到', () => {
+        expect(ROUTE_NODES['1-1'].C.limited).toEqual(expect.arrayContaining([132, 453, 540])); // 秋雲、風雲、対馬
+        expect(ROUTE_NODES['1-3'].J.limited).toEqual(expect.arrayContaining([181, 186, 922])); // 天津風、時津風、稲木
+        expect(ROUTE_NODES['1-4'].L.limited).toEqual(expect.arrayContaining([924, 898])); // Nevada、第二十二号海防艦
+        expect(ROUTE_NODES['1-4'].L.limited).not.toContain(962); // Mogador：12/27 維護後沒有回報
+        expect(findDrops('Valiant').flatMap(match => match.hits)).toContainEqual({ map: '2-4', node: 'P', limited: true });
         expect(ROUTE_NODES['3-3'].M.limited).toContain(999); // Eidsvold
         expect(findDrops('Eidsvold').find(match => match.id === 999)?.hits).toContainEqual({ map: '3-3', node: 'M', limited: true });
         expect(ROUTE_NODES['4-5'].T.limited).toContain(1055); // Béarn
