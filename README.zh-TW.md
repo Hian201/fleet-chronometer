@@ -6,6 +6,9 @@
   <a href="https://chromewebstore.google.com/detail/fleet-chronometer-kancoll/akinifhdgdafifijckbbahfeoikkknip">
     <img src="https://developer.chrome.com/static/docs/webstore/branding/image/UV4C4ybeBTsZt43U4xis.png" alt="Chrome 線上應用程式商店提供" width="206" height="58">
   </a>
+  <a href="https://addons.mozilla.org/firefox/addon/fleet-chronometer/">
+    <img src="https://blog.mozilla.org/addons/files/2020/04/get-the-addon-fx-apr-2020.svg" alt="取得 Firefox 附加元件" width="166" height="58">
+  </a>
 </p>
 
 一款**被動式**的艦隊これくしょん（KanColle）通用作戰圖像（COP）瀏覽器擴充——

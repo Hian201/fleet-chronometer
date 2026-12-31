@@ -6,6 +6,9 @@
   <a href="https://chromewebstore.google.com/detail/fleet-chronometer-kancoll/akinifhdgdafifijckbbahfeoikkknip">
     <img src="https://developer.chrome.com/static/docs/webstore/branding/image/UV4C4ybeBTsZt43U4xis.png" alt="Available in the Chrome Web Store" width="206" height="58">
   </a>
+  <a href="https://addons.mozilla.org/firefox/addon/fleet-chronometer/">
+    <img src="https://blog.mozilla.org/addons/files/2020/04/get-the-addon-fx-apr-2020.svg" alt="Get the add-on for Firefox" width="166" height="58">
+  </a>
 </p>
 
 A passive Common Operational Picture (COP) browser extension for **KanColle

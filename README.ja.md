@@ -6,6 +6,9 @@
   <a href="https://chromewebstore.google.com/detail/fleet-chronometer-kancoll/akinifhdgdafifijckbbahfeoikkknip">
     <img src="https://developer.chrome.com/static/docs/webstore/branding/image/UV4C4ybeBTsZt43U4xis.png" alt="Chrome ウェブストアで入手" width="206" height="58">
   </a>
+  <a href="https://addons.mozilla.org/firefox/addon/fleet-chronometer/">
+    <img src="https://blog.mozilla.org/addons/files/2020/04/get-the-addon-fx-apr-2020.svg" alt="Firefox アドオンを入手" width="166" height="58">
+  </a>
 </p>
 
 **艦隊これくしょん -艦これ-** 向けの受動型 COP（共通作戦状況図）ブラウザ拡張です。
