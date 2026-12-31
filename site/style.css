@@ -300,13 +300,13 @@ section + section { border-top: 1px solid var(--line); }
    甲ブラウザ式的標註：截圖上的編號圓點與旁邊的說明清單一一對應。截圖亮／暗各一張，
    只顯示符合目前主題的一張（規則同架構圖）。圓點用黃銅實心，是本頁少數的強調色。 */
 .shot-row {
-  display: grid; grid-template-columns: 400px minmax(0, 1fr); align-items: center;
+  display: grid; grid-template-columns: 407px minmax(0, 1fr); align-items: center;
   gap: clamp(36px, 6vw, 88px); margin-bottom: clamp(64px, 9vw, 112px);
 }
-.shot-row.flip { grid-template-columns: minmax(0, 1fr) 400px; }
+.shot-row.flip { grid-template-columns: minmax(0, 1fr) 407px; }
 .shot-row.flip .shot { order: 2; }
 .shot {
-  position: relative; margin: 0; width: 400px; max-width: 100%;
+  position: relative; margin: 0; width: 407px; max-width: 100%;
   border: 1px solid var(--line); border-radius: 8px; background: var(--bg); box-shadow: var(--shadow);
 }
 .shot img { display: block; width: 100%; height: auto; border-radius: 8px; }

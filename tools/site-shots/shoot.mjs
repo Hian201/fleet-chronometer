@@ -18,7 +18,8 @@ const site = join(root, '.site');
 const outDir = join(root, 'site/shots');
 const CHROME = process.env.CHROME ?? '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome';
 const SHOTS = [{ id: 'port', steps: 0 }, { id: 'sortie', steps: 15 }];
-const HEIGHT = 560;
+const WIDTH = 407; // 正式面板內容寬（utils/game-page.ts PANEL_INNER_WIDTH）
+const HEIGHT = 616;
 if (!existsSync(join(site, 'demo/panel.html'))) throw new Error('先執行 npm run site:build');
 
 const TYPES = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.json': 'application/json', '.png': 'image/png', '.svg': 'image/svg+xml', '.webp': 'image/webp' };
@@ -53,7 +54,7 @@ const page = (method, params) => send(method, params, sessionId).then(m => m.res
 
 try {
     for (const lang of ['zh-TW', 'en', 'ja']) for (const theme of ['dark', 'light']) for (const shot of SHOTS) {
-        await page('Emulation.setDeviceMetricsOverride', { width: 370, height: HEIGHT, deviceScaleFactor: 2, mobile: false });
+        await page('Emulation.setDeviceMetricsOverride', { width: WIDTH, height: HEIGHT, deviceScaleFactor: 2, mobile: false });
         await page('Page.navigate', { url: `${origin}/capture.html?steps=${shot.steps}&lang=${lang}&theme=${theme}` });
         let ready = false;
         for (let i = 0; i < 200 && !ready; i++) {
@@ -62,7 +63,7 @@ try {
         }
         if (!ready) throw new Error(`demo 沒有在時限內走到第 ${shot.steps} 步（${lang} ${theme}）`);
         await sleep(1200); // 等面板最後一次重繪與字型
-        const { data } = await page('Page.captureScreenshot', { format: 'png', clip: { x: 0, y: 0, width: 370, height: HEIGHT, scale: 1 } });
+        const { data } = await page('Page.captureScreenshot', { format: 'png', clip: { x: 0, y: 0, width: WIDTH, height: HEIGHT, scale: 1 } });
         const png = join(profile, 'shot.png');
         writeFileSync(png, Buffer.from(data, 'base64'));
         const name = `${shot.id}-${lang}-${theme}.webp`;
