@@ -25,30 +25,17 @@ describe('制空線', () => {
                 expect(list.every((v) => Number.isInteger(v) && v > 0)).toBe(true);
                 if (info.exp) expect(info.exp[0]).toBeLessThanOrEqual(info.exp[1]);
                 // 掉落艦都有日文原名可回退
-                for (const id of [...info.rare ?? [], ...info.limited ?? []]) expect(DROP_SHIP_JA[id], `${map} ${node} ${id}`).toBeDefined();
+                for (const id of info.rare ?? []) expect(DROP_SHIP_JA[id], `${map} ${node} ${id}`).toBeDefined();
             }
         }
     });
 
-    it('5-4 節點資料：夜戰點、經驗值範圍、王點的稀有與期間限定掉落', () => {
+    it('5-4 節點資料：夜戰點、經驗值範圍、王點的稀有掉落', () => {
         const nodes = ROUTE_NODES['5-4'];
         expect(nodes.J.kinds).toEqual(['night']);
         expect(nodes.P.exp).toEqual([510, 550]);
         expect(nodes.P.rare).toContain(123); // 衣笠
-        expect(nodes.P.limited?.length).toBeGreaterThan(0);
         expect(ROUTE_NODES['6-5'].M.radius).toBe(5);
-    });
-
-    it('期間限定掉落補充表：寫入 Boss 點，艦名搜尋找得到', () => {
-        expect(ROUTE_NODES['1-1'].C.limited).toEqual(expect.arrayContaining([132, 453, 540])); // 秋雲、風雲、対馬
-        expect(ROUTE_NODES['1-3'].J.limited).toEqual(expect.arrayContaining([181, 186, 922])); // 天津風、時津風、稲木
-        expect(ROUTE_NODES['1-4'].L.limited).toEqual(expect.arrayContaining([924, 898])); // Nevada、第二十二号海防艦
-        expect(ROUTE_NODES['1-4'].L.limited).not.toContain(962); // Mogador：12/27 維護後沒有回報
-        expect(findDrops('Valiant').flatMap(match => match.hits)).toContainEqual({ map: '2-4', node: 'P', limited: true });
-        expect(ROUTE_NODES['3-3'].M.limited).toContain(999); // Eidsvold
-        expect(findDrops('Eidsvold').find(match => match.id === 999)?.hits).toContainEqual({ map: '3-3', node: 'M', limited: true });
-        expect(ROUTE_NODES['4-5'].T.limited).toContain(1055); // Béarn
-        expect(findDrops('Béarn').find(match => match.id === 1055)?.hits).toContainEqual({ map: '4-5', node: 'T', limited: true });
     });
 
     it('節點取各編成最高的敵制空值；沒有敵機的點為 null', () => {
@@ -100,13 +87,13 @@ describe('稀有掉落搜尋', () => {
         for (const q of ['yahagi', '矢矧', 'やはぎ', 'ヤハギ']) {
             const found = findDrops(q);
             expect(found.map((m) => m.id), q).toEqual([139]);
-            expect(found[0].hits).toContainEqual({ map: '6-2', node: 'K', limited: false });
+            expect(found[0].hits).toContainEqual({ map: '6-2', node: 'K' });
         }
     });
 
-    it('期間限定掉落標 limited；空關鍵字與找不到時回傳空陣列', () => {
-        const ariake = findDrops('有明');
-        expect(ariake[0].hits).toContainEqual({ map: '5-4', node: 'P', limited: true });
+    it('只收常規掉落；空關鍵字與找不到時回傳空陣列', () => {
+        // 有明（5-4 P）、Valiant（2-4 P）只有期間限定掉落
+        for (const q of ['有明', 'Valiant']) expect(findDrops(q), q).toEqual([]);
         expect(findDrops('  ')).toEqual([]);
         expect(findDrops('-・')).toEqual([]);
         expect(findDrops('不存在的艦')).toEqual([]);

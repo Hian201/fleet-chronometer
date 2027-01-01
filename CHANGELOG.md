@@ -13,7 +13,7 @@ Changes for each store release: Chrome Web Store, and Firefox Add-ons from 1.1.1
 - Corrected the text of `#361`: when claiming, only the Fleet 1 flagship must still have Emergency Repair Personnel in slots 1 and 2; the rest of the fleet may change. Repair Goddesses do not count.
 
 **Maps**
-- Normal Map Routes again list the limited drops of 1-1 to 1-4 that are still available (1.1.1.5 removed too many), and now include I-36 and Kumano Maru at 1-5 and Warspite and Valiant at 2-4.
+- Normal Map Routes now cover regular drops only. Limited-time drops are no longer listed, as they change with each maintenance.
 
 ## [1.1.1.5] - 2026-12-31
 

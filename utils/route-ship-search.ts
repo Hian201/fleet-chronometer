@@ -6,8 +6,6 @@ import { DROP_SHIP_JA, ROUTE_NODES } from './route-nodes-data';
 export interface DropHit {
     map: string;
     node: string;
-    /** 期間限定掉落（否則是較難撈到的常駐掉落）。 */
-    limited: boolean;
 }
 
 export interface DropMatch {
@@ -28,9 +26,7 @@ function dropIndex(): Map<number, DropHit[]> {
     const index = new Map<number, DropHit[]>();
     for (const [map, nodes] of Object.entries(ROUTE_NODES)) {
         for (const [node, info] of Object.entries(nodes)) {
-            for (const [ids, limited] of [[info.rare ?? [], false], [info.limited ?? [], true]] as const) {
-                for (const id of ids) (index.get(id) ?? index.set(id, []).get(id)!).push({ map, node, limited });
-            }
+            for (const id of info.rare ?? []) (index.get(id) ?? index.set(id, []).get(id)!).push({ map, node });
         }
     }
     return index;

@@ -450,7 +450,6 @@ function needsHtml(map: string, node: string, los: readonly LosNeed[]): string {
         row('route.exp.title', esc(min === max ? t('route.exp.one', { n: min }) : t('route.exp.range', { min, max })));
     }
     if (info?.rare?.length) row('route.drop.rare', esc(shipList(info.rare)));
-    if (info?.limited?.length) row('route.drop.limited', esc(shipList(info.limited)));
     if (!items.length) return '';
     return `<h3>${esc(t('route.needs', { node }))}</h3><ul class="rf-needs">${items.join('')}</ul>`;
 }
@@ -463,8 +462,8 @@ const FIND_LIST_MAX = 12;
  */
 const enemyName = (id: number) => localizeShip(id, SHIP_JA[id]?.[0]).replace(/\s+(?:Elite|Flagship)(?:\s+[IVX]+)?$/, '');
 
-const hitChip = (map: string, node: string, label: string, extra = '', title = '') =>
-    `<button type="button" class="rf-wchip rf-drop-hit" data-map="${esc(map)}" data-node="${esc(node)}"${title ? ` title="${esc(title)}"` : ''}>${esc(label)}${extra}</button>`;
+const hitChip = (map: string, node: string, label: string) =>
+    `<button type="button" class="rf-wchip rf-drop-hit" data-map="${esc(map)}" data-node="${esc(node)}">${esc(label)}</button>`;
 
 /** 一組搜尋結果：標題＋每艘艦一列（超過上限提示輸入更完整的名稱）。 */
 function findGroupHtml(titleKey: string, moreKey: string, rows: readonly string[]): string {
@@ -476,8 +475,7 @@ function findGroupHtml(titleKey: string, moreKey: string, rows: readonly string[
 /** 艦名搜尋結果：會掉落這艘艦的節點、會出現這種深海棲艦的節點（點了跳過去）。 */
 function findResultsHtml(query: string): string {
     const drops = findDrops(query).map(({ id, hits }) => {
-        const chips = hits.map((h) => hitChip(h.map, h.node, `${h.map} ${h.node}`,
-            h.limited ? `<span class="rf-drop-tag">${esc(t('route.drop.limitedTag'))}</span>` : '', h.limited ? t('route.drop.limited') : '')).join('');
+        const chips = hits.map((h) => hitChip(h.map, h.node, `${h.map} ${h.node}`)).join('');
         return `<li><b class="rf-drop-name">${esc(shipList([id]))}</b><span class="rf-drop-hits">${chips}</span></li>`;
     });
     const enemies = findEnemies(query).map(({ id, maps }) => {

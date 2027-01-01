@@ -1,6 +1,6 @@
 # 2027 新春更新計畫（1.1.1.6）
 
-2027-01-01 更新（不停機）實裝的新春任務與近海新春邂逅。任務已實作，現行事實在 [`docs/engineering/quests.md`](engineering/quests.md)「2027 新春任務」；本檔只留還沒做的部分，做完後移入 `docs/archive/`。
+2027-01-01 更新（不停機）實裝的新春任務與近海新春邂逅。任務已實作，現行事實在 [`docs/engineering/quests.md`](../engineering/quests.md)「2027 新春任務」，本檔封存。
 
 ## 1. 任務（6 項，已實作 2027-01-01）
 
@@ -15,8 +15,6 @@
 
 待辦：結束日公告後，在 `tools/quest-graph/generate.py` 的 `OFFICIAL_WINDOWS` 補上並重跑；活動結束後刪除 `utils/quest-goal-local.ts` 的五筆本機條件、`tools/quest-prep/conditions.py` 的 1174 與人工裁決。
 
-## 2. 新春邂逅（未實作）
+## 2. 期間限定掉落（不做）
 
-營運公告 10▼：近海各海域可邂逅「長門」「陸奥」「日向」「秋津洲」「伊47」「鵜来」「対馬」與丁型海防艦。節點還在確認，不寫入導航資料；有節點回報後更新 `SUPPLEMENTAL_LIMITED`，重跑 `tools/route-nodes/generate.py --offline`。
-
-年の瀬與 Xmas 的限定掉落（`SUPPLEMENTAL_LIMITED`）最後確認到 2026-12-31 23:07 JST。1-1～1-5、2-4 是否隨這次更新更換，發版前要用更新後的回報複核。
+開發者 2027-01-01 決定：常規導航的掉落範圍只含常規掉落，不收新春邂逅等期間限定掉落，既有的限定掉落資料一併移除。
