@@ -4,6 +4,9 @@ Changes for each store release: Chrome Web Store, and Firefox Add-ons from 1.1.1
 
 ## [Unreleased] — 1.1.1.6
 
+**Firefox**
+- When Firefox blocks the extension from reading the game site, the panel now says so and offers an Allow button, instead of staying idle with no explanation.
+
 **Quests**
 - `#1173` (F145) also requires daily `#609`, and its text now says to set the flagship and torpedo before scrapping. `#1024` lists daily `#218` as a possible prerequisite.
 - Corrected the text of `#361`: when claiming, only the Fleet 1 flagship must still have Emergency Repair Personnel in slots 1 and 2; the rest of the fleet may change. Repair Goddesses do not count.

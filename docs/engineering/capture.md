@@ -195,6 +195,11 @@ remodel_slot）→工廠。使用者手動切過分頁後暫停自動切換，�
   不得加入。
 - 出擊紀錄的「單場 JSON 匯入」同屬開發用 UI，預設不顯示。
 
+**遊戲網站存取權**（`utils/game-access.ts`，僅 Firefox）：Firefox 把 content script 的網域當成可撤回的
+網站權限。使用者在 `about:addons` 關掉後，擷取腳本不會注入、沒有錯誤，更新擴充也不會恢復，下方的
+失效偵測同樣無從回報，故由面板以 `permissions.contains()` 查詢並顯示「允許」按鈕。按鈕只補回
+manifest 已宣告的網域，不新增權限；允許後遊戲分頁要 F5 才會注入。Chrome 不受此 API 管，不查詢。
+
 **擷取失效偵測**（`utils/capture-health.ts`）：擷取只靠遊戲的全域 `window.axios`，遊戲改版
 若改用私有模組或原生 fetch，觀察器會靜靜停止觸發。MAIN world 另以 `PerformanceObserver`
 （`type: 'resource'`，只讀瀏覽器已記錄的請求時序，不包裝網路 API）列出遊戲實際完成的 2xx

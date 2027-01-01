@@ -26,8 +26,10 @@ const rows = LANGS.map(lang => {
         ...ENTRIES.map(e => `${e.path} · ${e.step} · ${e.error} ×${e.count}`)].join('\n');
     const skipped = `<div id="notice" title="${esc(title)}"><span class="grow">${esc(t('panel.skipped', { n: ENTRIES.length }))}</span><button>${esc(t('panel.dismiss'))}</button></div>`;
     const capture = `<div id="notice" class="err"><span class="grow">${esc(t('panel.captureMissed'))} ${esc(t('panel.captureMissedHint'))}</span></div>`;
+    const access = `<div id="notice" class="err"><span class="grow">${esc(t('panel.accessMissing'))} ${esc(t('panel.accessMissingHint'))}</span><button>${esc(t('panel.accessAllow'))}</button></div>`;
     return `<section class="pv-win"><div class="pv-label">${lang}：略過提示（滑過可看詳細）</div><div class="pv-app">${skipped}</div>
 <div class="pv-label">${lang}：對照現有的擷取失效提示</div><div class="pv-app">${capture}</div>
+<div class="pv-label">${lang}：沒有遊戲網站存取權（Firefox）</div><div class="pv-app">${access}</div>
 <pre class="pv-title">${esc(title)}</pre></section>`;
 }).join('\n');
 
