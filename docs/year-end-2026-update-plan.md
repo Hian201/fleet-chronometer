@@ -265,7 +265,7 @@
 
 ### 發版與文件收尾
 
-- **CHANGELOG 三語**：[`CHANGELOG.md`](../CHANGELOG.md)、[`CHANGELOG.zh-TW.md`](../CHANGELOG.zh-TW.md)、[`CHANGELOG.ja.md`](../CHANGELOG.ja.md) 已於 `1.1.1.5`（`2026-12-31` 發布）列載階段 A、B1＋B2 項目，並於 `[Unreleased] — 1.1.1.6` 補列 2027-01-01 複核修正（`#1173`／`#1024` 前置、`#361` 領取規則）與常規導航限定掉落移除。發佈說明不寫第三方工具名稱。
+- **CHANGELOG 三語**：[`CHANGELOG.md`](../CHANGELOG.md)、[`CHANGELOG.zh-TW.md`](../CHANGELOG.zh-TW.md)、[`CHANGELOG.ja.md`](../CHANGELOG.ja.md) 已於 `1.1.1.5`（`2026-12-31` 發布）列載階段 A、B1＋B2 項目，並於 `1.1.1.6`（`2027-01-02` 發布）補列 2027-01-01 複核修正（`#1173`／`#1024` 前置、`#361` 領取規則）與常規導航限定掉落移除。發佈說明不寫第三方工具名稱。
 - **工程文件現況**：同步更新 [`docs/engineering/quests.md`](engineering/quests.md)（2026 年末年始重用編號清單、#990 裁決處置、#1173 `quest-prep`、`KC3_TRANSLATIONS_COMMIT` 現行升版為 `5f1c5a9c` 與上游同步狀態）及 [`docs/engineering/route-forecast.md`](engineering/route-forecast.md)（掉落只收常規掉落狀態）。
 - **第三方來源登錄**：若有更新 `kc3-translations`、`POI_COMMIT` 或 wikiwiki 抓取日期，同步核對 [`THIRD-PARTY-NOTICES.md`](../THIRD-PARTY-NOTICES.md)。
 

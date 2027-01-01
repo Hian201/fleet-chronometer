@@ -2,7 +2,11 @@
 
 Changes for each store release: Chrome Web Store, and Firefox Add-ons from 1.1.1.5. While a version is in store review, its changes collect under **Unreleased** and each update is published as a pre-release tag (`v<version>-rc.N`). When the store approves it, the section is renamed to the version and the final tag `v<version>` is created on the approved commit.
 
-## [Unreleased] — 1.1.1.6
+## [Unreleased] — 1.1.1.7
+
+## [1.1.1.6] - 2027-01-02
+
+### Highlights
 
 **Firefox**
 - When Firefox blocks the extension from reading the game site, the panel now says so and offers an Allow button, instead of staying idle with no explanation.
@@ -14,6 +18,11 @@ Changes for each store release: Chrome Web Store, and Firefox Add-ons from 1.1.1
 
 **Maps**
 - Normal Map Routes now cover regular drops only. Limited-time drops are no longer listed, as they change with each maintenance.
+
+### Data compatibility
+
+- No changes to the IndexedDB schema (v20) or the backup format (v18). Backups work in both directions between Chrome and Firefox.
+- No permission changes on Chrome or Firefox.
 
 ## [1.1.1.5] - 2026-12-31
 
