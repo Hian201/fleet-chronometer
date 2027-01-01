@@ -178,7 +178,7 @@ def build() -> dict:
             reqs.append(convert_req(req))
         entry: dict = {'kind': 'equipment', 'code': spec_['code'], 'fleet': 1, 'reqs': reqs}
         if spec_.get('slots'):
-            entry['slots'] = [{'slot': s['slot'], 'gear': gear_id(s['gear']), **({'star': s['star']} if 'star' in s else {}),
+            entry['slots'] = [{**({'ship': s['ship']} if 'ship' in s else {}), 'slot': s['slot'], 'gear': gear_id(s['gear']), **({'star': s['star']} if 'star' in s else {}),
                                **({'alv': True} if s.get('alv') else {}), **({'keep': True} if s.get('keep') else {}),
                                **({'allowEx': True} if s.get('allow_ex') else {})} for s in spec_['slots']]
         if spec_.get('hold'):

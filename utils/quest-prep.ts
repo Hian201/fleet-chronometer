@@ -9,7 +9,7 @@
 // 語意：
 //   - 艦娘 id 表示「此改造階段以後」，以 countsAs（自身＋所有改造前身）比對，同任務條件表。
 //   - 編成任務 fleet 為 'any' 時任一艦隊符合即可（KC3Kai kc3-translations 174／175 備註）。
-//   - 裝備任務的艦隊條件看第一艦隊（旗艦即秘書艦）；slots 的 slot 為 1 起算格位，null 為任一格。
+//   - 裝備任務的艦隊條件看第一艦隊（旗艦即秘書艦）；slots 的 slot 為 1 起算格位，null 為任一格；ship 為 2 時看第二艦。
 //   - hold 只算未裝備（不在艦上、不在基地航空隊）且未鎖定的裝備；★ 為改修值下限，alv 要求熟練度 ≫（7）。
 //   - 秘書艦的裝備會被轉換或消耗時須未鎖定（keep 為留在艦上的例外）：鎖定時任務達成但無法領取
 //     （KC3Kai kc3-translations 614〜616 備註）。鎖定狀態不可考時當作未鎖定，與遊戲新取得裝備的預設相同。
@@ -36,7 +36,7 @@ export interface QuestPrepDef {
     code: string;
     fleet?: number | 'any';
     reqs?: PrepReq[];
-    slots?: { slot: number | null; gear: number; star?: number; alv?: boolean; keep?: boolean; allowEx?: boolean }[];
+    slots?: { ship?: 2; slot: number | null; gear: number; star?: number; alv?: boolean; keep?: boolean; allowEx?: boolean }[];
     hold?: { gear: number; n: number; star?: number }[];
     res?: [number, number, number, number];
     items?: PrepItem[];
@@ -68,6 +68,8 @@ export interface PrepFacts {
     fleets: readonly PrepFleet[];
     /** 第一艦隊旗艦的一般裝備格（依格位，空格為 null）。 */
     secretarySlots: readonly (PrepGear | null)[];
+    /** 第一艦隊第二艦的一般裝備格（依格位，空格為 null）。 */
+    secondShipSlots?: readonly (PrepGear | null)[];
     /** 第一艦隊旗艦的補強增設格（另行帶入，不併入一般格）；確定為空為 null，有裝備 id 但資料缺失為 'unknown'。 */
     secretaryExSlot?: PrepGear | null | 'unknown';
     /** 未裝備的裝備（不在艦上、不在基地航空隊）；裝備清單尚未收到時為 null。 */
@@ -95,6 +97,8 @@ export interface PrepCheck {
     min?: number;
     max?: number;
     slot?: number | null;
+    /** slot：裝備在第二艦（省略為旗艦）。 */
+    ship?: 2;
     star?: number;
     alv?: boolean;
     /** resource：0〜3 為燃彈鋼鋁；item：道具來源。 */
@@ -210,7 +214,14 @@ export function checkPrep(def: QuestPrepDef, facts: PrepFacts): PrepResult {
     for (const want of def.slots ?? []) {
         let ok: boolean | null = false;
         let locked = false;
-        if (want.slot !== null) {
+        if (want.ship === 2) {
+            // 第二艦的條件只有指定格位的寫法。
+            const gear = facts.secondShipSlots?.[(want.slot ?? 1) - 1];
+            if (gearOk(gear, want)) {
+                locked = !unlockedOk(gear, want);
+                ok = !locked;
+            }
+        } else if (want.slot !== null) {
             const index = gearOk(facts.secretarySlots[want.slot - 1], want) ? want.slot - 1 : -1;
             if (index >= 0) {
                 used.add(index);
@@ -244,7 +255,7 @@ export function checkPrep(def: QuestPrepDef, facts: PrepFacts): PrepResult {
             }
         }
         checks.push({ kind: 'slot', ok, ids: [want.gear], need: 1, have: ok === true ? 1 : ok === null ? null : 0, slot: want.slot,
-            ...(want.star ? { star: want.star } : {}), ...(want.alv ? { alv: true } : {}), ...(locked ? { locked: 1 } : {}) });
+            ...(want.ship ? { ship: want.ship } : {}), ...(want.star ? { star: want.star } : {}), ...(want.alv ? { alv: true } : {}), ...(locked ? { locked: 1 } : {}) });
     }
     for (const want of def.hold ?? []) {
         const match = facts.freeGears?.filter(gear => gear.mst === want.gear && gear.level >= (want.star ?? 0)) ?? null;

@@ -5,7 +5,7 @@
 //   3. 持有只算未裝備的裝備；道具、資源、裝備清單不可考時不判為可完成。
 //   4. 機種轉換類的廢棄只在秘書艦條件成立時計入；裝備準備類廢棄計數滿而伺服器未達成不算多算。
 import { describe, expect, it } from 'vitest';
-import { checkPrep, questPrepDef, type PrepFacts, type PrepFleet } from '../utils/quest-prep';
+import { checkPrep, prepGateOpen, questPrepDef, type PrepFacts, type PrepFleet } from '../utils/quest-prep';
 import { factoryGains, questGoalFor } from '../utils/quest-goals';
 import { GameState } from '../utils/state';
 
@@ -278,6 +278,27 @@ describe('GameState 串接', () => {
         expect(ready({ useItems: new Map([[94, 3], [104, 4]]) })).toBe(false);
         expect(def.gate).toBe(true);
         expect(questGoalFor(1173, undefined)!.subgoals.map(sub => [sub.slotitemId, sub.required])).toEqual([[[14], 8], [[15], 8]]);
+    });
+
+    it('2701F1（1174）：旗艦吹雪改三護或島風、第二艦浦波第 1 格 A型改二 ★max 未鎖定；就位後廢棄才計入', () => {
+        const def = questPrepDef(1174)!;
+        const gun = { mst: 294, level: 10, alv: 0 };
+        const pair = (flag: number[], second: number[]) => [fleetOf([{ ids: flag }, { ids: second }]), fleetOf([]), fleetOf([]), fleetOf([])];
+        const base = { fleets: pair([229, 50], [647, 368, 486]), secondShipSlots: [gun], materials: [0, 0, 0, 0, 0, 0, 8, 0], useItems: new Map([[75, 1], [104, 1]]) };
+        const ready = (over: Parameters<typeof facts>[0] = {}) => checkPrep(def, facts({ ...base, ...over })).ready;
+        expect(ready()).toBe(true);
+        expect(ready({ fleets: pair([1040, 1035], [486]) })).toBe(true);
+        expect(ready({ fleets: pair([1035], [486]) })).toBe(false);
+        expect(ready({ fleets: pair([486], [50]) })).toBe(false);
+        // 主砲裝在旗艦、第二格、未滿改修或鎖定都不符合
+        expect(ready({ secretarySlots: [gun], secondShipSlots: [null] })).toBe(false);
+        expect(ready({ secondShipSlots: [null, gun] })).toBe(false);
+        expect(ready({ secondShipSlots: [{ ...gun, level: 9 }] })).toBe(false);
+        expect(checkPrep(def, facts({ ...base, secondShipSlots: [{ ...gun, locked: true }] })).checks.find(check => check.kind === 'slot'))
+            .toMatchObject({ ok: false, ship: 2, slot: 1, locked: 1 });
+        expect(prepGateOpen(def, facts(base))).toBe(true);
+        expect(prepGateOpen(def, facts({ ...base, secondShipSlots: [null] }))).toBe(false);
+        expect(questGoalFor(1174, undefined)!.subgoals.map(sub => [sub.slotitemId, sub.required])).toEqual([[[10], 12]]);
     });
 
     it('318 補強增設格：採計未鎖定增設格戰鬥糧食、鎖定標示 locked、資料缺失為 null；不影響既有任務', () => {

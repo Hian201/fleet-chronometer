@@ -2609,6 +2609,16 @@
     },
     "otherJa": "選択報酬1\n・給糧艦「間宮」x1\n・熟練見張員 x2\n・改修資材 x3\n\n選択報酬2\n・給糧艦「伊良湖」x1\n・開発資材 x6\n・新型兵装資材 x1"
   },
+  "378": {
+    "sourceWikiId": "2701C1",
+    "resources": {
+      "fuel": 270,
+      "ammo": 270,
+      "steel": 270,
+      "bauxite": 270
+    },
+    "otherJa": "選択報酬1\n・高速修復材 x6\n・開発資材 x10\n・潜水艦補給物資 x2\n\n選択報酬2\n・改修資材 x3\n・潜水艦搭載電探＆水防式望遠鏡 x2\n・後期型艦首魚雷(6門) x1"
+  },
   "381": {
     "sourceWikiId": "2611C1",
     "resources": {
@@ -4218,6 +4228,46 @@
       "bauxite": 0
     },
     "otherJa": "確定報酬・菱餅x2・高速修復材x2"
+  },
+  "801": {
+    "sourceWikiId": "2701B1",
+    "resources": {
+      "fuel": 0,
+      "ammo": 2027,
+      "steel": 0,
+      "bauxite": 0
+    },
+    "otherJa": "選択報酬1\n・開発資材 x12\n・給糧艦「間宮」 x1\n・勲章 x1\n\n選択報酬2\n・特注家具職人 x1\n・工廠資源 x2\n・装備運用枠+1装備分"
+  },
+  "802": {
+    "sourceWikiId": "2701B2",
+    "resources": {
+      "fuel": 0,
+      "ammo": 0,
+      "steel": 2027,
+      "bauxite": 0
+    },
+    "otherJa": "選択報酬1\n・戦闘詳報 x1\n・開発資材 x50\n・勲章 x2\n\n選択報酬2\n・12.7cm連装高角砲 x10\n・新型砲熕兵装資材 x4\n・新型兵装資材 x2"
+  },
+  "803": {
+    "sourceWikiId": "2701B3",
+    "resources": {
+      "fuel": 2027,
+      "ammo": 0,
+      "steel": 0,
+      "bauxite": 2027
+    },
+    "otherJa": "選択報酬1\n・格納庫増設 x2\n・高速建造材 x50\n・勲章 x3\n\n選択報酬2\n・熟練搭乗員 x4\n・熟練甲板要員 x2\n・新型航空機設計図 x1"
+  },
+  "804": {
+    "sourceWikiId": "2701B4",
+    "resources": {
+      "fuel": 2027,
+      "ammo": 2027,
+      "steel": 2027,
+      "bauxite": 2027
+    },
+    "otherJa": "確定報酬\n・家具『迎春瑞祥！四航戦掛け軸』\n\n選択報酬\n・格納庫増設 x4\n・試製甲板カタパルト x1\n・勲章 x4"
   },
   "805": {
     "sourceWikiId": "B58",
@@ -6848,5 +6898,15 @@
       "bauxite": 0
     },
     "otherJa": "確定報酬\n・61cm四連装(酸素)魚雷五型改三 x1"
+  },
+  "1174": {
+    "sourceWikiId": "2701F1",
+    "resources": {
+      "fuel": 270,
+      "ammo": 0,
+      "steel": 270,
+      "bauxite": 0
+    },
+    "otherJa": "確定報酬\n・12.7cm連装砲A型改三(戦時改修)＋高射装置 x1\n・装備運用枠+1装備分"
   }
 }

@@ -424,6 +424,22 @@ describe('任務前置的逐條證據', () => {
         expect(questRelation(990).prerequisites).toEqual([]);
     });
 
+    it('2027 新春任務：801 → 802 → 378＋803 → 804，802＋日任 1166 → 1174；去年的同編號關係不留', () => {
+        expect(questRelation(801).prerequisites).toEqual([]);
+        expect(questRelation(802).prerequisites).toEqual([801]);
+        expect(questRelation(378).prerequisites).toEqual([802]);
+        expect(questRelation(803).prerequisites).toEqual([802]);
+        expect(questRelation(804).prerequisites).toEqual([378, 803]);
+        expect(questRelation(804).operator).toBe('all');
+        expect(questRelation(1174).prerequisites).toEqual([802, 1166]);
+        const model = buildQuestFlow(new GameState());
+        expect(model.byNo.get(801)?.postrequisiteNos).toEqual([802]);
+        expect(model.byNo.get(802)?.postrequisiteNos).toEqual([378, 803, 1174]);
+        expect(model.byNo.get(804)?.postrequisiteNos).toEqual([]);
+        // 去年的新春攻略不得因標題相似併入 Bm6「空母機動部隊」西へ！
+        expect(questRelation(264).unresolvedPrerequisites).toEqual([]);
+    });
+
     it('人工裁決：2603D1 的觸發條件在 2026-04-07 維護時更新，依日期取對應前置', () => {
         const march = questRelation(450, Date.parse('2026-03-20T12:00:00+09:00'));
         expect(march.prerequisites).toEqual([709]);

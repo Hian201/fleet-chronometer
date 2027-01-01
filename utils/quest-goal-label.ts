@@ -90,12 +90,14 @@ export function questConditionText(check: QuestConditionCheck, names: QuestCondi
         case 'escortshipId': return t('ov.qpEscortAny', { ships: ships(check.ids), n }) + excl;
         case 'escortshipIdAll': return t('ov.qpEscort', { ships: ships(check.ids), n }) + excl;
         case 'flagshiptype': return t('ov.qpFlagshipType', { types: types(check.ids) });
+        case 'secondshiptype': return t('ov.qpSecondType', { types: types(check.ids) });
         case 'escortshiptype': return t('ov.qpTypeCount', { types: types(check.ids), n }) + excl;
         case 'flagshipclass': return t('ov.qpFlagshipClass', { classes: classes(check.ids) });
         case 'secondshipclass': return t('ov.qpSecondClass', { classes: classes(check.ids) });
         case 'escortshipclass': return t('ov.qpClassCount', { classes: classes(check.ids), n }) + excl;
         case 'fleetlimit': return t('ov.qpFleetLimit', { n: check.limit ?? 0 });
         case 'fleetExact': return t('ov.qpFleetExact', { n: check.exact ?? 0 });
+        case 'fastOnly': return t('ov.qpFast');
         default: return t('ov.qpBanType', { types: types(check.ids) });
     }
 }
@@ -106,12 +108,13 @@ export function questConditionShort(check: QuestConditionCheck): string {
     switch (check.kind) {
         case 'deck': return t('quest.cond.deck', { n: check.deck ?? 1 });
         case 'flagshipId': case 'flagshiptype': case 'flagshipclass': return t('quest.cond.flagship');
-        case 'secondshipId': case 'secondshipclass': return t('quest.cond.second');
+        case 'secondshipId': case 'secondshiptype': case 'secondshipclass': return t('quest.cond.second');
         case 'escortshipId': case 'escortshipIdAll': return `${t('quest.cond.escort')} ${count}`;
         case 'escortshiptype': return `${check.ids.map(stypeLabel).join('/')} ${count}`;
         case 'escortshipclass': return `${t('quest.cond.class')} ${count}`;
         case 'fleetlimit': return t('quest.cond.fleetLimit', { n: check.limit ?? 0 });
         case 'fleetExact': return t('quest.cond.fleetExact', { n: check.exact ?? 0 });
+        case 'fastOnly': return t('quest.cond.fast');
         default: return t('quest.cond.banned');
     }
 }
@@ -167,7 +170,7 @@ export function prepCheckText(check: PrepCheck, names: QuestPrepView['names']): 
         case 'size': return t('ov.qpFleetSize', { range: sizeRange(check) });
         case 'ban': return t('ov.qpBanType', { types: types(check.ids) });
         case 'fast': return t('ov.qpFast');
-        case 'slot': return (check.slot ? t('ov.qpSlot', { slot: check.slot, gear: gear(check.ids[0]) }) : t('ov.qpSlotAny', { gear: gear(check.ids[0]) }))
+        case 'slot': return (check.ship === 2 ? t('ov.qpSecondSlot', { slot: check.slot ?? 1, gear: gear(check.ids[0]) }) : check.slot ? t('ov.qpSlot', { slot: check.slot, gear: gear(check.ids[0]) }) : t('ov.qpSlotAny', { gear: gear(check.ids[0]) }))
             + (extra ? ` ${extra}` : '') + (check.locked ? t('ov.qpSlotLocked') : '');
         case 'hold': return t('ov.qpHold', { gear: gear(check.ids[0]) + (extra ? ` ${extra}` : ''), n: check.need })
             + (check.locked ? t('ov.qpHoldLocked', { n: check.locked }) : '');

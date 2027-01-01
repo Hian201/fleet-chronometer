@@ -7,6 +7,7 @@
 //     條目為 [ids, 數量, 排除旗艦?]，第三項缺席時旗艦也計入數量。
 //   - mapcell 是進入該節點的 edge 編號，maparea 是 area*10+no。
 //   - fleetlimit 為艦隊艘數上限；banshiptype 為不可編入的艦種。
+//   - secondshiptype 為第二艦的艦種；fastOnly 要求全艦航速（api_soku，含裝備加成）10 以上，航速不可考時不計入。
 //   - missionId 是產生器依 start2 樣本把遠征名稱換成的遠征 id。
 //   - 工廠類事件的計數單位見 factoryGains()。destory_item（來源原文拼法）的 times 按次計，
 //     slotitemType2（裝備 api_type[2]）／slotitemId 按廢棄件數計，anyItem（本專案的任務達成條件表用）不限裝備按件數計；materialShipType 是近代化改修
@@ -47,6 +48,7 @@ export interface FleetBranch {
     escortshipId?: readonly IdEntry[];
     escortshipIdAll?: readonly IdEntry[];
     flagshiptype?: readonly number[];
+    secondshiptype?: readonly number[];
     escortshiptype?: readonly IdEntry[];
     flagshipclass?: readonly number[];
     secondshipclass?: readonly number[];
@@ -55,6 +57,8 @@ export interface FleetBranch {
     /** 固定總艦數（例：B138 五艘方案或六艘方案，無自由位）。 */
     fleetExact?: number;
     banshiptype?: readonly number[];
+    /** 全艦高速。 */
+    fastOnly?: true;
 }
 
 export interface GoalSubgoal extends FleetBranch {
@@ -89,8 +93,8 @@ export interface QuestGoalDef {
 
 const FLEET_BRANCH_KEYS: readonly (keyof FleetBranch)[] = [
     'deck', 'flagshipId', 'secondshipId', 'escortshipId', 'escortshipIdAll',
-    'flagshiptype', 'escortshiptype', 'flagshipclass', 'secondshipclass', 'escortshipclass',
-    'fleetlimit', 'fleetExact', 'banshiptype',
+    'flagshiptype', 'secondshiptype', 'escortshiptype', 'flagshipclass', 'secondshipclass', 'escortshipclass',
+    'fleetlimit', 'fleetExact', 'banshiptype', 'fastOnly',
 ];
 const FLEET_BRANCH_KEY_SET = new Set<string>(FLEET_BRANCH_KEYS);
 
@@ -200,13 +204,15 @@ export interface FleetFacts {
     ctype: readonly number[];
     /** 艦隊編號（1 起算）；未知時為 null 或省略。 */
     deck?: number | null;
+    /** 每艘的航速（api_soku）；不可考時為 null 或省略。 */
+    soku?: readonly number[] | null;
 }
 
-export type FleetReason = 'deck' | 'flagship' | 'escort' | 'fleetSize' | 'banned';
+export type FleetReason = 'deck' | 'flagship' | 'escort' | 'fleetSize' | 'banned' | 'slow';
 
 export type FleetCheckKind =
     | 'deck' | 'flagshipId' | 'secondshipId' | 'escortshipId' | 'escortshipIdAll' | 'flagshiptype' | 'escortshiptype'
-    | 'flagshipclass' | 'secondshipclass' | 'escortshipclass' | 'fleetlimit' | 'fleetExact' | 'banshiptype';
+    | 'secondshiptype' | 'flagshipclass' | 'secondshipclass' | 'escortshipclass' | 'fleetlimit' | 'fleetExact' | 'banshiptype' | 'fastOnly';
 
 /** 單條編成條件的求值結果（戰鬥判定、情報總括與面板進度分頁共用）。 */
 export interface FleetCheckItem {
@@ -239,6 +245,9 @@ export interface FleetEvalResult {
     /** 最適合窄面板呈現的方案索引（已成立方案優先，否則取最接近成立者）。 */
     closestBranch?: number;
 }
+
+/** api_soku：5 低速、10 高速、15 高速＋、20 最速。 */
+const FAST_SOKU = 10;
 
 const countsAsAny = (ids: readonly number[] | undefined, goal: readonly number[]) => (ids ?? []).some(id => goal.includes(id));
 
@@ -289,6 +298,11 @@ function evaluateBranch(branch: FleetBranch, fleet: FleetFacts, masters?: readon
         const ok = countsAsAny(fleet.countsAs[1], branch.secondshipId);
         if (!ok) note('escort');
         checks.push({ kind: 'secondshipId', ids: [...branch.secondshipId], ok, hits: masters ? masters.slice(1, 2) : [] });
+    }
+    if (branch.secondshiptype) {
+        const ok = branch.secondshiptype.includes(fleet.stype[1] ?? -1);
+        if (!ok) note('escort');
+        checks.push({ kind: 'secondshiptype', ids: [...branch.secondshiptype], ok, hits: masters ? masters.slice(1, 2) : [] });
     }
     if (branch.secondshipclass) {
         const ok = branch.secondshipclass.includes(fleet.ctype[1] ?? -1);
@@ -357,6 +371,11 @@ function evaluateBranch(branch: FleetBranch, fleet: FleetFacts, masters?: readon
             hits: hitsBy(i => branch.banshiptype!.includes(fleet.stype[i])),
         });
     }
+    if (branch.fastOnly) {
+        const ok = !!fleet.soku?.length && fleet.soku.every(soku => soku >= FAST_SOKU);
+        if (!ok) note('slow');
+        checks.push({ kind: 'fastOnly', ids: [], ok, hits: hitsBy(i => (fleet.soku?.[i] ?? 0) < FAST_SOKU) });
+    }
     return { ok: reason === null, reason, checks };
 }
 
@@ -420,7 +439,7 @@ export function rankAtLeast(rank: string | undefined, min: 'S' | 'A' | 'B'): boo
 
 export type BattleReason = FleetReason | 'fleetUnknown' | 'notBoss' | 'node' | 'rank' | 'full';
 // 同一場戰鬥對多個子目標各自失敗時，回報「走得最遠」的原因（越後面越接近計入）。
-const REASON_ORDER: BattleReason[] = ['fleetUnknown', 'deck', 'banned', 'fleetSize', 'flagship', 'escort', 'notBoss', 'node', 'rank', 'full'];
+const REASON_ORDER: BattleReason[] = ['fleetUnknown', 'deck', 'banned', 'fleetSize', 'flagship', 'escort', 'slow', 'notBoss', 'node', 'rank', 'full'];
 
 const FLEET_KEYS: (keyof GoalSubgoal)[] = [...FLEET_BRANCH_KEYS, 'fleetAny'];
 export const hasFleetFilter = (sub: GoalSubgoal) => FLEET_KEYS.some(key => sub[key] !== undefined);
@@ -433,6 +452,7 @@ function evalFleetForSub(sub: GoalSubgoal, fleet: FleetFacts | null): BattleReas
     if (!hasFleetFilter(sub)) return null;
     if (!fleet) return 'fleetUnknown';
     if (needsDeckFact(sub) && (fleet.deck === undefined || fleet.deck === null)) return 'fleetUnknown';
+    if (sub.fastOnly && !fleet.soku) return 'fleetUnknown';
     return fleetReason(sub, fleet);
 }
 

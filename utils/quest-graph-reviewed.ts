@@ -105,4 +105,16 @@ export const QUEST_REVIEWED_RELATIONS: Readonly<Record<number, QuestReviewedRela
     // F145 夜戦突撃装備の強化【II】 ← F144【I】＋日任 609（軍縮条約対応！）：ぜかまし 12/30 正文與 wikiwiki 任務頁皆列兩項，
     // 完成 1172 後未出現、解日任 609 後出現的實測有兩筆（2026-12-28）。
     1173: { prerequisites: [1172, 609], remarks: [], reviewed: '2027-01-01' },
+
+    // 2027 新春期間限定任務（378、801～804 為重用編號，1174 為新編號）。活動結束後連同 quest-goal-local 的本機條件一併刪除。
+    // 依據：ぜかまし 2027-01-01 各篇的前後任務與 wikiwiki 任務頁、留言一致。
+    // - 801（2701B1）：目前沒有前置的回報。
+    // - 804（2701B4）：378 與 803 兩項都達成後才出現。
+    // - 1174（2701F1）：另需日任 1166（続：装備の改修強化）。
+    801: { prerequisites: [], remarks: [], reviewed: '2027-01-01' },
+    802: { prerequisites: [801], remarks: [], reviewed: '2027-01-01' },
+    378: { prerequisites: [802], remarks: [], reviewed: '2027-01-01' },
+    803: { prerequisites: [802], remarks: [], reviewed: '2027-01-01' },
+    804: { prerequisites: [378, 803], remarks: [], reviewed: '2027-01-01' },
+    1174: { prerequisites: [802, 1166], remarks: [], reviewed: '2027-01-01' },
 };

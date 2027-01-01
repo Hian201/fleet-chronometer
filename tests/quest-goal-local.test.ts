@@ -262,6 +262,67 @@ describe('2026 年末年始任務本機條件', () => {
     });
 });
 
+describe('2027 新春任務本機條件', () => {
+    const fleet = (stypes: number[], over: Partial<FleetFacts> & { flagship?: number[] } = {}): FleetFacts => {
+        const { flagship, ...rest } = over;
+        return { countsAs: stypes.map((_, i) => i === 0 && flagship ? flagship : [900 + i]), stype: stypes, ctype: stypes.map(() => 0), soku: stypes.map(() => 10), ...rest };
+    };
+    const judge = (no: number, maparea: number, facts: FleetFacts, rank = 'S', mapcell = 1) => {
+        const def = localQuestGoalDef(no)!;
+        return judgeBattleGoals(def, def.subgoals.map(() => 0), { maparea, mapcell, boss: true, rank, fleet: facts });
+    };
+
+    it('#801：三海域王點 A 勝以上各 2 次；隨伴驅逐 3 不含旗艦，或海防艦 2', () => {
+        const def = localQuestGoalDef(801)!;
+        expect(def.subgoals.map(sub => [sub.event, sub.maparea, sub.required])).toEqual([12, 13, 15].map(area => ['battle_boss_win_rank_a', [area], 2]));
+        const shimakaze = { flagship: [50] };
+        [12, 13, 15].forEach((area, index) => expect(judge(801, area, fleet([2, 2, 2, 2], shimakaze), 'A')?.counted).toEqual([index]));
+        expect(judge(801, 12, fleet([2, 2, 2], shimakaze))).toEqual({ counted: [], reason: 'escort' });
+        expect(judge(801, 12, fleet([3, 1, 1], { flagship: [662, 306, 138] }))?.counted).toEqual([0]);
+        expect(judge(801, 12, fleet([2, 1, 1], { flagship: [1040, 1035, 426, 201, 9] }))?.counted).toEqual([0]);
+        expect(judge(801, 12, fleet([2, 1, 1], { flagship: [426, 201, 9] }))?.reason).toBe('flagship');
+        expect(judge(801, 12, fleet([2, 2, 2, 2], shimakaze), 'B')?.reason).toBe('rank');
+    });
+
+    it('#802：巡洋艦 3 隻含旗艦、驅逐 2；四海域王點 S 勝，A 勝不計', () => {
+        [14, 21, 22, 23].forEach((area, index) => expect(judge(802, area, fleet([21, 4, 6, 2, 2]))?.counted).toEqual([index]));
+        expect(judge(802, 22, fleet([5, 3, 3, 2, 2]), 'A')?.reason).toBe('rank');
+        expect(judge(802, 14, fleet([2, 3, 3, 3, 2]))?.reason).toBe('flagship');
+        expect(judge(802, 14, fleet([3, 3, 2, 2]))?.reason).toBe('escort');
+    });
+
+    it('#803：輕空母旗艦、巡洋艦 1、驅逐 2，全艦高速；航速不可考時不計入', () => {
+        const ok = [7, 3, 2, 2, 11];
+        [31, 33, 34, 35].forEach((area, index) => expect(judge(803, area, fleet(ok))?.counted).toEqual([index]));
+        expect(judge(803, 31, fleet(ok, { soku: [10, 10, 10, 10, 5] }))).toEqual({ counted: [], reason: 'slow' });
+        expect(judge(803, 31, fleet(ok, { soku: [15, 20, 10, 10, 10] }))?.counted).toEqual([0]);
+        expect(judge(803, 31, fleet(ok, { soku: null }))).toEqual({ counted: [], reason: 'fleetUnknown' });
+        expect(judge(803, 31, fleet([7, 2, 2, 2]))?.reason).toBe('escort');
+    });
+
+    it('#804：航戰旗艦、第二艦航戰或輕空母；7-2 只算第二王點', () => {
+        const ok = fleet([10, 2, 7]);
+        expect(judge(804, 25, ok)?.reason).toBe('escort');
+        for (const second of [7, 10]) expect(judge(804, 25, fleet([10, second, 2]))?.counted).toEqual([0]);
+        expect(judge(804, 25, fleet([7, 10]))?.reason).toBe('flagship');
+        expect(judge(804, 72, fleet([10, 10]), 'S', 7)?.reason).toBe('node');
+        expect(judge(804, 72, fleet([10, 10]), 'S', 15)?.counted).toEqual([3]);
+    });
+
+    it('#378：潛水母艦旗艦，與潛水艦合計 3 隻且潛水艦至少 1；A 勝 5 次、每日歸零', () => {
+        const def = localQuestGoalDef(378)!;
+        expect(def.resetInterval).toBe(1);
+        expect(def.subgoals[0]).toMatchObject({ event: 'practice_win_a', required: 5 });
+        const counted = (stypes: number[], rank = 'A') => judgePracticeGoals(def, [0], rank, fleet(stypes))?.counted;
+        expect(counted([20, 20, 14, 2])).toEqual([0]);
+        expect(counted([20, 13, 13])).toEqual([0]);
+        expect(counted([20, 20, 20])).toEqual([]);
+        expect(counted([20, 13, 2])).toEqual([]);
+        expect(counted([13, 20, 13])).toEqual([]);
+        expect(counted([20, 13, 13], 'B')).toEqual([]);
+    });
+});
+
 describe('2026-12-18 冬季演習本機條件與 Xmas／時津風改二任務來源條件', () => {
     const fleetOf = (ids: number[], countsAs?: number[][]): FleetFacts => ({
         countsAs: countsAs ?? ids.map(id => [id]),

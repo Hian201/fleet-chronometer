@@ -87,10 +87,13 @@ function outputFiles(directory: string): string[] {
     });
 }
 
+// 這裡跑完整的正式 build；與其他測試同時執行時會超過 vitest 預設的 10 秒。
+const BUILD_TIMEOUT_MS = 60_000;
+
 describe('正式版 manifest', () => {
     beforeAll(() => {
         execFileSync('npm', ['run', 'build'], { cwd: projectRoot, stdio: 'pipe' });
-    });
+    }, BUILD_TIMEOUT_MS);
 
     it('使用 v1 產品識別，並保留 content script 載入邊界與安全 permissions', () => {
         const manifest = JSON.parse(readFileSync(manifestPath, 'utf8')) as Manifest;
@@ -266,7 +269,7 @@ describe('正式版 manifest', () => {
 describe('Firefox 正式版 manifest', () => {
     beforeAll(() => {
         execFileSync('npm', ['run', 'build:firefox'], { cwd: projectRoot, stdio: 'pipe' });
-    });
+    }, BUILD_TIMEOUT_MS);
 
     it('使用 MV3、固定 Gecko ID、排除私密視窗且維持相同最小權限集', () => {
         const manifest = JSON.parse(readFileSync(firefoxManifestPath, 'utf8')) as Manifest;

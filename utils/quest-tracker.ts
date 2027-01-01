@@ -233,12 +233,13 @@ export class QuestTracker {
         return this.state.sortieFleetMismatch || !this.state.sortieFleetMasters?.length ? null : this.state.sortieFleetMasters;
     }
 
-    private fleetFacts(masters: readonly number[], deck?: number | null): FleetFacts {
+    private fleetFacts(masters: readonly number[], deck?: number | null, soku?: readonly number[] | null): FleetFacts {
         return {
             countsAs: masters.map(id => this.state.shipCountsAs(id)),
             stype: masters.map(id => this.state.master.get(id)?.stype ?? -1),
             ctype: masters.map(id => this.state.master.get(id)?.ctype ?? -1),
             ...(deck !== undefined ? { deck } : {}),
+            ...(soku ? { soku } : {}),
         };
     }
 
@@ -396,7 +397,7 @@ export class QuestTracker {
         const mapKey = `${map.mapArea}-${map.mapNo}`;
         const masters = this.questSortieFleet();
         const deck = this.state.sortieFleetDeckIdx >= 0 ? this.state.sortieFleetDeckIdx + 1 : null;
-        const fleet = masters ? this.fleetFacts(masters, deck) : null;
+        const fleet = masters ? this.fleetFacts(masters, deck, this.state.sortieFleetSoku) : null;
         for (const [no, record] of this.questTracking) {
             if (this.quests.get(no)?.done) continue;
             const def = this.activeGoal(no, record, ts);
@@ -455,6 +456,14 @@ export class QuestTracker {
         return !!prep && !!(prep.reqs?.length || prep.slots || prep.hold || prep.res || prep.items);
     }
 
+    private deckSlots(deckIdx: number, position: number): (PrepGear | null)[] {
+        const ship = this.state.ships.get(Number(this.state.decks[deckIdx]?.api_ship?.[position]));
+        return ((ship?.api_slot ?? []) as number[]).map(id => {
+            const item = Number(id) > 0 ? this.state.slotItems.get(Number(id)) : undefined;
+            return item ? { mst: item.mst, level: item.level, alv: item.alv, locked: item.locked } : null;
+        });
+    }
+
     private prepFleet(deckIdx: number): PrepFleet {
         const ships = ((this.state.decks[deckIdx]?.api_ship ?? []) as number[])
             .filter(id => id > 0).map(id => this.state.ships.get(id)).filter((ship): ship is any => !!ship);
@@ -484,10 +493,8 @@ export class QuestTracker {
             : exItem ? { mst: exItem.mst, level: exItem.level, alv: exItem.alv, locked: exItem.locked } : 'unknown';
         return {
             fleets: [0, 1, 2, 3].map(index => this.prepFleet(index)),
-            secretarySlots: ((flagship?.api_slot ?? []) as number[]).map(id => {
-                const item = Number(id) > 0 ? this.state.slotItems.get(Number(id)) : undefined;
-                return item ? { mst: item.mst, level: item.level, alv: item.alv, locked: item.locked } : null;
-            }),
+            secretarySlots: this.deckSlots(0, 0),
+            secondShipSlots: this.deckSlots(0, 1),
             secretaryExSlot,
             freeGears: this.state.slotItemInventoryKnown
                 ? [...this.state.slotItems].filter(([id]) => !equipped.has(id)).map(([, item]) => ({ mst: item.mst, level: item.level, alv: item.alv, locked: item.locked }))
@@ -570,7 +577,7 @@ export class QuestTracker {
             rank: rank ?? '', flagship: masters?.[0] ?? null,
         };
         const sortieDeck = this.state.sortieFleetDeckIdx >= 0 ? this.state.sortieFleetDeckIdx + 1 : null;
-        const fleet = masters ? this.fleetFacts(masters, sortieDeck) : null;
+        const fleet = masters ? this.fleetFacts(masters, sortieDeck, this.state.sortieFleetSoku) : null;
         const sunk = this.sunkEnemyTypes();
         for (const [no, record] of this.questTracking) {
             if (this.quests.get(no)?.done) continue;
@@ -680,7 +687,7 @@ export class QuestTracker {
         fleetCheck: QuestConditionCheck[];
         fleetPlans: QuestFleetPlanView[];
     } {
-        const fleet = this.fleetFacts(masters, 1);
+        const fleet = this.fleetFacts(masters, 1, this.state.deckSoku(0));
         const rows = new Map<string, QuestConditionCheck>();
         const plans = new Map<string, QuestFleetPlanView>();
         const rowKey = (row: QuestConditionCheck) => JSON.stringify([row.kind, row.ids, row.min, row.ignoreFlagship, row.limit, row.exact, row.deck]);

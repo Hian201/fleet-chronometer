@@ -69,6 +69,14 @@ describe('資材收入：報酬數量', () => {
         expect(materialQuantity(1146, '高速建造材')).toEqual({ fixed: 0, choice: 27 });
         expect(materialQuantity(1147, '高速建造材')).toEqual({ fixed: 0, choice: 70 });
     });
+
+    it('2027 新春任務的擇一資材', () => {
+        expect(materialQuantity(801, '開発資材')).toEqual({ fixed: 0, choice: 12 });
+        expect(materialQuantity(802, '開発資材')).toEqual({ fixed: 0, choice: 50 });
+        expect(materialQuantity(803, '高速建造材')).toEqual({ fixed: 0, choice: 50 });
+        expect(materialQuantity(378, '改修資材')).toEqual({ fixed: 0, choice: 3 });
+        expect(materialQuantity(378, '高速修復材')).toEqual({ fixed: 0, choice: 6 });
+    });
 });
 
 describe('資材收入：清單', () => {

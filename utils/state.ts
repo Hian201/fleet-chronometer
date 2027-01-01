@@ -983,6 +983,8 @@ export class GameState {
     // 出擊當下的艦隊 master id（連合時為第一艦隊），供任務判定旗艦／僚艦；出擊中編成不會變動。
     /** @internal QuestTracker 使用 */
     sortieFleetMasters: number[] | null = null;
+    /** 出擊當下每艘的航速（api_soku，含裝備加成），與 sortieFleetMasters 同序；任務的高速條件用。 */
+    sortieFleetSoku: number[] | null = null;
     // 出擊當下的艦隊（0 起算）。戰鬥封包明示的 api_deck_id 與它不同時，出擊時記下的編成不能
     // 代表這場戰鬥：本次出擊剩下的判定一律視為艦隊不可考，帶編成條件的子目標不計入。
     /** @internal QuestTracker 使用 */
@@ -2081,6 +2083,7 @@ export class GameState {
         // 搭載數實數留著比（見 settlePlaneProficiency）。
         this.snapshotSortieOnslot();
         this.sortieFleetMasters = this.deckMasters(this.currentSortieFleetId);
+        this.sortieFleetSoku = this.deckSoku(this.currentSortieFleetId);
         this.sortieFleetDeckIdx = this.currentSortieFleetId;
         this.sortieFleetMismatch = false;
         this.bossEntryTaiha = null;
@@ -2963,6 +2966,13 @@ export class GameState {
             masters.push(mst);
         }
         return masters;
+    }
+
+    /** 艦隊每艘的航速（api_soku）；空艦隊或有艦的航速不可考時為 null。 */
+    deckSoku(deckIdx: number): number[] | null {
+        const soku = ((this.decks[deckIdx]?.api_ship ?? []) as number[]).filter(id => id > 0)
+            .map(id => Number(this.ships.get(id)?.api_soku));
+        return soku.length && soku.every(value => Number.isFinite(value) && value > 0) ? soku : null;
     }
 
     /** 該艦級中図鑑番号最小的艦娘（id < 1500 為艦娘，其餘為深海）。 */

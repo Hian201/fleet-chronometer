@@ -1043,6 +1043,10 @@
     "name": "Annual DesDiv 2 Exercises - October",
     "detail": "Secure 4 S-Rank victories in Exercises within the same day using any one of Hayashimo, Akishimo and Kiyoshimo as flagship, any 2 of Hayashimo, Akishimo, Kiyoshimo and Asashimo, and up to 3 additional ships."
   },
+  "378": {
+    "name": "[New Year] 6th Fleet Special Exercises 2027",
+    "detail": "Secure 5 A-Rank+ victories in Exercises within the same day with an AS as flagship and at least 3 AS and SS(V) in total (flagship included), at least 1 of them an SS(V). (Note: Weekly quest during the event.)"
+  },
   "381": {
     "name": "Weekly [Time-limited] Akizuki-class Exercise Mission 2026",
     "detail": "Secure 3 A-Rank+ victories in Exercises within the same day with a fleet including at least 3 of the Akizuki class, Akigumo, Akishimo and Akitsushima."
@@ -1686,6 +1690,22 @@
   "720": {
     "name": "[Time-limited] Yuugumo-class Modernization Mission!",
     "detail": "Have 24 Development Materials. Modernize a Yuugumo-class DD using 3 CA(V) three times."
+  },
+  "801": {
+    "name": "[New Year] Happy New Year and a Bountiful Harvest! Fleet, Weigh Anchor in 2027!",
+    "detail": "Sortie Fubuki Kai San / Kai San Go (Type 6), Shimakaze or Noshiro as flagship, escorted by at least 3 DD or at least 2 DE, to patrol [W1-2], [W1-3] and [W1-5]. (Note: A-Rank+ each boss node twice. The flagship does not count toward the 3 DD.)"
+  },
+  "802": {
+    "name": "[New Year] Welcome Spring! Reiwa 9, Elite Cruiser Squadron, Begin Sortie!",
+    "detail": "Sortie at least 3 cruisers, one of them as flagship, with at least 2 DD to [W1-4], [W2-1], [W2-2] and [W2-3]. (Note: S-Rank each boss node once. CL, CLT, CA, CAV and CT all count as cruisers.)"
+  },
+  "803": {
+    "name": "[New Year] Happy New Year 2027! Fast Task Force, New Year Patrol of the North!",
+    "detail": "Sortie a fast carrier task force with a CVL as flagship, 1 cruiser and at least 2 DD to [W3-1], [W3-3], [W3-4] and [W3-5]. (Note: S-Rank each boss node once. Every ship must be fast; slow ships raised to fast with equipment are fine.)"
+  },
+  "804": {
+    "name": "[New Year] Extended Operation: Aviation Battleships, Sortie into the New Year Skies!",
+    "detail": "Sortie a BBV as flagship with a BBV or CVL as second ship to [W2-5], [W4-5], [W5-4], [W7-2-M] and [W7-4]. (Note: S-Rank each boss node once; for [W7-2] this is the second boss.)"
   },
   "805": {
     "name": "Send Flagship Kasumi to Patrol the Northern Waters!",
@@ -2725,7 +2745,7 @@
   },
   "1170": {
     "name": "Development of Anti-Air Armament Using Existing Equipment",
-    "detail": "Set Kitakami Kai Ni or Kai San as secretary. Scrap 12 12.7cm Twin High-angle Gun Mounts, 8 8cm High-angle Guns and 4 25mm Triple Autocannon Mounts. Have 36 Development Materials, 750 Ammo and 8 Improvement Materials ready."
+    "detail": "Set Kitakami Kai Ni or Kai San as secretary. Scrap 12x 12.7cm Twin High-angle Gun Mounts, 8 8cm High-angle Guns and 4 25mm Triple Autocannon Mounts. Have 36 Development Materials, 750 Ammo and 8 Improvement Materials ready."
   },
   "1171": {
     "name": "[Halloween] Organizing Anti-Submarine Equipment! 2026",
@@ -2738,5 +2758,9 @@
   "1173": {
     "name": "[Torpedo Enhancement Arsenal] Strengthening Night Assault Equipment [II]",
     "detail": "Set Fubuki Kai San Go (Type 6) as Fleet 1 flagship with an unlocked ★max 61cm Quadruple (Oxygen) Torpedo Mount Late Model in slot 1 (it is converted). Scrap 8 61cm Quadruple Torpedo Mounts and 8 61cm Quadruple (Oxygen) Torpedo Mounts. Have 88 Development Materials, 4 New Model Armament Materials and 4 Arsenal Resources. (Note: Set the flagship and torpedo before scrapping, or the scrapping will not count.)"
+  },
+  "1174": {
+    "name": "[Extended Limited Arsenal] Special New Year Improvement of Old Armaments",
+    "detail": "Set Fubuki Kai San Go (Type 6) or Shimakaze as Fleet 1 flagship and Uranami as second ship with an unlocked ★max 12.7cm Twin Gun Mount Model A Kai 2 in her slot 1 (it is converted). Scrap 12x 12.7cm Twin High-angle Gun Mounts. Have 8 Development Materials, 1 New Model Gun Armament Material and 1 Arsenal Resource. (Note: Set both ships and the gun before scrapping, or the scrapping will not count.)"
   }
 }

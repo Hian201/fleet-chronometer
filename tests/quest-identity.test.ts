@@ -85,6 +85,24 @@ describe('questCatalogIdentity', () => {
         }
     });
 
+    it('2027 新春任務：去年標題為 mismatch；報酬組數、數量與三語譯名', () => {
+        const now = Date.parse('2027-01-02T12:00:00+09:00');
+        expect(questCatalogIdentity(801, '迎春新年！二〇二六年、艦隊抜錨せよ！', now)).toBe('mismatch');
+        expect(questCatalogIdentity(803, '恭賀新年2027年！高速機動部隊、北方新春哨戒！', now)).toBe('match');
+        const counts = (no: number, locale: 'zh-TW' | 'en' | 'ja') =>
+            localizedQuestReward(no, locale).groups.map(group => [group.kind, group.items.length]);
+        for (const locale of ['zh-TW', 'en', 'ja'] as const) {
+            for (const no of [378, 801, 802, 803]) expect(counts(no, locale), `${no} ${locale}`).toEqual([['choice', 3], ['choice', 3]]);
+            expect(counts(804, locale)).toEqual([['fixed', 1], ['choice', 3]]);
+            expect(counts(1174, locale)).toEqual([['fixed', 2]]);
+        }
+        for (const no of [378, 801, 802, 803, 804, 1174]) {
+            const en = localizedQuestReward(no, 'en').groups.flatMap(group => group.items).join('');
+            expect(en, `${no} en`).not.toMatch(/[\u3040-\u30ff\u4e00-\u9fff]/);
+        }
+        expect(localizedQuestReward(803, 'ja').groups.flatMap(group => group.items)).toContain('熟練甲板要員 ×2');
+    });
+
     it('已有名稱的目錄任務均有雙語翻譯與可顯示的獎勵', () => {
         for (const [no, , name] of QUEST_CATALOG_RAW) {
             if (!name) continue;

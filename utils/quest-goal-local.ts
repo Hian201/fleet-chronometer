@@ -226,4 +226,117 @@ export const QUEST_GOAL_LOCAL: Readonly<Record<number, LocalQuestGoal>> = {
             ])),
         },
     },
+    // 2027 新春期間限定任務（01/01 實裝）：來源條件表收錄前自行撰寫；活動結束後刪除。
+    // 隨伴的驅逐艦 3 隻不含旗艦（吹雪、島風當旗艦時合計要 4 隻）；各王點 A 勝即計入。
+    801: {
+        title: '謹賀新年五穀豊穣！二〇二七年、艦隊抜錨せよ！',
+        basis: [
+            '任務說明原文（遊戲任務畫面截圖，2027-01-01）',
+            'ぜかまし攻略與 wikiwiki 任務頁、留言交叉核對',
+            'samples/start2-master.json（吹雪改三 1035，含護(六式)；島風 50、能代 138）',
+        ],
+        written: '2027-01-01',
+        goal: {
+            fuzzy: true,
+            ...Object.fromEntries([12, 13, 15].map(area => [
+                `battle_boss_win_rank_a@${area}`,
+                {
+                    maparea: [area],
+                    flagshipId: [1035, 50, 138],
+                    fleetAny: [
+                        { escortshiptype: [[[2], 3, true]] },
+                        { escortshiptype: [[[1], 2, true]] },
+                    ],
+                    required: 2,
+                    init: 0,
+                },
+            ])),
+        },
+    },
+    // 巡洋艦含輕巡、重雷裝巡、重巡、航巡、練巡，3 隻含旗艦；2-2 王點 A 勝未計入、S 勝計入的實測。
+    802: {
+        title: '迎春！令和九年、精鋭巡洋艦戦隊、出撃始めッ！',
+        basis: [
+            '任務說明原文（遊戲任務畫面截圖，2027-01-01）',
+            'ぜかまし攻略與 wikiwiki 任務頁、留言交叉核對',
+        ],
+        written: '2027-01-01',
+        goal: {
+            fuzzy: true,
+            ...Object.fromEntries([14, 21, 22, 23].map(area => [
+                `battle_boss_win_rank_s@${area}`,
+                {
+                    maparea: [area],
+                    flagshiptype: [3, 4, 5, 6, 21],
+                    escortshiptype: [[[3, 4, 5, 6, 21], 3], [[2], 2]],
+                    required: 1,
+                    init: 0,
+                },
+            ])),
+        },
+    },
+    // 全艦高速；以輪機、鍋爐提升到高速的低速艦也計入，所以看艦的即時航速而不是艦種。
+    803: {
+        title: '恭賀新年2027年！高速機動部隊、北方新春哨戒！',
+        basis: [
+            '任務說明原文（遊戲任務畫面截圖，2027-01-01）',
+            'ぜかまし攻略與 wikiwiki 任務頁、留言交叉核對',
+        ],
+        written: '2027-01-01',
+        goal: {
+            fuzzy: true,
+            ...Object.fromEntries([31, 33, 34, 35].map(area => [
+                `battle_boss_win_rank_s@${area}`,
+                {
+                    maparea: [area],
+                    flagshiptype: [7],
+                    escortshiptype: [[[3, 4, 5, 6, 21], 1], [[2], 2]],
+                    fastOnly: true,
+                    required: 1,
+                    init: 0,
+                },
+            ])),
+        },
+    },
+    804: {
+        title: '新春【拡張作戦】航空戦艦、迎春の空へ、出撃せよ！',
+        basis: [
+            '任務說明原文（遊戲任務畫面截圖，2027-01-01）',
+            'ぜかまし攻略與 wikiwiki 任務頁、留言交叉核對',
+        ],
+        written: '2027-01-01',
+        goal: {
+            fuzzy: true,
+            // 7-2 只算第二王點（M，edge 15）
+            ...Object.fromEntries(([[25], [45], [54], [72, 15], [74]] as const).map(([area, edge]) => [
+                `battle_boss_win_rank_s@${area}`,
+                {
+                    maparea: [area],
+                    ...(edge ? { mapcell: [edge] } : {}),
+                    flagshiptype: [10],
+                    secondshiptype: [10, 7],
+                    required: 1,
+                    init: 0,
+                },
+            ])),
+        },
+    },
+    // 潛水母艦與潛水艦（含潛水空母）合計 3 隻含旗艦，其中潛水艦至少 1 隻。
+    378: {
+        title: '新春限定！第六艦隊特別演習二〇二七',
+        basis: [
+            '任務說明原文（遊戲任務畫面截圖，2027-01-01）',
+            'ぜかまし攻略與 wikiwiki 任務頁、留言交叉核對',
+        ],
+        written: '2027-01-01',
+        goal: {
+            resetInterval: 1,
+            practice_win_a: {
+                flagshiptype: [20],
+                escortshiptype: [[[20, 13, 14], 3], [[13, 14], 1]],
+                required: 5,
+                init: 0,
+            },
+        },
+    },
 };

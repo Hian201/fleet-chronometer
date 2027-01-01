@@ -45,6 +45,14 @@ describe('期間限定任務的實裝期間', () => {
         expect(def(1173).limitedWindow).toBeUndefined();
     });
 
+    it('2027-01-01 新春任務群為期間限定且結束日未公告；378 為週任', () => {
+        for (const no of [378, 801, 802, 803, 804, 1174]) {
+            expect(def(no).limited, `任務 ${no}`).toBe(true);
+            expect(def(no).period, `任務 ${no}`).toBe(no === 378 ? 'weekly' : 'once');
+            expect(def(no).limitedWindow, `任務 ${no}`).toEqual({ start: '2027-01-01', end: null });
+        }
+    });
+
     it('常設任務不給實裝期間（B218 有實裝日但不是期間限定；B82 只有單一實裝日）', () => {
         expect(def(1053).limited).toBe(false);
         expect(def(1053).limitedWindow).toBeUndefined();

@@ -164,7 +164,7 @@ def other_prerequisites() -> dict[int, set[int]]:
     return result
 
 
-KC3_TRANSLATIONS_COMMIT = '3db6d8fa03c1f236f73e6beb84cac8df27e43409'
+KC3_TRANSLATIONS_COMMIT = '5f1c5a9c57e7eec1863dd6be4d69694807f768f1'
 KC3_QUESTS = Path(__file__).with_name('.cache') / f'kc3-quests-jp-{KC3_TRANSLATIONS_COMMIT[:12]}.json'
 
 
@@ -346,6 +346,7 @@ WINDOWS: dict[int, tuple[str, str | None]] = {}
 # 2026 秋月型演習任務／準備演習（2611C1／C2）：11/11 更新實裝，12/18 維護開始時結束。
 # 2026 秋刀魚任務（2611B1～B3、C3、F1、F2）：11/24 更新實裝，12/18 維護開始時結束。
 # 2026 Xmas 任務（2612B1～B4）：12/18 更新實裝，結束日未公告。
+# 2027 新春任務（2701B1～B4、C1、F1）：01/01 實裝，結束日未公告。
 OFFICIAL_WINDOWS: dict[int, tuple[str, str | None]] = {
     **{no: ('2026-06-26', '2026-11-11') for no in (199, 382)},
     **{no: ('2026-10-14', '2026-11-11') for no in (359, 984, 985, 986, 987, 1002, 1038, 1039, 1040, 1119, 1171)},
@@ -353,6 +354,7 @@ OFFICIAL_WINDOWS: dict[int, tuple[str, str | None]] = {
     **{no: ('2026-11-24', '2026-12-18') for no in (369, 866, 867, 868, 1110, 1144)},
     **{no: ('2026-12-18', '2026-12-27') for no in (962, 963, 964, 965)},
     **{no: ('2026-12-27', None) for no in (361, 1024, 1121, 1146, 1147)},
+    **{no: ('2027-01-01', None) for no in (378, 801, 802, 803, 804, 1174)},
 }
 IMPL_DATE = re.compile(r'(20\d\d)\s*(\d{1,2})/(\d{1,2})')
 
@@ -366,15 +368,16 @@ VERIFIED_RELEASE_DATE_OVERRIDES: dict[int, str] = {
     363: '2026-04-24',
     367: '2026-05-29',
     369: '2026-11-24',
+    378: '2027-01-01',
     448: '2026-04-24',
     449: '2026-04-24',
     450: '2026-03-13',
     451: '2026-04-24',
     720: '2026-03-13',
-    801: '2026-01-01',
-    802: '2026-01-01',
-    803: '2026-01-01',
-    804: '2026-01-01',
+    801: '2027-01-01',
+    802: '2027-01-01',
+    803: '2027-01-01',
+    804: '2027-01-01',
     866: '2026-11-24',
     867: '2026-11-24',
     868: '2026-11-24',
@@ -403,6 +406,7 @@ VERIFIED_RELEASE_DATE_OVERRIDES: dict[int, str] = {
     1168: '2026-05-01',
     1169: '2026-05-01',
     1173: '2026-12-27',
+    1174: '2027-01-01',
 }
 
 
@@ -675,6 +679,7 @@ def parse_zekamashi(articles: dict[str, dict], index: NameIndex, known: dict[int
         if (key := series(url)):
             latest[key[0]] = max(latest.get(key[0], 0), key[1])
     superseded = {url for url in articles if (key := series(url)) and key[1] < latest[key[0]]}
+    superseded |= {url for url in articles if SUPERSEDED_ARTICLES.search(url)}
 
     edges: dict[int, dict[int, int]] = {}
     cond: dict[int, int] = {}
@@ -741,6 +746,9 @@ def parse_zekamashi(articles: dict[str, dict], index: NameIndex, known: dict[int
 
 REPORT = Path(__file__).with_name('.cache') / 'zekamashi-unmapped.json'
 YEAR_SERIES = re.compile(r'/(?:(20\d\d)([a-z]+)|([a-z]+)(20\d\d))-[0-9a-z]+/?$')
+# 2026 新春任務的文章網址有 sinsyun 與 snnsyun 兩種拼法，YEAR_SERIES 無法全部認出；編號已由 2027 年沿用，直接排除
+# （留著會因標題相似被對到常設任務 264「空母機動部隊」西へ！）。
+SUPERSEDED_ARTICLES = re.compile(r'/2026s(?:in|nn)syun-')
 
 # poi-plugin-quest-planner：kcQuests（kcwikizh）前置的較新整理版，和目錄的 poi 前置同一條資料線，
 # 所以取代舊版而不另計來源。固定 commit；更新時改這裡並重跑。

@@ -8,6 +8,7 @@ Changes for each store release: Chrome Web Store, and Firefox Add-ons from 1.1.1
 - When Firefox blocks the extension from reading the game site, the panel now says so and offers an Allow button, instead of staying idle with no explanation.
 
 **Quests**
+- Added the 2027 New Year limited quests: sorties `#801` to `#804`, the weekly exercise `#378` and the arsenal quest `#1174`, with titles, prerequisites, rewards and text in all three languages. The sorties and the exercise track progress, including the all-fast fleet of `#803` and the second ship of `#804`; `#1174` checks both ships, the gun and the materials you need to prepare.
 - `#1173` (F145) also requires daily `#609`, and its text now says to set the flagship and torpedo before scrapping. `#1024` lists daily `#218` as a possible prerequisite.
 - Corrected the text of `#361`: when claiming, only the Fleet 1 flagship must still have Emergency Repair Personnel in slots 1 and 2; the rest of the fleet may change. Repair Goddesses do not count.
 

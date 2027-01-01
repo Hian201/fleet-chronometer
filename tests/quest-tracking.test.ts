@@ -690,6 +690,42 @@ describe('GameState：任務判定與伺服器對照', () => {
         expect(detail.recheck).toBe(false);
     });
 
+    it('803 的高速條件看出擊當下的艦艇航速；條件核對列出低速艦，1174 的第二艦裝備取自實際編成', () => {
+        const s = new GameState();
+        const types = [7, 3, 2, 2];
+        s.applyEvent('api_start2/getData', {
+            api_mst_ship: [...types.map((stype, i) => ({ api_id: 11 + i, api_name: `艦${i}`, api_sortno: 11 + i, api_aftershipid: '0', api_stype: stype })),
+                { api_id: 50, api_name: '島風', api_sortno: 50, api_aftershipid: '0', api_stype: 2 },
+                { api_id: 486, api_name: '浦波', api_sortno: 486, api_aftershipid: '0', api_stype: 2 }],
+            api_mst_slotitem: [{ api_id: 294, api_name: '12.7cm連装砲A型改二', api_type: [1, 1, 1, 1, 0] }, { api_id: 10, api_name: '12.7cm連装高角砲', api_type: [1, 2, 4, 16, 0] }],
+        }, undefined, 1_000);
+        const port = (masters: number[], lastSoku: number, ts: number, secondSlot = -1) => s.applyEvent('api_port/port', {
+            api_ship: masters.map((mst, i) => ({ api_id: 101 + i, api_ship_id: mst, api_lv: 90, api_nowhp: 30, api_maxhp: 30, api_cond: 49, api_soku: i === masters.length - 1 ? lastSoku : 10, api_slot: [i === 1 ? secondSlot : -1, -1, -1], api_slot_ex: 0 })),
+            api_deck_port: [{ api_id: 1, api_ship: masters.map((_, i) => 101 + i) }], api_material: [], api_ndock: [], api_basic: {},
+        }, undefined, ts);
+        port([11, 12, 13, 14], 5, 2_000);
+        questlist(s, [
+            { api_no: 803, api_state: 2, api_title: '恭賀新年2027年！高速機動部隊、北方新春哨戒！', api_detail: '…', api_progress_flag: 0 },
+            { api_no: 1174, api_state: 2, api_title: '【拡張限定工廠任務】旧式兵装の特別新春改修', api_detail: '…', api_progress_flag: 0 },
+        ], 3_000);
+        const fast = () => s.quests_().find(q => q.no === 803)?.tracking?.fleetCheck.find(check => check.kind === 'fastOnly');
+        expect(fast()).toMatchObject({ ok: false, hits: [14] });
+        bossBattle(s, 3, 1, 'S', 10_000);
+        expect(s.questTrackingDetail(803)?.judgements.at(-1)).toMatchObject({ counted: false, reason: 'slow' });
+        port([11, 12, 13, 14], 10, 20_000);
+        expect(fast()).toMatchObject({ ok: true, hits: [] });
+        bossBattle(s, 3, 1, 'S', 30_000);
+        expect(s.quests_().find(q => q.no === 803)?.progress).toEqual({ count: 1, target: 4 });
+
+        s.applyEvent('api_get_member/slot_item', [{ api_id: 501, api_slotitem_id: 294, api_level: 10 }, { api_id: 502, api_slotitem_id: 10 }, { api_id: 503, api_slotitem_id: 10 }], undefined, 40_000);
+        port([50, 486], 10, 41_000);
+        s.applyEvent('api_req_kousyou/destroyitem2', {}, { api_slotitem_ids: '502' }, 42_000);
+        expect(s.quests_().find(q => q.no === 1174)?.progress?.count).toBe(0);
+        port([50, 486], 10, 43_000, 501);
+        s.applyEvent('api_req_kousyou/destroyitem2', {}, { api_slotitem_ids: '503' }, 44_000);
+        expect(s.quests_().find(q => q.no === 1174)?.progress?.count).toBe(1);
+    });
+
     it('艦隊缺一艘資料（含缺失旗艦）與空槽區分：演習與出擊均判 fleetUnknown、條件核對回傳空列', () => {
         const s = stateWithFleet([1034, 69, 674, 1, 2]); // 正常五艘（第 6 槽 -1 空槽）
         questlist(s, [

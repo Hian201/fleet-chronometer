@@ -187,11 +187,13 @@ COMPOSITION = {
 
 
 # ── 裝備準備／機種轉換 ──
-def slot(index, gear, star=None, alv=False, keep=False, allow_ex=False):
+def slot(index, gear, star=None, alv=False, keep=False, allow_ex=False, ship=None):
     """秘書艦（第一艦隊旗艦）的裝備：index 為 1 起算的格位，None 表示任一格。
     keep：達成後裝備留在艦上（不轉換、不消耗），不要求解除鎖定。
-    allow_ex：未指定格位時亦採計補強增設格（例：318 戰鬥糧食，依使用者實測確認）。"""
+    allow_ex：未指定格位時亦採計補強增設格（例：318 戰鬥糧食，依使用者實測確認）。
+    ship：2 表示裝備在第二艦（須指定格位）。"""
     return {
+        **({'ship': ship} if ship else {}),
         'slot': index, 'gear': gear,
         **({'star': star} if star else {}),
         **({'alv': True} if alv else {}),
@@ -405,6 +407,10 @@ EQUIPMENT = {
                slots=[slot(1, '61cm四連装(酸素)魚雷後期型', star=STAR_MAX)],
                scrap=[scrap(8, '61cm四連装魚雷'), scrap(8, '61cm四連装(酸素)魚雷')],
                items={'開発資材': 88, '新型兵装資材': 4, '工廠資源': 4}, gate=True),
+    # 2027 新春限定（2701F1）：旗艦、第二艦與主砲先就位再廢棄才計入（遊戲任務畫面截圖、KC3Kai kc3-translations 備註）。活動結束後刪除。
+    1174: dict(code='2701F1', flag=['吹雪改三護(六式)', '島風'], escorts=[second('浦波')],
+               slots=[slot(1, '12.7cm連装砲A型改二', star=STAR_MAX, ship=2)], scrap=[scrap(12, '12.7cm連装高角砲')],
+               items={'開発資材': 8, '新型砲熕兵装資材': 1, '工廠資源': 1}, gate=True),
 }
 
 # 海域攻略（量表擊破）：攻略後才受注也算達成（wikiwiki B176 備註）。
