@@ -14,7 +14,7 @@ const firefoxManifestPath = new URL('../.output/firefox-mv3/manifest.json', impo
 const firefoxOutputRoot = fileURLToPath(new URL('../.output/firefox-mv3/', import.meta.url));
 const product = {
     packageName: 'fleet-chronometer',
-    version: '1.1.1.6',
+    version: '1.1.1.7',
     description: 'Passive KanColle monitor for fleets, expeditions, battles, history, replays, and local backups.',
 };
 

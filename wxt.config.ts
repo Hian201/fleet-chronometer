@@ -104,7 +104,7 @@ export default defineConfig({
         name: '__MSG_extName__',
         short_name: '__MSG_extShortName__',
         description: '__MSG_extDescription__',
-        version: '1.1.1.6',
+        version: '1.1.1.7',
         action: {
             default_title: '__MSG_extShortName__',
         },
