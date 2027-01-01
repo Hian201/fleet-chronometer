@@ -13,7 +13,7 @@
 | 804 | 2701B4 | 新春【拡張作戦】航空戦艦、迎春の空へ、出撃せよ！ | 378、803 |
 | 1174 | 2701F1 | 【拡張限定工廠任務】旧式兵装の特別新春改修 | 802、日任 1166（続：装備の改修強化） |
 
-待辦：結束日公告後，在 `tools/quest-graph/generate.py` 的 `OFFICIAL_WINDOWS` 補上並重跑；活動結束後刪除 `utils/quest-goal-local.ts` 的五筆本機條件、`tools/quest-prep/conditions.py` 的 1174 與人工裁決。
+結束日無法預知，不列為待辦。任務實際結束後，下次更新任務資料時在 `tools/quest-graph/generate.py` 的 `OFFICIAL_WINDOWS` 補上並重跑，同時刪除 `utils/quest-goal-local.ts` 的五筆本機條件、`tools/quest-prep/conditions.py` 的 1174 與人工裁決。
 
 ## 2. 期間限定掉落（不做）
 
